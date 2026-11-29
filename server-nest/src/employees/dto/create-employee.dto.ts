@@ -13,6 +13,7 @@ import {
   MinLength,
   MaxLength,
   IsBoolean,
+  IsMongoId,
 } from 'class-validator';
 import { DEPARTMENTS } from '../../common/constants/departments.js';
 import { Role } from '../../common/enums/role.enum.js';
@@ -102,4 +103,14 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsBoolean()
   canCheckInAnywhere?: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'Employee id of the direct manager; null or omitted for the top of the hierarchy',
+  })
+  @IsOptional()
+  @IsMongoId()
+  managerId?: string | null;
 }

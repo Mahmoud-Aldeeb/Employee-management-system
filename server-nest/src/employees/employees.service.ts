@@ -9,10 +9,14 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
-import type { Connection, Model } from 'mongoose';
+import type { Connection, Model, Types } from 'mongoose';
 import { describeValues, diffFields } from '../audit/audit-diff.js';
 import { AuditService } from '../audit/audit.service.js';
-import { AuditAction, type AuditEvent } from '../audit/audit.types.js';
+import {
+  AuditAction,
+  type AuditChange,
+  type AuditEvent,
+} from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { Role } from '../common/enums/role.enum.js';
@@ -28,6 +32,10 @@ import { UsersService } from '../users/users.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { fullName } from './employee-name.js';
+import {
+  findHierarchyProblem,
+  type ManagerLinks,
+} from './manager-hierarchy.js';
 import { Employee, type EmployeeDocument } from './schemas/employee.schema.js';
 
 const EMPLOYEE_AUDIT_FIELDS = [
@@ -61,6 +69,7 @@ interface UpdateAuditInput {
   salaryChanges: Partial<SalaryAmounts>;
   role?: Role;
   passwordChanged: boolean;
+  managerId?: string | null;
 }
 
 @Injectable()
@@ -93,13 +102,19 @@ export class EmployeesService {
     const salaries = await this.salaries.mapForEmployees(
       employees.map((employee) => employee._id),
     );
+    const managerNames = await this.managerNames(
+      employees.map((employee) => employee.managerId),
+    );
 
     return employees.map((employee) => {
       const salary = salaries.get(String(employee._id)) ?? toSalaryView(null);
+      const managerId = employee.managerId ? String(employee.managerId) : null;
 
       return {
         ...employee,
         id: String(employee._id),
+        managerId,
+        managerName: managerId ? (managerNames.get(managerId) ?? null) : null,
         basicSalary: salary.basicSalary,
         allowances: salary.allowances,
         deductions: salary.deductions,
@@ -151,6 +166,12 @@ export class EmployeesService {
       deductions: dto.deductions ?? 0,
     };
 
+    const managerId = dto.managerId ?? null;
+    if (managerId) await this.assertValidManager(null, managerId);
+    const managerName = managerId
+      ? (await this.managerNames([managerId])).get(managerId)
+      : undefined;
+
     let employee: EmployeeDocument;
     try {
       employee = await withTransaction(this.connection, async (session) => {
@@ -176,6 +197,7 @@ export class EmployeesService {
               joinDate: new Date(dto.joinDate),
               bio: dto.bio ?? '',
               canCheckInAnywhere: dto.canCheckInAnywhere ?? false,
+              managerId,
             },
           ],
           { session },
@@ -193,6 +215,7 @@ export class EmployeesService {
               position: created.position,
               department: created.department,
               joinDate: created.joinDate,
+              ...(managerName ? { manager: managerName } : {}),
               ...salary,
             }),
           },
@@ -248,17 +271,38 @@ export class EmployeesService {
       basicSalary,
       allowances,
       deductions,
+      managerId,
       ...fields
     } = dto;
     const employeeChanges = {
       ...fields,
       ...(joinDate ? { joinDate: new Date(joinDate) } : {}),
+      ...(managerId !== undefined ? { managerId } : {}),
     };
     const salaryChanges: Partial<SalaryAmounts> = {
       ...(basicSalary !== undefined ? { basicSalary } : {}),
       ...(allowances !== undefined ? { allowances } : {}),
       ...(deductions !== undefined ? { deductions } : {}),
     };
+
+    const currentManagerId = employee.managerId
+      ? String(employee.managerId)
+      : null;
+    if (managerId && managerId !== currentManagerId) {
+      await this.assertValidManager(id, managerId);
+    }
+    if (role === Role.ADMIN) {
+      await this.assertHasNoActiveReports(
+        employee._id,
+        'changing this employee to Admin',
+      );
+    }
+    if (dto.employmentStatus === EmploymentStatus.INACTIVE) {
+      await this.assertHasNoActiveReports(
+        employee._id,
+        'deactivating this employee',
+      );
+    }
 
     const userChanges: Parameters<UsersService['updateById']>[1] = {};
     if (dto.email) userChanges.email = dto.email;
@@ -273,6 +317,7 @@ export class EmployeesService {
       salaryChanges,
       role,
       passwordChanged: Boolean(password),
+      managerId,
     });
 
     try {
@@ -307,6 +352,10 @@ export class EmployeesService {
     const employee = await this.employeeModel.findById(id).exec();
     if (!employee) throw new NotFoundException('Employee not found');
     if (employee.isDeleted) return { success: true };
+    await this.assertHasNoActiveReports(
+      employee._id,
+      'deactivating this employee',
+    );
 
     await withTransaction(this.connection, async (session) => {
       await this.employeeModel
@@ -382,6 +431,9 @@ export class EmployeesService {
         profileChanges.push({ field: 'role', from: user.role, to: input.role });
       }
     }
+    profileChanges.push(
+      ...(await this.describeManagerChange(employee, input.managerId)),
+    );
     if (profileChanges.length > 0) {
       events.push({
         action: AuditAction.EMPLOYEE_UPDATED,
@@ -415,6 +467,115 @@ export class EmployeesService {
     }
 
     return events;
+  }
+
+  private async managerNames(
+    ids: ReadonlyArray<Types.ObjectId | string | null | undefined>,
+  ) {
+    const unique = [...new Set(ids.flatMap((id) => (id ? [String(id)] : [])))];
+    if (unique.length === 0) return new Map<string, string>();
+
+    const managers = await this.employeeModel
+      .find({ _id: { $in: unique } })
+      .select('firstName lastName')
+      .lean()
+      .exec();
+
+    return new Map(
+      managers.map(
+        (manager) => [String(manager._id), fullName(manager)] as const,
+      ),
+    );
+  }
+
+  private async describeManagerChange(
+    employee: EmployeeDocument,
+    managerId: string | null | undefined,
+  ): Promise<AuditChange[]> {
+    if (managerId === undefined) return [];
+
+    const before = employee.managerId ? String(employee.managerId) : null;
+    if (before === managerId) return [];
+
+    const names = await this.managerNames([before, managerId]);
+    return [
+      {
+        field: 'manager',
+        from: before ? (names.get(before) ?? null) : null,
+        to: managerId ? (names.get(managerId) ?? null) : null,
+      },
+    ];
+  }
+
+  private async assertValidManager(
+    employeeId: string | null,
+    managerId: string,
+  ) {
+    const manager = await this.employeeModel
+      .findById(managerId)
+      .select('userId isDeleted employmentStatus')
+      .lean()
+      .exec();
+    if (!manager) throw new BadRequestException('Manager not found');
+    if (
+      manager.isDeleted ||
+      manager.employmentStatus !== EmploymentStatus.ACTIVE
+    ) {
+      throw new BadRequestException('The manager must be an active employee');
+    }
+
+    const account = await this.users.findById(manager.userId.toString());
+    if (account?.role !== Role.EMPLOYEE) {
+      throw new BadRequestException(
+        'Only accounts with the Employee role can be managers',
+      );
+    }
+
+    const problem = findHierarchyProblem(
+      await this.loadManagerLinks(),
+      employeeId,
+      managerId,
+    );
+    if (problem) throw new BadRequestException(problem);
+  }
+
+  private async assertHasNoActiveReports(
+    employeeId: Types.ObjectId | string,
+    action: string,
+  ) {
+    const reports = await this.employeeModel
+      .countDocuments({
+        managerId: employeeId,
+        isDeleted: { $ne: true },
+        employmentStatus: EmploymentStatus.ACTIVE,
+      })
+      .exec();
+    if (reports === 0) return;
+
+    throw new BadRequestException(
+      `Move ${reports} direct report${reports === 1 ? '' : 's'} to another manager before ${action}`,
+    );
+  }
+
+  private async loadManagerLinks(): Promise<ManagerLinks> {
+    const employees = await this.employeeModel
+      .find({
+        isDeleted: { $ne: true },
+        employmentStatus: EmploymentStatus.ACTIVE,
+      })
+      .select('managerId')
+      .lean()
+      .exec();
+
+    return new Map(
+      employees.map(
+        (employee) =>
+          [
+            String(employee._id),
+            employee.managerId ? String(employee.managerId) : null,
+          ] as const,
+      ),
+    );
   }
 
   private mapError(error: unknown) {

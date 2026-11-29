@@ -51,6 +51,14 @@ export class Employee {
 
   @Prop({ type: Boolean, default: false })
   canCheckInAnywhere!: boolean;
+
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Employee',
+    default: null,
+    index: true,
+  })
+  managerId!: mongoose.Types.ObjectId | null;
 }
 
 export const EmployeeSchema = SchemaFactory.createForClass(Employee);
