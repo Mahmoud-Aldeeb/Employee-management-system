@@ -66,6 +66,7 @@ describe('Demo mode (enabled)', () => {
 
     expect(managerOf('Salma')).toBe('Khaled Mansour');
     expect(managerOf('Reem')).toBe('Salma Farouk');
+    expect(managerOf('Yara')).toBe('Salma Farouk');
     expect(managerOf('Dalia')).toBeNull();
   });
 

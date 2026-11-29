@@ -153,13 +153,13 @@ const PEOPLE: DemoPerson[] = [
   {
     firstName: 'Khaled',
     lastName: 'Mansour',
-    position: 'Backend Engineer',
+    position: 'Product Engineering Lead',
     department: 'Engineering',
     joinDate: '2022-06-15',
     basicSalary: 7800,
     allowances: 900,
     deductions: 520,
-    bio: 'Builds and scales the platform APIs.',
+    bio: 'Leads the product squad and scales the platform APIs.',
     managerIndex: 10,
   },
   {
@@ -213,13 +213,13 @@ const PEOPLE: DemoPerson[] = [
   {
     firstName: 'Reem',
     lastName: 'Shawky',
-    position: 'Content Strategist',
+    position: 'Junior Content Designer',
     department: 'Marketing',
     joinDate: '2024-05-02',
     basicSalary: 5000,
     allowances: 500,
     deductions: 330,
-    bio: 'Plans and writes the editorial calendar.',
+    bio: 'Writes the product copy and the editorial calendar.',
     managerIndex: 0,
   },
   {
@@ -261,7 +261,7 @@ const PEOPLE: DemoPerson[] = [
   {
     firstName: 'Dalia',
     lastName: 'Nasser',
-    position: 'Product Manager',
+    position: 'Head of Product',
     department: 'Product Management',
     joinDate: '2022-09-26',
     basicSalary: 8800,
@@ -272,14 +272,14 @@ const PEOPLE: DemoPerson[] = [
   {
     firstName: 'Yara',
     lastName: 'Emad',
-    position: 'Full-stack Engineer',
-    department: 'Engineering',
+    position: 'Junior UI Designer',
+    department: 'Design',
     joinDate: '2025-02-03',
-    basicSalary: 7000,
-    allowances: 800,
-    deductions: 470,
-    bio: 'Ships features across the stack.',
-    managerIndex: 1,
+    basicSalary: 4600,
+    allowances: 500,
+    deductions: 320,
+    bio: 'Builds interface components and prototypes.',
+    managerIndex: 0,
   },
 ];
 
