@@ -53,6 +53,22 @@ describe('Demo mode (enabled)', () => {
     expect(employees.body[0].basicSalary).toBeGreaterThan(0);
   });
 
+  it('seeds a reporting hierarchy that the admin can read', async () => {
+    const { agent } = await demoAgent('admin');
+
+    const res = await agent.get('/api/employees');
+    const rows = res.body as Array<{
+      firstName: string;
+      managerName: string | null;
+    }>;
+    const managerOf = (firstName: string) =>
+      rows.find((row) => row.firstName === firstName)?.managerName;
+
+    expect(managerOf('Salma')).toBe('Khaled Mansour');
+    expect(managerOf('Reem')).toBe('Salma Farouk');
+    expect(managerOf('Dalia')).toBeNull();
+  });
+
   it('signs in as the employee with salary, history, leaves and payslips', async () => {
     const { agent, res } = await demoAgent('employee');
 
@@ -113,7 +129,9 @@ describe('Demo mode (enabled)', () => {
   it('restores the original data on reset', async () => {
     const { agent } = await demoAgent('admin');
     const before = await agent.get('/api/employees');
-    await agent.delete(`/api/employees/${before.body[0].id}`);
+    const rows = before.body as Array<{ id: string; managerId: string | null }>;
+    const leaf = rows.find((row) => !rows.some((other) => other.managerId === row.id));
+    await agent.delete(`/api/employees/${leaf?.id}`);
 
     const afterDelete = await agent.get('/api/employees');
     expect(

@@ -43,6 +43,7 @@ export interface DemoDataset {
         | 'department'
         | 'joinDate'
         | 'bio'
+        | 'managerId'
       >
     >
   >;
@@ -123,6 +124,7 @@ interface DemoPerson {
   allowances: number;
   deductions: number;
   bio: string;
+  managerIndex?: number;
 }
 
 interface LeaveTemplate {
@@ -146,6 +148,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 800,
     deductions: 450,
     bio: 'Designs the product experience from research to polish.',
+    managerIndex: 1,
   },
   {
     firstName: 'Khaled',
@@ -157,6 +160,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 900,
     deductions: 520,
     bio: 'Builds and scales the platform APIs.',
+    managerIndex: 10,
   },
   {
     firstName: 'Hana',
@@ -168,6 +172,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 850,
     deductions: 480,
     bio: 'Works on the web app and the design system.',
+    managerIndex: 1,
   },
   {
     firstName: 'Tamer',
@@ -179,6 +184,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 1200,
     deductions: 350,
     bio: 'Owns the mid-market accounts.',
+    managerIndex: 10,
   },
   {
     firstName: 'Nadine',
@@ -190,6 +196,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 600,
     deductions: 380,
     bio: 'Recruiting, onboarding and employee relations.',
+    managerIndex: 10,
   },
   {
     firstName: 'Amr',
@@ -201,6 +208,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 700,
     deductions: 470,
     bio: 'Budgeting, forecasting and monthly close.',
+    managerIndex: 10,
   },
   {
     firstName: 'Reem',
@@ -212,6 +220,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 500,
     deductions: 330,
     bio: 'Plans and writes the editorial calendar.',
+    managerIndex: 0,
   },
   {
     firstName: 'Ziad',
@@ -223,6 +232,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 450,
     deductions: 310,
     bio: 'Keeps day-to-day operations on schedule.',
+    managerIndex: 10,
   },
   {
     firstName: 'Farida',
@@ -234,6 +244,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 650,
     deductions: 420,
     bio: 'Leads the customer support team.',
+    managerIndex: 10,
   },
   {
     firstName: 'Ali',
@@ -245,6 +256,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 700,
     deductions: 440,
     bio: 'Infrastructure, access and internal tooling.',
+    managerIndex: 10,
   },
   {
     firstName: 'Dalia',
@@ -267,6 +279,7 @@ const PEOPLE: DemoPerson[] = [
     allowances: 800,
     deductions: 470,
     bio: 'Ships features across the stack.',
+    managerIndex: 1,
   },
 ];
 
@@ -733,6 +746,10 @@ export function buildDemoDataset({
       department: person.department,
       joinDate: new Date(`${person.joinDate}T00:00:00.000Z`),
       bio: person.bio,
+      managerId:
+        person.managerIndex === undefined
+          ? null
+          : staff[person.managerIndex].employeeId,
     }),
   );
 

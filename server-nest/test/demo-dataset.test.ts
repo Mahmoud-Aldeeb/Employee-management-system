@@ -11,6 +11,12 @@ import {
   DEMO_EMPLOYEE_EMAIL,
   isDemoEmail,
 } from '../src/demo/demo.constants.js';
+import {
+  findHierarchyProblem,
+  managersAbove,
+  MAX_MANAGER_LEVELS,
+  type ManagerLinks,
+} from '../src/employees/manager-hierarchy.js';
 
 const NOW = new Date('2026-11-19T10:00:00Z');
 const dataset = buildDemoDataset({ now: NOW, passwordHash: 'hash' });
@@ -49,6 +55,32 @@ describe('demo dataset', () => {
         (employee) => employee.email === DEMO_EMPLOYEE_EMAIL,
       ),
     ).toBe(true);
+  });
+
+  it('seeds one valid reporting hierarchy around the demo employee', () => {
+    const links: ManagerLinks = new Map(
+      dataset.employees.map((employee) => [
+        String(employee._id),
+        employee.managerId ? String(employee.managerId) : null,
+      ]),
+    );
+    const demoEmployee = dataset.employees.find(
+      (employee) => employee.email === DEMO_EMPLOYEE_EMAIL,
+    );
+    const demoId = String(demoEmployee?._id);
+
+    expect([...links.values()].filter((id) => id === null)).toHaveLength(1);
+    for (const [id, managerId] of links) {
+      if (managerId === null) continue;
+
+      expect(links.has(managerId)).toBe(true);
+      expect(findHierarchyProblem(links, id, managerId)).toBeNull();
+      expect(managersAbove(links, id).length).toBeLessThanOrEqual(
+        MAX_MANAGER_LEVELS,
+      );
+    }
+    expect(managersAbove(links, demoId).length).toBeGreaterThanOrEqual(2);
+    expect([...links.values()]).toContain(demoId);
   });
 
   it('never creates two attendance records for the same employee and day', () => {
