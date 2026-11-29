@@ -36,6 +36,8 @@ export interface Employee {
   isDeleted: boolean;
   bio: string;
   canCheckInAnywhere?: boolean;
+  managerId?: string | null;
+  managerName?: string | null;
   user?: { email: string; role: Role; invitedAt?: string | null } | null;
 }
 

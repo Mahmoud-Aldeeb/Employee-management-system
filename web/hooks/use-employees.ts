@@ -25,6 +25,7 @@ export interface EmployeePayload {
   role: Role;
   bio: string;
   canCheckInAnywhere?: boolean;
+  managerId?: string | null;
 }
 
 export type EmployeeUpdatePayload = Partial<EmployeePayload> & {

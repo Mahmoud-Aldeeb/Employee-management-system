@@ -34,6 +34,7 @@ export default function EmployeesView() {
 
   const debouncedSearch = useDebounce(search, 400);
   const { data: employees, isPending, isError, error } = useEmployees(department);
+  const { data: directory } = useEmployees('');
   const deleteEmployee = useDeleteEmployee();
   const resendInvite = useResendInvite();
   useDemoStatus();
@@ -161,7 +162,11 @@ export default function EmployeesView() {
         title="Add New Employee"
         subtitle="Create a user account and employee profile"
       >
-        <EmployeeForm onSuccess={() => setCreating(false)} onCancel={() => setCreating(false)} />
+        <EmployeeForm
+          employees={directory}
+          onSuccess={() => setCreating(false)}
+          onCancel={() => setCreating(false)}
+        />
       </Modal>
 
       <Modal
@@ -173,6 +178,7 @@ export default function EmployeesView() {
         {editing && (
           <EmployeeForm
             initialData={editing}
+            employees={directory}
             onSuccess={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />

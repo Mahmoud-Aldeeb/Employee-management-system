@@ -60,6 +60,18 @@ describe('EmployeeCard', () => {
     expect(screen.getByRole('button', { name: 'Edit Mona Hassan' })).toBeInTheDocument();
   });
 
+  it('shows who the employee reports to', () => {
+    renderCard({ ...base, managerName: 'Boss One' });
+
+    expect(screen.getByText('Reports to Boss One')).toBeInTheDocument();
+  });
+
+  it('shows no manager line for someone at the top', () => {
+    renderCard(base);
+
+    expect(screen.queryByText(/Reports to/)).not.toBeInTheDocument();
+  });
+
   it('hides every action for a deactivated employee', () => {
     renderCard({ ...invited, isDeleted: true });
 

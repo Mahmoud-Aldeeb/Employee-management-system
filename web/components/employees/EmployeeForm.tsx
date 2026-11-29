@@ -11,6 +11,7 @@ import { useDemoStatus } from '@/hooks/use-demo';
 import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
 import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
+import { buildManagerOptions } from '@/lib/managers';
 import type { Employee, InviteStatus } from '@/types';
 
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
@@ -32,6 +33,7 @@ const fields = {
   role: z.enum(['EMPLOYEE', 'ADMIN']),
   sendInvite: z.boolean(),
   canCheckInAnywhere: z.boolean(),
+  managerId: z.string(),
 };
 
 function buildCreateSchema(inviteAvailable: boolean) {
@@ -53,6 +55,7 @@ type EmployeeFormValues = z.infer<typeof editSchema>;
 
 interface EmployeeFormProps {
   initialData?: Employee;
+  employees?: readonly Employee[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -75,6 +78,7 @@ function toDefaultValues(employee?: Employee): EmployeeFormValues {
     password: '',
     sendInvite: employee === undefined,
     canCheckInAnywhere: employee?.canCheckInAnywhere ?? false,
+    managerId: employee?.managerId ?? '',
   };
 }
 
@@ -91,10 +95,21 @@ function announceCreated(invite: InviteStatus | undefined) {
 }
 
 const sectionTitle = 'mb-5 border-b border-slate-100 pb-4 text-base font-medium text-slate-900 sm:mb-6';
+const NO_EMPLOYEES: readonly Employee[] = [];
+
 const sectionGrid = 'grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5';
 
-export default function EmployeeForm({ initialData, onSuccess, onCancel }: EmployeeFormProps) {
+export default function EmployeeForm({
+  initialData,
+  employees = NO_EMPLOYEES,
+  onSuccess,
+  onCancel,
+}: EmployeeFormProps) {
   const isEdit = Boolean(initialData);
+  const managerOptions = useMemo(
+    () => buildManagerOptions(employees, initialData),
+    [employees, initialData],
+  );
   const demoStatus = useDemoStatus();
   const inviteAvailable = !isEdit && demoStatus.data === false;
   const schema = useMemo(
@@ -114,21 +129,40 @@ export default function EmployeeForm({ initialData, onSuccess, onCancel }: Emplo
     defaultValues: toDefaultValues(initialData),
   });
   const sendInvite = useWatch({ control, name: 'sendInvite' });
+  const role = useWatch({ control, name: 'role' });
   const inviting = inviteAvailable && sendInvite;
 
   const onSubmit = handleSubmit(async (values) => {
-    const { password, sendInvite: wantsInvite, department, employmentStatus, ...rest } = values;
+    const {
+      password,
+      sendInvite: wantsInvite,
+      department,
+      employmentStatus,
+      managerId,
+      ...rest
+    } = values;
     const common = { ...rest, ...(department ? { department } : {}) };
+    const wantedManager = values.role === 'ADMIN' ? '' : managerId;
+    const managerChange =
+      wantedManager === (initialData?.managerId ?? '')
+        ? {}
+        : { managerId: wantedManager || null };
 
     try {
       if (initialData) {
         await updateEmployee.mutateAsync({
           id: initialData.id ?? initialData._id,
-          input: { ...common, employmentStatus, ...(password ? { password } : {}) },
+          input: {
+            ...common,
+            ...managerChange,
+            employmentStatus,
+            ...(password ? { password } : {}),
+          },
         });
       } else {
         const created = await createEmployee.mutateAsync({
           ...common,
+          ...managerChange,
           ...(inviteAvailable && wantsInvite ? {} : { password }),
         });
         announceCreated(created.invite);
@@ -226,6 +260,26 @@ export default function EmployeeForm({ initialData, onSuccess, onCancel }: Emplo
                 <option value="ACTIVE">Active</option>
                 <option value="INACTIVE">Inactive</option>
               </select>
+            </Field>
+          )}
+          {role !== 'ADMIN' && (
+            <Field
+              label="Reports to"
+              htmlFor="managerId"
+              error={errors.managerId?.message}
+              className="sm:col-span-2"
+            >
+              <select id="managerId" aria-describedby="managerId-hint" {...register('managerId')}>
+                <option value="">No manager (top of the hierarchy)</option>
+                {managerOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <p id="managerId-hint" className="mt-1.5 text-xs text-slate-500">
+                The direct manager. Only active employees with the Employee role are listed.
+              </p>
             </Field>
           )}
           <div className="flex items-start gap-3 sm:col-span-2">

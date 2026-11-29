@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Toaster } from 'react-hot-toast';
@@ -29,6 +29,17 @@ const existing: Employee = {
   user: { email: 'sara@test.local', role: 'EMPLOYEE' },
 };
 
+const boss: Employee = {
+  ...existing,
+  _id: 'b1',
+  id: 'b1',
+  firstName: 'Boss',
+  lastName: 'One',
+  email: 'boss@test.local',
+  position: 'Lead',
+  user: { email: 'boss@test.local', role: 'EMPLOYEE' },
+};
+
 const newEmployeeBody = {
   firstName: 'Mona',
   lastName: 'Hassan',
@@ -44,11 +55,16 @@ const newEmployeeBody = {
   canCheckInAnywhere: false,
 };
 
-function renderForm(initialData?: Employee) {
+function renderForm(initialData?: Employee, employees: Employee[] = []) {
   const onSuccess = vi.fn();
   renderWithClient(
     <>
-      <EmployeeForm initialData={initialData} onSuccess={onSuccess} onCancel={vi.fn()} />
+      <EmployeeForm
+        initialData={initialData}
+        employees={employees}
+        onSuccess={onSuccess}
+        onCancel={vi.fn()}
+      />
       <Toaster />
     </>,
   );
@@ -236,5 +252,55 @@ describe('EmployeeForm', () => {
     expect(screen.getByLabelText('Can check in from anywhere')).toBeChecked();
   });
 
+  it('sends the chosen manager when creating an employee', async () => {
+    const user = userEvent.setup();
+    const capture: { body?: unknown } = {};
+    server.use(serveCreate('QUEUED', capture));
+    const onSuccess = renderForm(undefined, [boss]);
+    await screen.findByLabelText(INVITE_LABEL);
 
+    await fillRequiredFields(user);
+    await user.selectOptions(screen.getByLabelText('Reports to'), 'b1');
+    await user.click(screen.getByRole('button', { name: 'Create Employee' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(capture.body).toEqual({ ...newEmployeeBody, managerId: 'b1' });
+  });
+
+  it('does not offer the employee being edited as their own manager', () => {
+    renderForm(existing, [existing, boss]);
+
+    const select = screen.getByLabelText('Reports to');
+
+    expect(within(select).getByRole('option', { name: /Boss One/ })).toBeInTheDocument();
+    expect(within(select).queryByRole('option', { name: /Sara Ali/ })).not.toBeInTheDocument();
+  });
+
+  it('clears the manager when none is selected', async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    server.use(
+      http.put('/api/employees/e1', async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    const onSuccess = renderForm({ ...existing, managerId: 'b1', managerName: 'Boss One' }, [boss]);
+
+    expect(screen.getByLabelText('Reports to')).toHaveValue('b1');
+    await user.selectOptions(screen.getByLabelText('Reports to'), '');
+    await user.click(screen.getByRole('button', { name: 'Update Employee' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(body).toMatchObject({ managerId: null });
+  });
+
+  it('hides the manager field for admin accounts', async () => {
+    const user = userEvent.setup();
+    renderForm(existing, [boss]);
+
+    await user.selectOptions(screen.getByLabelText('System Role'), 'ADMIN');
+
+    expect(screen.queryByLabelText('Reports to')).not.toBeInTheDocument();
+  });
 });

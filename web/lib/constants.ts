@@ -82,4 +82,5 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   radiusMeters: "Radius (m)",
   isActive: "Active",
   canCheckInAnywhere: "Can check in anywhere",
+  manager: "Manager",
 };
