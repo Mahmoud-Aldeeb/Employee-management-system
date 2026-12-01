@@ -62,6 +62,16 @@ export class LeaveController {
     return this.leave.getBalance(user.id, query.year);
   }
 
+  @Get('approvers')
+  @Roles(Role.EMPLOYEE)
+  @ApiOperation({
+    summary:
+      'Managers a new request of the signed-in employee would go to, in order (employee)',
+  })
+  approvers(@CurrentUser() user: JwtPayload) {
+    return this.leave.previewApprovers(user.id);
+  }
+
   @Get('approvals')
   @Roles(Role.EMPLOYEE)
   @ApiOperation({

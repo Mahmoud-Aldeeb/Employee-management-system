@@ -158,6 +158,18 @@ export class LeaveService {
     };
   }
 
+  async previewApprovers(userId: string) {
+    const employee = await this.employees.findByUserId(userId);
+    if (!employee) throw new NotFoundException('Employee not found');
+
+    const approvers = await this.employees.findApprovers(employee);
+
+    return {
+      data: approvers.map(({ name, position }) => ({ name, position })),
+      automatic: !employee.managerId,
+    };
+  }
+
   async getBalance(userId: string, year?: number) {
     const employee = await this.employees.findByUserId(userId);
     if (!employee) throw new NotFoundException('Employee not found');
