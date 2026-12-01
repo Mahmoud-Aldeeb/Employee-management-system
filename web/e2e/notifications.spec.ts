@@ -10,6 +10,11 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
+const mazen = employeePayload(uniqueEmail("mazen"), {
+  firstName: "Mazen",
+  lastName: "Lotfy",
+  position: "Team Lead",
+});
 const nour = employeePayload(uniqueEmail("nour"), {
   firstName: "Nour",
   lastName: "Adel",
@@ -19,21 +24,24 @@ const reason = `Notification trip ${Date.now()}`;
 
 type Session = Awaited<ReturnType<typeof openSession>>;
 let admin: Session;
+let mazenSession: Session;
 let nourSession: Session;
 
 test.beforeAll(async ({ browser }) => {
   admin = await openSession(browser, ADMIN, "admin");
-  await createEmployeeViaApi(admin.context, nour);
+  const mazenId = await createEmployeeViaApi(admin.context, mazen);
+  await createEmployeeViaApi(admin.context, { ...nour, managerId: mazenId });
+  mazenSession = await openSession(browser, mazen, "employee");
   nourSession = await openSession(browser, nour, "employee");
 });
 
 test.afterAll(async () => {
   await Promise.all(
-    [admin, nourSession].map((session) => session.context.close()),
+    [admin, mazenSession, nourSession].map((session) => session.context.close()),
   );
 });
 
-test("the admin is notified of a new leave request and opens it", async () => {
+test("the manager is notified of a new leave request and opens it", async () => {
   const window = leaveWindow();
   const response = await nourSession.context.request.post("/api/leave", {
     data: {
@@ -45,7 +53,7 @@ test("the admin is notified of a new leave request and opens it", async () => {
   });
   expect(response.status()).toBe(201);
 
-  const { page } = admin;
+  const { page } = mazenSession;
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /^Notifications/ }).click();
 
@@ -55,10 +63,10 @@ test("the admin is notified of a new leave request and opens it", async () => {
   await expect(page).toHaveURL(/\/leave$/);
 });
 
-test("the admin approves the request", async () => {
-  const { page } = admin;
+test("the manager approves the request", async () => {
+  const { page } = mazenSession;
   const row = page.getByRole("row").filter({ hasText: reason });
-  await row.getByRole("button", { name: "Approve leave" }).click();
+  await row.getByRole("button", { name: "Approve leave for Nour Adel" }).click();
 
   await expect(row).toContainText("APPROVED");
 });

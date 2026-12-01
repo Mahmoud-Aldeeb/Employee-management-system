@@ -69,12 +69,14 @@ export async function openSession(
 
 export async function createEmployeeViaApi(
   adminContext: BrowserContext,
-  payload: ReturnType<typeof employeePayload>,
+  payload: ReturnType<typeof employeePayload> & { managerId?: string },
 ) {
   const response = await adminContext.request.post("/api/employees", {
     data: payload,
   });
   expect(response.status(), `could not create ${payload.email}`).toBe(201);
+  const body = (await response.json()) as { employee: { _id: string } };
+  return body.employee._id;
 }
 
 export function leaveWindow(minDaysAhead = 3, workingDays = 2) {

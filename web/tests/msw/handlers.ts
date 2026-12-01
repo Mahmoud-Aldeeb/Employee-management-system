@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { AttendancePolicy, SessionUser } from "@/types";
+import type { ApproverPreview, AttendancePolicy, SessionUser } from "@/types";
 
 export const admin: SessionUser = {
   id: "u1",
@@ -38,7 +38,11 @@ export const demoStatus = (enabled: boolean) =>
 export const attendancePolicy = (policy: AttendancePolicy) =>
   http.get("/api/attendance/policy", () => HttpResponse.json(policy));
 
+export const leaveApprovers = (preview: ApproverPreview) =>
+  http.get("/api/leave/approvers", () => HttpResponse.json(preview));
+
 export const defaultHandlers = [
+  leaveApprovers({ data: [], automatic: true }),
   unreadCount(0),
   demoStatus(false),
   attendancePolicy({ locationRequired: false, workplaces: [] }),

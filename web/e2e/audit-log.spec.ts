@@ -14,14 +14,16 @@ test.describe("audit log", () => {
     const entries = page.getByRole("region", { name: "Audit entries" });
     await expect(entries.getByText("Admin sign-in").first()).toBeVisible();
 
-    await page.getByLabel("Event type").selectOption("LEAVE_APPROVED");
+    await page.getByLabel("Event type").selectOption("EMPLOYEE_UPDATED");
     await expect(entries.getByText("Admin sign-in")).toHaveCount(0);
-    await expect(entries.getByText(/Tamer Wahba/)).toHaveCount(1);
-    await expect(entries.getByText(/Khaled Mansour/)).toHaveCount(1);
 
     await page.getByLabel("Search").fill("Tamer");
-    await expect(entries.getByText(/Khaled Mansour/)).toHaveCount(0);
     await expect(entries.getByText(/Tamer Wahba/)).toHaveCount(1);
+    await expect(entries.getByText(/Hana Younes/)).toHaveCount(0);
+
+    await page.getByLabel("Search").fill("Hana");
+    await expect(entries.getByText(/Hana Younes/)).toHaveCount(2);
+    await expect(entries.getByText(/Tamer Wahba/)).toHaveCount(0);
   });
 
   test("the activity is paginated", async ({ page }) => {

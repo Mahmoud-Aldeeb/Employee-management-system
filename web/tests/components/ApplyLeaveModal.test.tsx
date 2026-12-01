@@ -51,6 +51,33 @@ describe('ApplyLeaveModal', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells the employee which managers will review the request', async () => {
+    server.use(
+      http.get('/api/leave/approvers', () =>
+        HttpResponse.json({
+          data: [
+            { name: 'Mona Hassan', position: 'Lead' },
+            { name: 'Dalia Nasser', position: 'Head of Product' },
+          ],
+          automatic: false,
+        }),
+      ),
+    );
+    renderModal();
+
+    expect(
+      await screen.findByText('Your request will be reviewed by Mona Hassan, then Dalia Nasser.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says when the request is approved right away', async () => {
+    renderModal();
+
+    expect(
+      await screen.findByText('You have no manager, so your request is approved right away.'),
+    ).toBeInTheDocument();
+  });
+
   it('explains the casual leave rules when casual leave is selected', async () => {
     const user = userEvent.setup();
     renderModal();

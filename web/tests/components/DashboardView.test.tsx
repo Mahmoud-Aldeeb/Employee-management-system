@@ -37,6 +37,7 @@ const adminData = {
       days: 3,
       employeeName: 'Salma Farouk',
       department: 'Design',
+      awaiting: 'Khaled Mansour',
     },
   ],
   whosOut: [
@@ -107,11 +108,12 @@ describe('DashboardView for admins', () => {
     server.use(dashboard(adminData));
     renderWithClient(<DashboardView />);
 
-    const approvals = await screen.findByRole('region', { name: 'Pending approvals' });
+    const pending = await screen.findByRole('region', { name: 'Pending requests' });
 
-    expect(within(approvals).getByText('Salma Farouk')).toBeInTheDocument();
-    expect(within(approvals).getByText('Annual leave · Dec 01 - Dec 03, 2026 · 3 days')).toBeInTheDocument();
-    expect(within(approvals).getByText('Family trip')).toBeInTheDocument();
+    expect(within(pending).getByText('Salma Farouk')).toBeInTheDocument();
+    expect(within(pending).getByText('Annual leave · Dec 01 - Dec 03, 2026 · 3 days')).toBeInTheDocument();
+    expect(within(pending).getByText('Family trip')).toBeInTheDocument();
+    expect(within(pending).getByText('Waiting for Khaled Mansour')).toBeInTheDocument();
   });
 
   it('shows who is out today', async () => {
@@ -124,21 +126,26 @@ describe('DashboardView for admins', () => {
     expect(within(outToday).getByText('Casual leave · until Nov 19')).toBeInTheDocument();
   });
 
-  it('approves a request straight from the dashboard', async () => {
-    const user = userEvent.setup();
-    let body: unknown;
+  it('leaves the decisions to the managers', async () => {
+    server.use(dashboard(adminData));
+    renderWithClient(<DashboardView />);
+
+    const pending = await screen.findByRole('region', { name: 'Pending requests' });
+
+    expect(within(pending).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(pending).getByRole('link', { name: 'View all' })).toBeInTheDocument();
+  });
+
+  it('says a request is waiting for a manager when the chain is unknown', async () => {
     server.use(
-      dashboard(adminData),
-      http.patch('/api/leave/l1', async ({ request }) => {
-        body = await request.json();
-        return HttpResponse.json({ success: true });
+      dashboard({
+        ...adminData,
+        pendingRequests: [{ ...adminData.pendingRequests[0], awaiting: null }],
       }),
     );
     renderWithClient(<DashboardView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Approve leave for Salma Farouk' }));
-
-    await waitFor(() => expect(body).toEqual({ status: 'APPROVED' }));
+    expect(await screen.findByText('Waiting for a manager')).toBeInTheDocument();
   });
 
   it('shows friendly empty states', async () => {

@@ -30,8 +30,8 @@ let payslipUrl = "";
 
 test.beforeAll(async ({ browser }) => {
   admin = await openSession(browser, ADMIN, "admin");
-  await createEmployeeViaApi(admin.context, sara);
-  await createEmployeeViaApi(admin.context, omar);
+  const omarId = await createEmployeeViaApi(admin.context, omar);
+  await createEmployeeViaApi(admin.context, { ...sara, managerId: omarId });
   saraSession = await openSession(browser, sara, "employee");
   omarSession = await openSession(browser, omar, "employee");
 });
@@ -107,12 +107,30 @@ test("sara applies for leave and sees validation feedback first", async () => {
   );
 });
 
-test("the admin approves the request", async () => {
-  const { page } = admin;
+test("sara tracks her request while omar has not decided", async () => {
+  const { page } = saraSession;
   await page.goto("/leave");
 
   const row = page.getByRole("row").filter({ hasText: reason });
-  await row.getByRole("button", { name: "Approve leave" }).click();
+  await expect(row).toContainText("Waiting for Omar Nabil");
+  await row.getByRole("button", { name: "Track" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Track request" });
+  await expect(dialog.getByText("Omar Nabil")).toBeVisible();
+  await expect(dialog.getByText("Waiting for a decision")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+});
+
+test("omar approves the request from his approvals tab", async () => {
+  const { page } = omarSession;
+  await page.goto("/leave");
+
+  await expect(
+    page.getByRole("tab", { name: /Needs my approval/ }),
+  ).toHaveAttribute("aria-selected", "true");
+
+  const row = page.getByRole("row").filter({ hasText: reason });
+  await row.getByRole("button", { name: "Approve leave for Sara Ali" }).click();
 
   await expect(row).toContainText("APPROVED");
 });

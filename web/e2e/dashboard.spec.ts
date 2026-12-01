@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("dashboard", () => {
-  test("the admin decides a leave request straight from the dashboard", async ({
+  test("the admin sees which manager each pending request is waiting for", async ({
     page,
   }) => {
     await page.goto("/login");
@@ -10,17 +10,11 @@ test.describe("dashboard", () => {
       page.getByRole("heading", { name: "Dashboard" }),
     ).toBeVisible();
 
-    const approvals = page.getByRole("region", { name: "Pending approvals" });
-    const requests = approvals.getByRole("listitem");
-    await expect(requests.first()).toBeVisible();
-    const before = await requests.count();
+    const pending = page.getByRole("region", { name: "Pending requests" });
+    await expect(pending.getByRole("listitem").first()).toBeVisible();
+    await expect(pending.getByText(/^Waiting for /).first()).toBeVisible();
+    await expect(pending.getByRole("button")).toHaveCount(0);
 
-    await requests
-      .first()
-      .getByRole("button", { name: /Approve/ })
-      .click();
-
-    await expect(requests).toHaveCount(before - 1);
     await expect(
       page
         .getByRole("region", { name: "Who's out today" })
