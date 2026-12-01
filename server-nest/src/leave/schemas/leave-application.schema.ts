@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { LeaveType } from '../../common/enums/leave-type.enum.js';
+import { ApprovalStep, ApprovalStepSchema } from './approval-step.schema.js';
 
 export type LeaveApplicationDocument = HydratedDocument<LeaveApplication>;
 
@@ -28,7 +29,21 @@ export class LeaveApplication {
 
   @Prop({ type: String, enum: LeaveStatus, default: LeaveStatus.PENDING })
   status!: LeaveStatus;
+
+  @Prop({ type: [ApprovalStepSchema], default: [] })
+  approvals!: ApprovalStep[];
+
+  @Prop({
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Employee',
+    default: null,
+  })
+  currentApproverId!: mongoose.Types.ObjectId | null;
+
+  createdAt!: Date;
 }
 
 export const LeaveApplicationSchema =
   SchemaFactory.createForClass(LeaveApplication);
+LeaveApplicationSchema.index({ currentApproverId: 1, status: 1 });
+LeaveApplicationSchema.index({ 'approvals.approverId': 1 });

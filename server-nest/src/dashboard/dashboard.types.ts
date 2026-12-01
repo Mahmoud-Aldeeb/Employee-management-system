@@ -10,6 +10,7 @@ export interface PendingLeaveItem {
   days: number;
   employeeName: string;
   department: string | null;
+  awaiting: string | null;
 }
 
 export interface WhosOutItem {

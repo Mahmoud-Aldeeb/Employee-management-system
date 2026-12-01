@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
@@ -7,12 +6,7 @@ import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { DayType } from '../common/enums/day-type.enum.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
-import {
-  cairoDay,
-  formatCairoDate,
-  formatCairoTime,
-} from '../common/utils/cairo-time.js';
-import { isDemoEmail } from '../demo/demo.constants.js';
+import { cairoDay, formatCairoTime } from '../common/utils/cairo-time.js';
 import { DemoService } from '../demo/demo.service.js';
 import { fullName } from '../employees/employee-name.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
@@ -20,7 +14,6 @@ import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import {
   attendanceReminderEmail,
   checkOutReminderEmail,
-  leaveReminderEmail,
 } from '../mail/email-templates.js';
 import { MailService } from '../mail/mail.service.js';
 import {
@@ -44,7 +37,6 @@ export class InngestFunctionsService {
     private readonly leaveModel: Model<LeaveApplication>,
     private readonly inngest: InngestService,
     private readonly mail: MailService,
-    private readonly config: ConfigService,
     private readonly demo: DemoService,
     private readonly notifications: NotificationPublisher,
     private readonly account: AccountFunctions,
@@ -162,45 +154,38 @@ export class InngestFunctionsService {
             .findById(leaveApplicationId)
             .lean()
             .exec();
-          if (!leave || leave.status !== LeaveStatus.PENDING) return null;
+          if (
+            !leave ||
+            leave.status !== LeaveStatus.PENDING ||
+            !leave.currentApproverId
+          ) {
+            return null;
+          }
 
-          const employee = await this.employeeModel
-            .findById(leave.employeeId)
-            .lean()
-            .exec();
+          const [employee, approver] = await Promise.all([
+            this.employeeModel.findById(leave.employeeId).lean().exec(),
+            this.employeeModel
+              .findById(leave.currentApproverId)
+              .select('userId')
+              .lean()
+              .exec(),
+          ]);
+          if (!approver) return null;
 
           return {
             employeeName: employee ? fullName(employee) : 'An employee',
-            department: employee?.department ?? 'No Department',
-            startDate: formatCairoDate(leave.startDate),
-            demo: employee ? isDemoEmail(employee.email) : false,
+            approverUserId: String(approver.userId),
           };
         });
 
         if (!pending) return;
 
-        await step.run('notify-admins', () =>
-          this.notifications.notifyAdmins(
+        await step.run('notify-approver', () =>
+          this.notifications.notify(
+            [pending.approverUserId],
             leaveReminderContent(pending.employeeName),
-            { demo: pending.demo },
           ),
         );
-
-        await step.run('email-admin', async () => {
-          const adminEmail = this.config.get<string>('ADMIN_EMAIL');
-          if (!adminEmail) return;
-
-          const { subject, html } = leaveReminderEmail({
-            department: pending.department,
-            startDate: pending.startDate,
-          });
-          await this.mail.send({
-            to: adminEmail,
-            subject,
-            html,
-            kind: 'reminder',
-          });
-        });
       },
     );
   }

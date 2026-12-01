@@ -1,3 +1,4 @@
+import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import type { LeaveType } from '../common/enums/leave-type.enum.js';
 import type {
   AttendanceTrendDay,
@@ -27,6 +28,7 @@ export interface LeaveRow {
   endDate: Date;
   reason: string;
   employeeId: EmployeeRef | null;
+  approvals?: ReadonlyArray<{ approverName: string; status: LeaveStatus }>;
 }
 
 export function fullName(
@@ -93,6 +95,9 @@ export function toPendingItem(leave: LeaveRow, days: number): PendingLeaveItem {
     days,
     employeeName: fullName(leave.employeeId),
     department: leave.employeeId?.department ?? null,
+    awaiting:
+      leave.approvals?.find((step) => step.status === LeaveStatus.PENDING)
+        ?.approverName ?? null,
   };
 }
 

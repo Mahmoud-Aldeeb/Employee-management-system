@@ -34,7 +34,9 @@ import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { fullName } from './employee-name.js';
 import {
   findHierarchyProblem,
+  MAX_MANAGER_LEVELS,
   type ManagerLinks,
+  type ManagerRef,
 } from './manager-hierarchy.js';
 import { Employee, type EmployeeDocument } from './schemas/employee.schema.js';
 
@@ -467,6 +469,41 @@ export class EmployeesService {
     }
 
     return events;
+  }
+
+  async findApprovers(employee: {
+    managerId?: Types.ObjectId | null;
+  }): Promise<ManagerRef[]> {
+    const approvers: ManagerRef[] = [];
+    const seen = new Set<string>();
+    let nextId = employee.managerId ? String(employee.managerId) : null;
+
+    while (nextId && !seen.has(nextId) && seen.size < MAX_MANAGER_LEVELS) {
+      seen.add(nextId);
+      const manager = await this.employeeModel
+        .findById(nextId)
+        .select(
+          'userId firstName lastName position managerId isDeleted employmentStatus',
+        )
+        .lean()
+        .exec();
+      if (!manager) break;
+
+      if (
+        !manager.isDeleted &&
+        manager.employmentStatus === EmploymentStatus.ACTIVE
+      ) {
+        approvers.push({
+          employeeId: String(manager._id),
+          userId: String(manager.userId),
+          name: fullName(manager),
+          position: manager.position,
+        });
+      }
+      nextId = manager.managerId ? String(manager.managerId) : null;
+    }
+
+    return approvers;
   }
 
   private async managerNames(

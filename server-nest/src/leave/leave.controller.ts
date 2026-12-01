@@ -19,7 +19,8 @@ import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
 import { CreateLeaveDto } from './dto/create-leave.dto.js';
 import { LeaveBalanceQueryDto } from './dto/leave-balance-query.dto.js';
 import { ListLeavesQueryDto } from './dto/list-leaves-query.dto.js';
-import { UpdateLeaveStatusDto } from './dto/update-leave-status.dto.js';
+import { DecideLeaveDto } from './dto/decide-leave.dto.js';
+import { LeaveApprovalsService } from './leave-approvals.service.js';
 import { LeaveService } from './leave.service.js';
 
 @ApiTags('Leave')
@@ -27,7 +28,10 @@ import { LeaveService } from './leave.service.js';
 @Controller('leave')
 @UseGuards(JwtAuthGuard, RolesGuard)
 export class LeaveController {
-  constructor(private readonly leave: LeaveService) {}
+  constructor(
+    private readonly leave: LeaveService,
+    private readonly approvals: LeaveApprovalsService,
+  ) {}
 
   @Post()
   @ApiOperation({
@@ -41,7 +45,7 @@ export class LeaveController {
   @Get()
   @ApiOperation({
     summary:
-      'Own leaves for employees, every leave for admins, with working days',
+      'Own leaves for employees, every leave for admins (read only), with working days and approvals',
   })
   findAll(@CurrentUser() user: JwtPayload, @Query() query: ListLeavesQueryDto) {
     return this.leave.findAll(user, query.status);
@@ -58,16 +62,27 @@ export class LeaveController {
     return this.leave.getBalance(user.id, query.year);
   }
 
-  @Patch(':id')
-  @Roles(Role.ADMIN)
+  @Get('approvals')
+  @Roles(Role.EMPLOYEE)
   @ApiOperation({
-    summary: 'Approve, reject or reopen a leave request (admin)',
+    summary:
+      'Requests waiting for the signed-in manager and the ones they decided (employee)',
   })
-  updateStatus(
+  listApprovals(@CurrentUser() user: JwtPayload) {
+    return this.approvals.list(user);
+  }
+
+  @Patch(':id')
+  @Roles(Role.EMPLOYEE)
+  @ApiOperation({
+    summary:
+      'Approve or reject a request that is waiting for the signed-in manager (employee)',
+  })
+  decide(
     @Param('id', ParseObjectIdPipe) id: string,
-    @Body() dto: UpdateLeaveStatusDto,
+    @Body() dto: DecideLeaveDto,
     @CurrentUser() actor: JwtPayload,
   ) {
-    return this.leave.updateStatus(id, dto.status, actor);
+    return this.approvals.decide(id, dto, actor);
   }
 }

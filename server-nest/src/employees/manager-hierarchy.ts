@@ -2,6 +2,13 @@ export const MAX_MANAGER_LEVELS = 5;
 
 export type ManagerLinks = ReadonlyMap<string, string | null>;
 
+export interface ManagerRef {
+  employeeId: string;
+  userId: string;
+  name: string;
+  position: string;
+}
+
 export function managersAbove(links: ManagerLinks, employeeId: string) {
   const chain: string[] = [];
   const seen = new Set([employeeId]);
