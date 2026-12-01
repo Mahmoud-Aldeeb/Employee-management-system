@@ -36,7 +36,7 @@ export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
           icon={FileTextIcon}
           label="Pending Leaves"
           value={data.pendingLeaves}
-          hint="Awaiting your approval"
+          hint="Waiting for managers"
           color={COLORS.amber}
         />
         <StatCard

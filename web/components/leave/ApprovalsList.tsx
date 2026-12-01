@@ -1,0 +1,147 @@
+'use client';
+
+import { CheckIcon, Loader2Icon, XIcon } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'react-hot-toast';
+import { useDecideLeave } from '@/hooks/use-leaves';
+import {
+  LEAVE_STATUS_BADGE,
+  requestToTrackable,
+  statusDetail,
+  type TrackableLeave,
+} from '@/lib/approvals';
+import { formatDayRange } from '@/lib/dates';
+import { getErrorMessage } from '@/lib/errors';
+import type { ApprovalRequest } from '@/types';
+import RejectLeaveModal from './RejectLeaveModal';
+
+interface ApprovalsListProps {
+  requests: ApprovalRequest[];
+  onTrack: (leave: TrackableLeave) => void;
+  onAct: () => void;
+}
+
+export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsListProps) {
+  const decide = useDecideLeave();
+  const [rejecting, setRejecting] = useState<ApprovalRequest | null>(null);
+  const processingId = decide.isPending ? decide.variables?.id : undefined;
+
+  const approve = async (request: ApprovalRequest) => {
+    onAct();
+    try {
+      await decide.mutateAsync({ id: request.id, status: 'APPROVED' });
+      toast.success('Request approved');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
+  return (
+    <div className="card overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="table-modern">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Type</th>
+              <th>Dates</th>
+              <th className="hidden md:table-cell">Reason</th>
+              <th>Status</th>
+              <th className="text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {requests.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-12 text-center text-slate-400">
+                  Nothing is waiting for you
+                </td>
+              </tr>
+            ) : (
+              requests.map((request) => {
+                const name = request.employee?.name ?? 'Unknown employee';
+                const detail = statusDetail(request);
+
+                return (
+                  <tr key={request.id}>
+                    <td>
+                      <p className="whitespace-nowrap text-slate-900">{name}</p>
+                      {request.employee && (
+                        <p className="text-xs text-slate-400">
+                          {[request.employee.position, request.employee.department]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </p>
+                      )}
+                    </td>
+                    <td>
+                      <span className="badge bg-slate-100 text-slate-600">{request.type}</span>
+                    </td>
+                    <td className="text-xs text-slate-500">
+                      <span className="whitespace-nowrap">
+                        {formatDayRange(request.startDate, request.endDate)}
+                        <span className="ml-1 text-slate-400">
+                          · {request.days} {request.days === 1 ? 'day' : 'days'}
+                        </span>
+                      </span>
+                      <p className="mt-1 line-clamp-2 md:hidden">{request.reason}</p>
+                    </td>
+                    <td className="hidden max-w-xs truncate text-slate-500 md:table-cell" title={request.reason}>
+                      {request.reason}
+                    </td>
+                    <td>
+                      <span className={`badge ${LEAVE_STATUS_BADGE[request.status]}`}>{request.status}</span>
+                      {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+                    </td>
+                    <td>
+                      <div className="flex items-center justify-end gap-2">
+                        {request.waitingForMe && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Approve leave for ${name}`}
+                              disabled={processingId !== undefined}
+                              onClick={() => approve(request)}
+                              className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                            >
+                              {processingId === request.id ? (
+                                <Loader2Icon className="size-4 animate-spin" />
+                              ) : (
+                                <CheckIcon className="size-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Reject leave for ${name}`}
+                              disabled={processingId !== undefined}
+                              onClick={() => {
+                                onAct();
+                                setRejecting(request);
+                              }}
+                              className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                            >
+                              <XIcon className="size-4" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onTrack(requestToTrackable(request))}
+                          className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+                        >
+                          Track
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <RejectLeaveModal request={rejecting} onClose={() => setRejecting(null)} />
+    </div>
+  );
+}

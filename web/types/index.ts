@@ -57,6 +57,16 @@ export interface AttendanceRecord {
   checkOutLocation?: LocationProof | null;
 }
 
+export interface ApprovalStep {
+  level: number;
+  approverName: string;
+  approverPosition: string;
+  status: LeaveStatus;
+  decidedAt: string | null;
+  note: string | null;
+  auto: boolean;
+}
+
 export interface LeaveApplication {
   _id: string;
   id?: string;
@@ -69,6 +79,40 @@ export interface LeaveApplication {
   employee?: Employee | null;
   createdAt: string;
   days?: number;
+  approvals?: ApprovalStep[];
+}
+
+export interface ApprovalRequest {
+  id: string;
+  type: LeaveType;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  status: LeaveStatus;
+  createdAt: string;
+  days: number;
+  approvals: ApprovalStep[];
+  employee: {
+    id: string;
+    name: string;
+    department: string | null;
+    position: string;
+  } | null;
+  waitingForMe: boolean;
+}
+
+export interface ApprovalsResponse {
+  data: ApprovalRequest[];
+}
+
+export interface LeaveApprover {
+  name: string;
+  position: string;
+}
+
+export interface ApproverPreview {
+  data: LeaveApprover[];
+  automatic: boolean;
 }
 
 export interface Payslip {
@@ -94,6 +138,7 @@ export interface PendingLeaveItem {
   employeeName: string;
   department: string | null;
   days: number;
+  awaiting: string | null;
 }
 
 export interface WhosOutItem {

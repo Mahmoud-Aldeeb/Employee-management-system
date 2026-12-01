@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type {
+  ApprovalsResponse,
+  ApproverPreview,
   LeaveBalance,
-  LeaveStatus,
   LeaveType,
   LeavesResponse,
 } from "@/types";
@@ -15,6 +16,12 @@ export interface LeaveInput {
   startDate: string;
   endDate: string;
   reason: string;
+}
+
+export interface LeaveDecision {
+  id: string;
+  status: "APPROVED" | "REJECTED";
+  note?: string;
 }
 
 export function useLeaves() {
@@ -38,14 +45,36 @@ export function useCreateLeave() {
   });
 }
 
-export function useUpdateLeaveStatus() {
+export function useDecideLeave() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ id, status }: { id: string; status: LeaveStatus }) => {
-      await api.patch(`/leave/${id}`, { status });
+    mutationFn: async ({ id, status, note }: LeaveDecision) => {
+      await api.patch(`/leave/${id}`, note ? { status, note } : { status });
     },
     onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
+export function useApprovals(enabled = true) {
+  return useQuery({
+    queryKey: ["leave", "approvals"],
+    queryFn: async () => {
+      const { data } = await api.get<ApprovalsResponse>("/leave/approvals");
+      return data;
+    },
+    enabled,
+  });
+}
+
+export function useLeaveApprovers(enabled = true) {
+  return useQuery({
+    queryKey: ["leave", "approvers"],
+    queryFn: async () => {
+      const { data } = await api.get<ApproverPreview>("/leave/approvers");
+      return data;
+    },
+    enabled,
   });
 }
 

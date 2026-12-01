@@ -8,7 +8,8 @@ import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
-import { useCreateLeave, useLeaveBalance } from '@/hooks/use-leaves';
+import { useCreateLeave, useLeaveApprovers, useLeaveBalance } from '@/hooks/use-leaves';
+import { describeRoute } from '@/lib/approvals';
 import { addDaysToKey, cairoDateKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 
@@ -43,6 +44,7 @@ export default function ApplyLeaveModal({ open, onClose }: ApplyLeaveModalProps)
   const schema = useMemo(() => createLeaveSchema(minDate), [minDate]);
   const createLeave = useCreateLeave();
   const { data: balance } = useLeaveBalance(open);
+  const { data: route } = useLeaveApprovers(open);
 
   const {
     register,
@@ -84,6 +86,12 @@ export default function ApplyLeaveModal({ open, onClose }: ApplyLeaveModalProps)
           <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
             {balance.remaining} annual days left in {balance.year} · {balance.casual.remaining} of{' '}
             {balance.casual.limit} casual days left
+          </p>
+        )}
+
+        {route && (
+          <p className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
+            {describeRoute(route)}
           </p>
         )}
 
