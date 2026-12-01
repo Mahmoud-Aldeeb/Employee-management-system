@@ -238,6 +238,23 @@ describe('Leave approvals', () => {
     ).toMatchObject({ waitingForMe: true });
   });
 
+  it('previews the managers a request would go to', async () => {
+    const chain = await low.get('/api/leave/approvers');
+    expect(chain.status).toBe(200);
+    expect(chain.body).toEqual({
+      data: [
+        { name: 'Mid Lead', position: 'Developer' },
+        { name: 'Top Boss', position: 'Developer' },
+      ],
+      automatic: false,
+    });
+
+    const alone = await solo.get('/api/leave/approvers');
+    expect(alone.body).toEqual({ data: [], automatic: true });
+
+    expect((await admin.get('/api/leave/approvers')).status).toBe(403);
+  });
+
   it('keeps the approvals list away from admins', async () => {
     expect((await admin.get('/api/leave/approvals')).status).toBe(403);
   });
@@ -311,7 +328,7 @@ describe('Leave approvals', () => {
       decide(mid, leave._id, 'APPROVED'),
       decide(mid, leave._id, 'APPROVED'),
     ]);
-    const statuses = results.map((res) => res.status).sort();
+    const statuses = results.map((res) => res.status).sort((a, b) => a - b);
 
     expect(statuses.filter((status) => status === 200)).toHaveLength(1);
     expect(statuses.filter((status) => status >= 400)).toHaveLength(1);

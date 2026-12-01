@@ -43,16 +43,16 @@ describe('Notifications in demo mode', () => {
     await ctx.close();
   });
 
-  it('seeds realistic notifications for the demo accounts', async () => {
-    expect(await pageOf(demoAdmin)).toMatchObject({ total: 4, unreadCount: 3 });
+  it('seeds realistic notifications for the demo employee only', async () => {
     expect(await pageOf(demoEmployee)).toMatchObject({
-      total: 2,
-      unreadCount: 1,
+      total: 4,
+      unreadCount: 3,
     });
+    expect(await pageOf(demoAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
     expect(await pageOf(realAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
   });
 
-  it('keeps demo activity away from real admins', async () => {
+  it('sends a demo request to the demo manager and never to an admin', async () => {
     const window = leaveWindow(40, 2);
     const res = await demoEmployee.post('/api/leave').send({
       type: 'ANNUAL',
@@ -61,17 +61,28 @@ describe('Notifications in demo mode', () => {
       reason: 'Demo trip',
     });
     expect(res.status).toBe(201);
+    expect(res.body.data.approvals[0].approverName).toBe('Khaled Mansour');
 
-    expect(await pageOf(demoAdmin)).toMatchObject({ total: 5, unreadCount: 4 });
+    expect(await pageOf(demoAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
     expect(await pageOf(realAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
+    expect(await pageOf(demoEmployee)).toMatchObject({
+      total: 4,
+      unreadCount: 3,
+    });
   });
 
   it('restores the seeded notifications when the demo resets', async () => {
+    await demoEmployee.post('/api/notifications/read-all');
+    expect(await pageOf(demoEmployee)).toMatchObject({
+      total: 4,
+      unreadCount: 0,
+    });
+
     await ctx.app.get(DemoService, { strict: false }).reset();
 
-    const freshAdmin = await signInAsDemo('admin');
+    const freshEmployee = await signInAsDemo('employee');
 
-    expect(await pageOf(freshAdmin)).toMatchObject({
+    expect(await pageOf(freshEmployee)).toMatchObject({
       total: 4,
       unreadCount: 3,
     });
