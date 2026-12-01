@@ -15,30 +15,21 @@ const unread = (items: typeof dataset.notifications) =>
   items.filter((item) => item.readAt === null);
 
 describe('demo notifications', () => {
-  it('belong to the demo admin and the demo employee only', () => {
-    expect(forUser(adminId).length + forUser(salmaId).length).toBe(
-      dataset.notifications.length,
-    );
+  it('belong to the demo employee only', () => {
+    expect(forUser(salmaId)).toHaveLength(dataset.notifications.length);
+    expect(forUser(adminId)).toHaveLength(0);
   });
 
-  it('give the admin a request per pending leave, the oldest already read', () => {
-    const items = forUser(adminId);
-
-    expect(items).toHaveLength(4);
-    expect(
-      items.every((item) => item.type === NotificationType.LEAVE_REQUESTED),
-    ).toBe(true);
-    expect(unread(items)).toHaveLength(3);
-  });
-
-  it('give the demo employee a decision and a new payslip', () => {
+  it('give the demo employee the requests waiting for them, a decision and a new payslip', () => {
     const items = forUser(salmaId);
 
     expect(items.map((item) => item.type).sort()).toEqual([
       NotificationType.LEAVE_DECIDED,
+      NotificationType.LEAVE_REQUESTED,
+      NotificationType.LEAVE_REQUESTED,
       NotificationType.PAYSLIP_ISSUED,
     ]);
-    expect(unread(items)).toHaveLength(1);
+    expect(unread(items)).toHaveLength(3);
   });
 
   it('never lie in the future or outlive the retention window', () => {

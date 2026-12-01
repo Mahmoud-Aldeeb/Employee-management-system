@@ -25,11 +25,20 @@ describe('demo audit history', () => {
     );
   });
 
-  it('mirrors the decided leaves and the latest payslips', () => {
-    expect(countOf(AuditAction.LEAVE_APPROVED)).toBe(6);
-    expect(countOf(AuditAction.LEAVE_REJECTED)).toBe(2);
+  it('mirrors the latest payslips, the raises and the reporting lines', () => {
+    const managed = dataset.employees.filter(
+      (employee) => employee.managerId !== null,
+    ).length;
+
     expect(countOf(AuditAction.PAYSLIP_CREATED)).toBe(dataset.employees.length);
     expect(countOf(AuditAction.SALARY_UPDATED)).toBe(2);
+    expect(countOf(AuditAction.EMPLOYEE_UPDATED)).toBe(managed + 1);
+  });
+
+  it('leaves the leave decisions to the managers', () => {
+    expect(countOf(AuditAction.LEAVE_APPROVED)).toBe(0);
+    expect(countOf(AuditAction.LEAVE_REJECTED)).toBe(0);
+    expect(countOf(AuditAction.LEAVE_REOPENED)).toBe(0);
   });
 
   it('never lies in the future or outlives the retention window', () => {

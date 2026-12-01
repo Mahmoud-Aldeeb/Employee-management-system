@@ -175,6 +175,67 @@ describe('demo dataset', () => {
     }
   });
 
+  it('keeps every leave consistent with its approval chain', () => {
+    const byId = new Map(
+      dataset.employees.map((employee) => [String(employee._id), employee]),
+    );
+
+    for (const leave of dataset.leaves) {
+      const requester = byId.get(String(leave.employeeId));
+      const steps = leave.approvals;
+      const pending = steps.find((step) => step.status === LeaveStatus.PENDING);
+
+      expect(steps.length).toBeGreaterThan(0);
+      steps.forEach((step, index) => expect(step.level).toBe(index + 1));
+
+      if (requester?.managerId === null) {
+        expect(steps).toHaveLength(1);
+        expect(steps[0].auto).toBe(true);
+      } else {
+        expect(String(steps[0].approverId)).toBe(String(requester?.managerId));
+      }
+
+      if (leave.status === LeaveStatus.APPROVED) {
+        expect(
+          steps.every((step) => step.status === LeaveStatus.APPROVED),
+        ).toBe(true);
+        expect(leave.currentApproverId).toBeNull();
+      }
+      if (leave.status === LeaveStatus.REJECTED) {
+        const rejected = steps.filter(
+          (step) => step.status === LeaveStatus.REJECTED,
+        );
+        expect(rejected).toHaveLength(1);
+        expect(rejected[0].note).toBeTruthy();
+        expect(leave.currentApproverId).toBeNull();
+      }
+      if (leave.status === LeaveStatus.PENDING) {
+        expect(pending).toBeDefined();
+        expect(String(leave.currentApproverId)).toBe(String(pending?.approverId));
+      }
+    }
+  });
+
+  it('shows the demo employee a partly approved request and requests waiting for them', () => {
+    const demoEmployee = dataset.employees.find(
+      (employee) => employee.email === DEMO_EMPLOYEE_EMAIL,
+    );
+    const own = dataset.leaves.filter(
+      (leave) => String(leave.employeeId) === String(demoEmployee?._id),
+    );
+    const partlyApproved = own.find(
+      (leave) =>
+        leave.status === LeaveStatus.PENDING &&
+        leave.approvals.some((step) => step.status === LeaveStatus.APPROVED),
+    );
+    const waitingForThem = dataset.leaves.filter(
+      (leave) => String(leave.currentApproverId) === String(demoEmployee?._id),
+    );
+
+    expect(partlyApproved).toBeDefined();
+    expect(waitingForThem.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('is repeatable apart from generated ids', () => {
     const again = buildDemoDataset({ now: NOW, passwordHash: 'hash' });
 

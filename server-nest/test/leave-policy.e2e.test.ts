@@ -6,6 +6,10 @@ import { employeePayload, leaveWindow } from './utils/factories.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
+const BOSS = employeePayload('boss.policy@test.local', {
+  firstName: 'Boss',
+  lastName: 'Lead',
+});
 const SARA = employeePayload('sara.policy@test.local', {
   firstName: 'Sara',
   lastName: 'Ali',
@@ -26,6 +30,7 @@ describe('Leave policy', () => {
   let admin: Awaited<ReturnType<typeof ctx.login>>;
   let sara: Awaited<ReturnType<typeof ctx.login>>;
   let newbie: Awaited<ReturnType<typeof ctx.login>>;
+  let boss: Awaited<ReturnType<typeof ctx.login>>;
 
   const book = (
     agent: typeof sara,
@@ -41,8 +46,11 @@ describe('Leave policy', () => {
     ctx = await createTestContext();
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
-    await admin.post('/api/employees').send(SARA);
-    await admin.post('/api/employees').send(NEWBIE);
+    const created = await admin.post('/api/employees').send(BOSS);
+    const managerId = created.body.employee._id;
+    await admin.post('/api/employees').send({ ...SARA, managerId });
+    await admin.post('/api/employees').send({ ...NEWBIE, managerId });
+    boss = await ctx.login(BOSS.email, BOSS.password, 'employee');
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
     newbie = await ctx.login(NEWBIE.email, NEWBIE.password, 'employee');
   });
@@ -126,28 +134,18 @@ describe('Leave policy', () => {
     expect(sick.status).toBe(201);
   });
 
-  it('re-checks a rejected request before it can be approved again', async () => {
+  it('frees the dates and the balance of a rejected request', async () => {
     const window = leaveWindow(60, 1);
     const first = await book(sara, 'ANNUAL', window, 'First request');
-    const firstId = first.body.data._id;
+    expect(first.status).toBe(201);
 
-    await admin.patch(`/api/leave/${firstId}`).send({ status: 'REJECTED' });
-    const second = await book(sara, 'ANNUAL', window, 'Second request');
-    expect(second.status).toBe(201);
+    const rejected = await boss
+      .patch(`/api/leave/${first.body.data._id}`)
+      .send({ status: 'REJECTED', note: 'Busy period' });
+    expect(rejected.status).toBe(200);
 
-    const reopen = await admin
-      .patch(`/api/leave/${firstId}`)
-      .send({ status: 'APPROVED' });
-    expect(reopen.status).toBe(400);
-    expect(reopen.body.error).toContain('overlap');
-
-    await admin
-      .patch(`/api/leave/${second.body.data._id}`)
-      .send({ status: 'REJECTED' });
-    const retry = await admin
-      .patch(`/api/leave/${firstId}`)
-      .send({ status: 'APPROVED' });
-    expect(retry.status).toBe(200);
+    const again = await book(sara, 'ANNUAL', window, 'Second request');
+    expect(again.status).toBe(201);
   });
 
   it('shows working days to admins as well', async () => {

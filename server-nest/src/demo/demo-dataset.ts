@@ -14,8 +14,10 @@ import { DEMO_ADMIN_EMAIL, DEMO_EMAIL_DOMAIN } from './demo.constants.js';
 import { describeValues } from '../audit/audit-diff.js';
 import { AuditAction, type AuditChange } from '../audit/audit.types.js';
 import type { AuditLog } from '../audit/schemas/audit-log.schema.js';
-import { cairoDay, formatCairoDate } from '../common/utils/cairo-time.js';
+import { cairoDay } from '../common/utils/cairo-time.js';
 import { fullName } from '../employees/employee-name.js';
+import type { ManagerRef } from '../employees/manager-hierarchy.js';
+import { decideApproval, openApprovals } from '../leave/approval-flow.js';
 import { formatLeavePeriod } from '../leave/leave-period.js';
 import {
   leaveDecisionContent,
@@ -65,7 +67,14 @@ export interface DemoDataset {
   leaves: Array<
     Pick<
       LeaveApplication,
-      'employeeId' | 'type' | 'startDate' | 'endDate' | 'reason' | 'status'
+      | 'employeeId'
+      | 'type'
+      | 'startDate'
+      | 'endDate'
+      | 'reason'
+      | 'status'
+      | 'approvals'
+      | 'currentApproverId'
     > & {
       createdAt: Date;
     }
@@ -135,6 +144,8 @@ interface LeaveTemplate {
   to: number;
   filedDaysAgo: number;
   reason: string;
+  approvedSteps?: number;
+  rejectionNote?: string;
 }
 
 const PEOPLE: DemoPerson[] = [
@@ -301,6 +312,7 @@ const LEAVE_TEMPLATES: LeaveTemplate[] = [
     to: 7,
     filedDaysAgo: 1,
     reason: 'Passport renewal appointment',
+    approvedSteps: 1,
   },
   {
     person: 1,
@@ -364,6 +376,7 @@ const LEAVE_TEMPLATES: LeaveTemplate[] = [
     to: -3,
     filedDaysAgo: 14,
     reason: 'Extra vacation days during release week',
+    rejectionNote: 'The release week needs the whole team.',
   },
   {
     person: 8,
@@ -382,6 +395,7 @@ const LEAVE_TEMPLATES: LeaveTemplate[] = [
     to: 2,
     filedDaysAgo: 4,
     reason: 'Personal errand during the audit',
+    rejectionNote: 'The audit is running, please pick another day.',
   },
   {
     person: 10,
@@ -391,6 +405,24 @@ const LEAVE_TEMPLATES: LeaveTemplate[] = [
     to: -12,
     filedDaysAgo: 15,
     reason: 'Medical check-up and recovery',
+  },
+  {
+    person: 11,
+    type: LeaveType.ANNUAL,
+    status: LeaveStatus.PENDING,
+    from: 20,
+    to: 22,
+    filedDaysAgo: 1,
+    reason: "Cousin's wedding",
+  },
+  {
+    person: 6,
+    type: LeaveType.ANNUAL,
+    status: LeaveStatus.APPROVED,
+    from: -40,
+    to: -38,
+    filedDaysAgo: 50,
+    reason: 'Family event in Mansoura',
   },
 ];
 
@@ -405,6 +437,7 @@ const DEMO_SEED = 20_261_119;
 const AUDIT_DECISION_DELAY_HOURS = 5;
 
 const NOTIFICATION_READ_DELAY_HOURS = 2;
+const MANAGER_ASSIGNED_DAYS_AGO = 25;
 
 const DEMO_WORKPLACES: DemoDataset['workplaces'] = [
   {
@@ -419,7 +452,6 @@ const DEMO_WORKPLACES: DemoDataset['workplaces'] = [
 
 interface NotificationInput {
   now: Date;
-  adminId: Types.ObjectId;
   demoEmployee: { userId: Types.ObjectId; employeeId: Types.ObjectId };
   names: string[];
   leaves: DemoDataset['leaves'];
@@ -441,7 +473,6 @@ interface AuditLogInput {
   now: Date;
   actor: { id: Types.ObjectId; email: string };
   staff: Array<{ person: DemoPerson; employeeId: Types.ObjectId }>;
-  leaves: DemoDataset['leaves'];
   payslips: DemoDataset['payslips'];
 }
 
@@ -514,11 +545,73 @@ function buildShift(
   };
 }
 
+function approverChain(
+  personIndex: number,
+  staff: Array<{
+    person: DemoPerson;
+    userId: Types.ObjectId;
+    employeeId: Types.ObjectId;
+  }>,
+): ManagerRef[] {
+  const chain: ManagerRef[] = [];
+  let next = PEOPLE[personIndex].managerIndex;
+
+  while (next !== undefined) {
+    const manager = staff[next];
+    chain.push({
+      employeeId: String(manager.employeeId),
+      userId: String(manager.userId),
+      name: fullName(manager.person),
+      position: manager.person.position,
+    });
+    next = manager.person.managerIndex;
+  }
+
+  return chain;
+}
+
+function settleApprovals(
+  template: LeaveTemplate,
+  approvers: ManagerRef[],
+  { now, createdAt }: { now: Date; createdAt: Date },
+) {
+  let flow = openApprovals(approvers, createdAt);
+  let decisions = 0;
+  const decidedAt = () =>
+    new Date(
+      Math.min(
+        now.getTime(),
+        createdAt.getTime() +
+          (decisions + 1) * AUDIT_DECISION_DELAY_HOURS * HOUR_MS,
+      ),
+    );
+
+  if (template.status === LeaveStatus.REJECTED) {
+    return decideApproval(
+      flow.steps,
+      LeaveStatus.REJECTED,
+      template.rejectionNote ?? null,
+      decidedAt(),
+    );
+  }
+
+  const approvals =
+    template.status === LeaveStatus.APPROVED
+      ? approvers.length
+      : (template.approvedSteps ?? 0);
+
+  while (decisions < approvals) {
+    flow = decideApproval(flow.steps, LeaveStatus.APPROVED, null, decidedAt());
+    decisions += 1;
+  }
+
+  return flow;
+}
+
 function buildAuditLogs({
   now,
   actor,
   staff,
-  leaves,
   payslips,
 }: AuditLogInput): DemoDataset['auditLogs'] {
   const names = staff.map(({ person }) => fullName(person));
@@ -544,25 +637,26 @@ function buildAuditLogs({
     createdAt: new Date(Math.min(now.getTime(), createdAt.getTime())),
   });
 
-  const decisions = LEAVE_TEMPLATES.flatMap((template, index) => {
-    if (template.status === LeaveStatus.PENDING) return [];
-
-    const leave = leaves[index];
-    const period = `${formatCairoDate(leave.startDate)} - ${formatCairoDate(leave.endDate)}`;
-
-    return [
-      entry(
-        template.status === LeaveStatus.APPROVED
-          ? AuditAction.LEAVE_APPROVED
-          : AuditAction.LEAVE_REJECTED,
-        `${names[template.person]} (${period})`,
-        [{ field: 'status', from: LeaveStatus.PENDING, to: template.status }],
-        new Date(
-          leave.createdAt.getTime() + AUDIT_DECISION_DELAY_HOURS * HOUR_MS,
-        ),
-      ),
-    ];
-  });
+  const assignments = staff.flatMap(({ person }, index) =>
+    person.managerIndex === undefined
+      ? []
+      : [
+          entry(
+            AuditAction.EMPLOYEE_UPDATED,
+            names[index],
+            [
+              {
+                field: 'manager',
+                from: null,
+                to: names[person.managerIndex],
+              },
+            ],
+            new Date(
+              now.getTime() - (MANAGER_ASSIGNED_DAYS_AGO + index) * DAY_MS,
+            ),
+          ),
+        ],
+  );
 
   const newestPayslip = Math.max(
     ...payslips.map((payslip) => payslip.createdAt.getTime()),
@@ -607,12 +701,11 @@ function buildAuditLogs({
     new Date(now.getTime() - POSITION_HISTORY.daysAgo * DAY_MS),
   );
 
-  return [...decisions, ...issued, ...raises, retitled];
+  return [...assignments, ...issued, ...raises, retitled];
 }
 
 function buildNotifications({
   now,
-  adminId,
   demoEmployee,
   names,
   leaves,
@@ -644,24 +737,21 @@ function buildNotifications({
   const periodOf = (index: number) =>
     formatLeavePeriod(leaves[index].startDate, leaves[index].endDate);
 
-  const pending = LEAVE_TEMPLATES.flatMap((template, index) =>
-    template.status === LeaveStatus.PENDING ? [{ template, index }] : [],
-  );
-  const oldestFiled = Math.max(
-    ...pending.map(({ template }) => template.filedDaysAgo),
-  );
-
-  const requests = pending.map(({ template, index }) =>
-    entry(
-      adminId,
-      leaveRequestedContent({
-        employeeName: names[template.person],
-        leaveType: template.type,
-        period: periodOf(index),
-      }),
-      leaves[index].createdAt,
-      template.filedDaysAgo === oldestFiled,
-    ),
+  const requests = LEAVE_TEMPLATES.flatMap((template, index) =>
+    leaves[index].currentApproverId?.equals(demoEmployee.employeeId)
+      ? [
+          entry(
+            demoEmployee.userId,
+            leaveRequestedContent({
+              employeeName: names[template.person],
+              leaveType: template.type,
+              period: periodOf(index),
+            }),
+            leaves[index].createdAt,
+            false,
+          ),
+        ]
+      : [],
   );
 
   const decisions = LEAVE_TEMPLATES.flatMap((template, index) =>
@@ -762,15 +852,32 @@ export function buildDemoDataset({
     }),
   );
 
-  const leaves: DemoDataset['leaves'] = LEAVE_TEMPLATES.map((template) => ({
-    employeeId: staff[template.person].employeeId,
-    type: template.type,
-    startDate: daysFrom(today, template.from),
-    endDate: daysFrom(today, template.to),
-    reason: template.reason,
-    status: template.status,
-    createdAt: new Date(now.getTime() - template.filedDaysAgo * DAY_MS),
-  }));
+  const leaves: DemoDataset['leaves'] = LEAVE_TEMPLATES.map((template) => {
+    const createdAt = new Date(now.getTime() - template.filedDaysAgo * DAY_MS);
+    const flow = settleApprovals(template, approverChain(template.person, staff), {
+      now,
+      createdAt,
+    });
+
+    return {
+      employeeId: staff[template.person].employeeId,
+      type: template.type,
+      startDate: daysFrom(today, template.from),
+      endDate: daysFrom(today, template.to),
+      reason: template.reason,
+      status: flow.status,
+      approvals: flow.steps.map((step) => ({
+        ...step,
+        approverId: step.approverId
+          ? new mongoose.Types.ObjectId(step.approverId)
+          : null,
+      })),
+      currentApproverId: flow.currentApproverId
+        ? new mongoose.Types.ObjectId(flow.currentApproverId)
+        : null,
+      createdAt,
+    };
+  });
 
   const attendance: DemoDataset['attendance'] = [];
   const pastWorkdays = Array.from({ length: HISTORY_DAYS }, (_, index) =>
@@ -831,13 +938,11 @@ export function buildDemoDataset({
     now,
     actor: { id: users[0]._id, email: DEMO_ADMIN_EMAIL },
     staff,
-    leaves,
     payslips,
   });
 
   const notifications = buildNotifications({
     now,
-    adminId: users[0]._id,
     demoEmployee: {
       userId: staff[0].userId,
       employeeId: staff[0].employeeId,

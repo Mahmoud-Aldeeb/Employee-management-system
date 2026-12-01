@@ -7,6 +7,7 @@ import {
   toPendingItem,
   toWhosOutItem,
 } from '../src/dashboard/dashboard.metrics.js';
+import { LeaveStatus } from '../src/common/enums/leave-status.enum.js';
 import { LeaveType } from '../src/common/enums/leave-type.enum.js';
 
 describe('dashboard metrics', () => {
@@ -80,5 +81,30 @@ describe('dashboard metrics', () => {
       'Unknown employee',
     );
     expect(fullName(null)).toBe('Unknown employee');
+  });
+
+  it('names the manager a pending request is waiting for', () => {
+    const row = {
+      _id: 'abc',
+      type: LeaveType.ANNUAL,
+      startDate: new Date('2026-12-01T00:00:00Z'),
+      endDate: new Date('2026-12-02T00:00:00Z'),
+      reason: 'Trip',
+      employeeId: { firstName: 'Sara', lastName: 'Ali', department: 'Design' },
+    };
+
+    expect(
+      toPendingItem(
+        {
+          ...row,
+          approvals: [
+            { approverName: 'Mona Hassan', status: LeaveStatus.APPROVED },
+            { approverName: 'Dalia Nasser', status: LeaveStatus.PENDING },
+          ],
+        },
+        2,
+      ).awaiting,
+    ).toBe('Dalia Nasser');
+    expect(toPendingItem(row, 2).awaiting).toBeNull();
   });
 });

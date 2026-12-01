@@ -11,7 +11,10 @@ import { NotificationPublisher } from '../src/notifications/notification-publish
 import { NotificationType } from '../src/notifications/notification.types.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
-const SECOND_ADMIN = { email: 'admin2@test.local', password: 'Admin#67890' };
+const MANAGER = employeePayload('manager.notify@test.local', {
+  firstName: 'Mona',
+  lastName: 'Hassan',
+});
 const SARA = employeePayload('sara@test.local', {
   firstName: 'Sara',
   lastName: 'Ali',
@@ -37,10 +40,9 @@ interface NotificationPage {
 describe('Notifications', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
   let admin: Awaited<ReturnType<typeof ctx.login>>;
-  let secondAdmin: Awaited<ReturnType<typeof ctx.login>>;
+  let manager: Awaited<ReturnType<typeof ctx.login>>;
   let sara: Awaited<ReturnType<typeof ctx.login>>;
   let employeeId: string;
-  let leaveId: string;
 
   const listFor = async (agent: typeof admin, query = '') => {
     const res = await agent.get(`/api/notifications${query}`);
@@ -57,16 +59,14 @@ describe('Notifications', () => {
   beforeAll(async () => {
     ctx = await createTestContext();
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
-    await ctx.createUser(SECOND_ADMIN.email, SECOND_ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
-    secondAdmin = await ctx.login(
-      SECOND_ADMIN.email,
-      SECOND_ADMIN.password,
-      'admin',
-    );
 
-    const created = await admin.post('/api/employees').send(SARA);
+    const boss = await admin.post('/api/employees').send(MANAGER);
+    const created = await admin
+      .post('/api/employees')
+      .send({ ...SARA, managerId: boss.body.employee._id });
     employeeId = created.body.employee._id;
+    manager = await ctx.login(MANAGER.email, MANAGER.password, 'employee');
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
   });
 
@@ -86,10 +86,11 @@ describe('Notifications', () => {
   it('starts empty', async () => {
     expect(await unreadOf(admin)).toBe(0);
     expect(await unreadOf(sara)).toBe(0);
+    expect(await unreadOf(manager)).toBe(0);
   });
 
-  it('tells every admin about a new leave request', async () => {
-    const window = leaveWindow();
+  const requestLeave = async (daysAhead: number) => {
+    const window = leaveWindow(daysAhead, 1);
     const res = await sara.post('/api/leave').send({
       type: 'ANNUAL',
       startDate: window.start,
@@ -97,29 +98,34 @@ describe('Notifications', () => {
       reason: 'Family trip',
     });
     expect(res.status).toBe(201);
-    leaveId = res.body.data._id;
+    return res.body.data._id as string;
+  };
 
-    for (const agent of [admin, secondAdmin]) {
-      const page = await listFor(agent);
-      expect(page.unreadCount).toBe(1);
-      expect(page.data[0]).toMatchObject({
-        type: 'LEAVE_REQUESTED',
-        title: 'New leave request',
-        link: '/leave',
-        readAt: null,
-      });
-      expect(page.data[0].message).toContain('Sara Ali');
-      expect(page.data[0].message).toContain('annual');
-    }
+  it('tells the manager about a new leave request and nobody else', async () => {
+    await requestLeave(3);
+
+    const page = await listFor(manager);
+    expect(page.unreadCount).toBe(1);
+    expect(page.data[0]).toMatchObject({
+      type: 'LEAVE_REQUESTED',
+      title: 'New leave request',
+      link: '/leave',
+      readAt: null,
+    });
+    expect(page.data[0].message).toContain('Sara Ali');
+    expect(page.data[0].message).toContain('annual');
+    expect(await unreadOf(admin)).toBe(0);
     expect(await unreadOf(sara)).toBe(0);
   });
 
-  it('tells the employee about each real status change', async () => {
-    const approve = await admin
-      .patch(`/api/leave/${leaveId}`)
+  it('tells the employee about each decision', async () => {
+    const first = await manager
+      .get('/api/leave/approvals')
+      .then((res) => res.body.data[0].id as string);
+    const approve = await manager
+      .patch(`/api/leave/${first}`)
       .send({ status: 'APPROVED' });
     expect(approve.status).toBe(200);
-    await admin.patch(`/api/leave/${leaveId}`).send({ status: 'APPROVED' });
 
     const afterApproval = await listFor(sara);
     expect(afterApproval.total).toBe(1);
@@ -128,7 +134,11 @@ describe('Notifications', () => {
       title: 'Leave approved',
     });
 
-    await admin.patch(`/api/leave/${leaveId}`).send({ status: 'REJECTED' });
+    const second = await requestLeave(30);
+    const reject = await manager
+      .patch(`/api/leave/${second}`)
+      .send({ status: 'REJECTED', note: 'Busy period' });
+    expect(reject.status).toBe(200);
 
     const afterRejection = await listFor(sara);
     expect(afterRejection.total).toBe(2);
@@ -205,8 +215,8 @@ describe('Notifications', () => {
 
     expect(await unreadOf(sara)).toBe(0);
     expect((await listFor(sara, '?unread=true')).total).toBe(0);
-    expect(await unreadOf(admin)).toBe(1);
-    expect(await unreadOf(secondAdmin)).toBe(1);
+    expect(await unreadOf(manager)).toBe(2);
+    expect(await unreadOf(admin)).toBe(0);
   });
 
   it('expires entries after 90 days', async () => {

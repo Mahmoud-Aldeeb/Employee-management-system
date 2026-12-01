@@ -137,7 +137,7 @@ describe('Audit log', () => {
     expect(JSON.stringify(everything)).not.toContain(NEW_PASSWORD);
   });
 
-  it('records leave decisions once per real status change', async () => {
+  it('keeps leave decisions out of the admin log', async () => {
     const leaveModel = ctx.app.get<Model<LeaveApplication>>(
       getModelToken(LeaveApplication.name),
       { strict: false },
@@ -150,32 +150,14 @@ describe('Audit log', () => {
       reason: 'Family event',
     });
 
-    const approve = await admin
+    const res = await admin
       .patch(`/api/leave/${leave.id}`)
       .send({ status: 'APPROVED' });
-    expect(approve.status).toBe(200);
-    const again = await admin
-      .patch(`/api/leave/${leave.id}`)
-      .send({ status: 'APPROVED' });
-    expect(again.status).toBe(200);
+    expect(res.status).toBe(403);
 
-    const approved = await fetchLogs('?action=LEAVE_APPROVED');
-    expect(approved.total).toBe(1);
-    expect(approved.data[0].changes).toEqual([
-      { field: 'status', from: 'PENDING', to: 'APPROVED' },
-    ]);
-    expect(approved.data[0].targetLabel).toContain(String(employee.firstName));
-
-    const reject = await admin
-      .patch(`/api/leave/${leave.id}`)
-      .send({ status: 'REJECTED' });
-    expect(reject.status).toBe(200);
-
-    const rejected = await fetchLogs('?action=LEAVE_REJECTED');
-    expect(rejected.total).toBe(1);
-    expect(rejected.data[0].changes).toEqual([
-      { field: 'status', from: 'APPROVED', to: 'REJECTED' },
-    ]);
+    for (const action of ['LEAVE_APPROVED', 'LEAVE_REJECTED', 'LEAVE_REOPENED']) {
+      expect((await fetchLogs(`?action=${action}`)).total).toBe(0);
+    }
   });
 
   it('records payslip creation', async () => {

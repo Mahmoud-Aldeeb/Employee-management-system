@@ -8,20 +8,29 @@ import {
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
+const BOSS = employeePayload('boss@test.local', {
+  firstName: 'Boss',
+  lastName: 'Lead',
+});
 const SARA = employeePayload('sara@test.local');
 
 describe('Attendance and leave', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
   let admin: Awaited<ReturnType<typeof ctx.login>>;
   let sara: Awaited<ReturnType<typeof ctx.login>>;
+  let boss: Awaited<ReturnType<typeof ctx.login>>;
   let leaveId: string;
 
   beforeAll(async () => {
     ctx = await createTestContext();
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
-    await admin.post('/api/employees').send(SARA);
+    const created = await admin.post('/api/employees').send(BOSS);
+    await admin
+      .post('/api/employees')
+      .send({ ...SARA, managerId: created.body.employee._id });
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
+    boss = await ctx.login(BOSS.email, BOSS.password, 'employee');
   });
 
   afterAll(async () => {
@@ -83,6 +92,8 @@ describe('Attendance and leave', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.data.status).toBe('PENDING');
+      expect(res.body.data.approvals).toHaveLength(1);
+      expect(res.body.data.approvals[0].approverName).toBe('Boss Lead');
       expect(ctx.events.some((event) => event.name === 'leave/pending')).toBe(
         true,
       );
@@ -125,27 +136,36 @@ describe('Attendance and leave', () => {
       expect(res.status).toBe(403);
     });
 
-    it('lets an admin approve a leave request', async () => {
+    it('does not let an admin decide a leave request', async () => {
       const res = await admin
+        .patch(`/api/leave/${leaveId}`)
+        .send({ status: 'APPROVED' });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('lets the manager approve a leave request', async () => {
+      const res = await boss
         .patch(`/api/leave/${leaveId}`)
         .send({ status: 'APPROVED' });
 
       expect(res.status).toBe(200);
       expect(res.body.data.status).toBe('APPROVED');
+      expect(res.body.data.approvals[0].status).toBe('APPROVED');
     });
 
     it('validates the status and the leave id', async () => {
-      const badStatus = await admin
+      const badStatus = await boss
         .patch(`/api/leave/${leaveId}`)
         .send({ status: 'MAYBE' });
       expect(badStatus.status).toBe(400);
 
-      const invalidId = await admin
+      const invalidId = await boss
         .patch('/api/leave/not-an-id')
         .send({ status: 'APPROVED' });
       expect(invalidId.status).toBe(400);
 
-      const missing = await admin
+      const missing = await boss
         .patch('/api/leave/64b7f0c2e1d3a4b5c6d7e8f9')
         .send({ status: 'APPROVED' });
       expect(missing.status).toBe(404);

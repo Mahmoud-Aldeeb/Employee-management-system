@@ -58,8 +58,10 @@ describe('Dashboard', () => {
   });
 
   it('builds the admin overview from real activity', async () => {
-    const saraCreated = await admin.post('/api/employees').send(SARA);
     const omarCreated = await admin.post('/api/employees').send(OMAR);
+    const saraCreated = await admin
+      .post('/api/employees')
+      .send({ ...SARA, managerId: omarCreated.body.employee._id });
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
     omar = await ctx.login(OMAR.email, OMAR.password, 'employee');
     expect(saraCreated.status).toBe(201);
@@ -107,6 +109,7 @@ describe('Dashboard', () => {
     expect(body.pendingRequests[0]).toMatchObject({
       employeeName: 'Sara Ali',
       type: 'ANNUAL',
+      awaiting: 'Omar Nabil',
     });
     expect(body.whosOut).toHaveLength(1);
     expect(body.whosOut[0]).toMatchObject({
@@ -148,7 +151,7 @@ describe('Dashboard', () => {
   });
 
   it('shows an approved leave as the upcoming one', async () => {
-    const approve = await admin
+    const approve = await omar
       .patch(`/api/leave/${saraLeaveId}`)
       .send({ status: 'APPROVED' });
     expect(approve.status).toBe(200);

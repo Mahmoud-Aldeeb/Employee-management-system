@@ -39,6 +39,11 @@ const LINA = employeePayload('lina.cal@test.local', {
   lastName: 'Sami',
   department: 'Sales',
 });
+const BOSS = employeePayload('boss.cal@test.local', {
+  firstName: 'Boss',
+  lastName: 'Lead',
+  department: 'Engineering',
+});
 
 const window = leaveWindow(3, 2);
 const month = window.start.slice(0, 7);
@@ -49,6 +54,7 @@ describe('Team calendar', () => {
   let sara: Awaited<ReturnType<typeof ctx.login>>;
   let omar: Awaited<ReturnType<typeof ctx.login>>;
   let lina: Awaited<ReturnType<typeof ctx.login>>;
+  let boss: Awaited<ReturnType<typeof ctx.login>>;
   let monaLeaveId: string;
 
   const entriesOnStart = (body: { days: CalendarDay[] }) =>
@@ -74,23 +80,30 @@ describe('Team calendar', () => {
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
 
-    for (const person of [SARA, OMAR, MONA, LINA]) {
+    const created = await admin.post('/api/employees').send(BOSS);
+    expect(created.status).toBe(201);
+    const managerId = created.body.employee._id;
+
+    for (const person of [
+      { ...SARA, managerId },
+      OMAR,
+      { ...MONA, managerId },
+      LINA,
+    ]) {
       expect((await admin.post('/api/employees').send(person)).status).toBe(
         201,
       );
     }
+    boss = await ctx.login(BOSS.email, BOSS.password, 'employee');
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
     omar = await ctx.login(OMAR.email, OMAR.password, 'employee');
     const mona = await ctx.login(MONA.email, MONA.password, 'employee');
     lina = await ctx.login(LINA.email, LINA.password, 'employee');
 
     await requestLeave(sara);
-    const omarLeaveId = await requestLeave(omar);
+    await requestLeave(omar);
     monaLeaveId = await requestLeave(mona);
-    const linaLeaveId = await requestLeave(lina);
-
-    await admin.patch(`/api/leave/${omarLeaveId}`).send({ status: 'APPROVED' });
-    await admin.patch(`/api/leave/${linaLeaveId}`).send({ status: 'APPROVED' });
+    await requestLeave(lina);
   });
 
   afterAll(async () => {
@@ -211,7 +224,9 @@ describe('Team calendar', () => {
   });
 
   it('drops a rejected leave from every calendar', async () => {
-    await admin.patch(`/api/leave/${monaLeaveId}`).send({ status: 'REJECTED' });
+    await boss
+      .patch(`/api/leave/${monaLeaveId}`)
+      .send({ status: 'REJECTED', note: 'Peak period' });
 
     const { body } = await admin.get(`/api/leave/calendar?month=${month}`);
 
