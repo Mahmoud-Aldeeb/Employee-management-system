@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
+import { AttendanceCorrection } from '../attendance/schemas/attendance-correction.schema.js';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
@@ -22,6 +23,8 @@ export class DemoDataStore {
     @InjectModel(Salary.name) private readonly salaries: Model<Salary>,
     @InjectModel(Attendance.name)
     private readonly attendance: Model<Attendance>,
+    @InjectModel(AttendanceCorrection.name)
+    private readonly corrections: Model<AttendanceCorrection>,
     @InjectModel(LeaveApplication.name)
     private readonly leaves: Model<LeaveApplication>,
     @InjectModel(Payslip.name) private readonly payslips: Model<Payslip>,
@@ -53,6 +56,7 @@ export class DemoDataStore {
     const ownedByEmployee = { employeeId: { $in: employeeIds } };
 
     await this.attendance.deleteMany(ownedByEmployee, { session });
+    await this.corrections.deleteMany(ownedByEmployee, { session });
     await this.leaves.deleteMany(ownedByEmployee, { session });
     await this.payslips.deleteMany(ownedByEmployee, { session });
     await this.salaries.deleteMany(ownedByEmployee, { session });
@@ -77,6 +81,7 @@ export class DemoDataStore {
     await this.employees.insertMany(dataset.employees, { session });
     await this.salaries.insertMany(dataset.salaries, { session });
     await this.attendance.insertMany(dataset.attendance, { session });
+    await this.corrections.insertMany(dataset.corrections, { session });
     await this.leaves.insertMany(dataset.leaves, { session });
     await this.payslips.insertMany(dataset.payslips, { session });
     await this.auditLogs.insertMany(dataset.auditLogs, { session });

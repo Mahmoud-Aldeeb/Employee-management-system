@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import {
+  AttendanceCorrection,
+  AttendanceCorrectionSchema,
+} from '../attendance/schemas/attendance-correction.schema.js';
+import {
   Attendance,
   AttendanceSchema,
 } from '../attendance/schemas/attendance.schema.js';
@@ -43,6 +47,7 @@ import {
       { name: Employee.name, schema: EmployeeSchema },
       { name: Salary.name, schema: SalarySchema },
       { name: Attendance.name, schema: AttendanceSchema },
+      { name: AttendanceCorrection.name, schema: AttendanceCorrectionSchema },
       { name: LeaveApplication.name, schema: LeaveApplicationSchema },
       { name: Payslip.name, schema: PayslipSchema },
       { name: AuthSession.name, schema: AuthSessionSchema },

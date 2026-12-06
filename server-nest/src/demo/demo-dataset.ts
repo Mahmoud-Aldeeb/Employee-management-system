@@ -1,6 +1,15 @@
 import mongoose, { type Types } from 'mongoose';
+import { hoursBetween, statusFor } from '../attendance/attendance-rules.js';
+import {
+  cairoInstant,
+  planCorrection,
+  type CorrectionInput,
+  type DayRecord,
+} from '../attendance/corrections/correction-rules.js';
+import type { AttendanceCorrection } from '../attendance/schemas/attendance-correction.schema.js';
 import type { Attendance } from '../attendance/schemas/attendance.schema.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
+import { CorrectionType } from '../common/enums/correction-type.enum.js';
 import { DayType } from '../common/enums/day-type.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { LeaveType } from '../common/enums/leave-type.enum.js';
@@ -14,12 +23,14 @@ import { DEMO_ADMIN_EMAIL, DEMO_EMAIL_DOMAIN } from './demo.constants.js';
 import { describeValues } from '../audit/audit-diff.js';
 import { AuditAction, type AuditChange } from '../audit/audit.types.js';
 import type { AuditLog } from '../audit/schemas/audit-log.schema.js';
-import { cairoDay } from '../common/utils/cairo-time.js';
+import { cairoDay, formatCairoDate } from '../common/utils/cairo-time.js';
 import { fullName } from '../employees/employee-name.js';
 import type { ManagerRef } from '../employees/manager-hierarchy.js';
 import { decideApproval, openApprovals } from '../leave/approval-flow.js';
 import { formatLeavePeriod } from '../leave/leave-period.js';
 import {
+  correctionDecidedContent,
+  correctionRequestedContent,
   leaveDecisionContent,
   leaveRequestedContent,
   payslipIssuedContent,
@@ -62,7 +73,25 @@ export interface DemoDataset {
       | 'status'
       | 'workingHours'
       | 'dayType'
-    >
+    > &
+      Partial<Pick<Attendance, 'autoClosed' | 'corrected'>>
+  >;
+  corrections: Array<
+    Pick<
+      AttendanceCorrection,
+      | 'employeeId'
+      | 'date'
+      | 'type'
+      | 'reason'
+      | 'evidenceUrl'
+      | 'proposedCheckIn'
+      | 'proposedCheckOut'
+      | 'status'
+      | 'approvals'
+      | 'currentApproverId'
+      | 'previous'
+      | 'applied'
+    > & { createdAt: Date }
   >;
   leaves: Array<
     Pick<
@@ -426,6 +455,76 @@ const LEAVE_TEMPLATES: LeaveTemplate[] = [
   },
 ];
 
+interface CorrectionTemplate {
+  person: number;
+  type: CorrectionType;
+  workdaysBack: number;
+  checkIn?: string;
+  checkOut?: string;
+  status: LeaveStatus;
+  reason: string;
+  evidenceUrl?: string;
+  rejectionNote?: string;
+}
+
+const CORRECTION_TEMPLATES: CorrectionTemplate[] = [
+  {
+    person: 6,
+    type: CorrectionType.MISSING_CHECK_OUT,
+    workdaysBack: 1,
+    checkOut: '17:30',
+    status: LeaveStatus.PENDING,
+    reason: 'I forgot to clock out after the content review',
+  },
+  {
+    person: 11,
+    type: CorrectionType.LOCATION_FAILED,
+    workdaysBack: 2,
+    checkIn: '09:05',
+    checkOut: '17:15',
+    status: LeaveStatus.PENDING,
+    reason: 'The GPS never found the office, so I could not clock in',
+    evidenceUrl: 'https://example.com/tickets/GPS-214',
+  },
+  {
+    person: 0,
+    type: CorrectionType.WRONG_TIME,
+    workdaysBack: 3,
+    checkIn: '08:40',
+    status: LeaveStatus.PENDING,
+    reason: 'I clocked in late by mistake after the stand-up',
+  },
+  {
+    person: 0,
+    type: CorrectionType.MISSING_CHECK_OUT,
+    workdaysBack: 6,
+    checkOut: '17:30',
+    status: LeaveStatus.APPROVED,
+    reason: 'The system closed my day while I was still in the design review',
+  },
+  {
+    person: 3,
+    type: CorrectionType.MISSING_CHECK_IN,
+    workdaysBack: 4,
+    checkIn: '09:00',
+    checkOut: '17:00',
+    status: LeaveStatus.REJECTED,
+    reason: 'I forgot to clock in on a client visit day',
+    rejectionNote: 'Please ask the sales lead to confirm that you were on site.',
+  },
+  {
+    person: 10,
+    type: CorrectionType.MISSING_CHECK_OUT,
+    workdaysBack: 5,
+    checkOut: '18:00',
+    status: LeaveStatus.APPROVED,
+    reason: 'I left a roadmap review without clocking out',
+  },
+];
+
+const CORRECTION_FILED_AFTER_HOURS = 34;
+const CORRECTION_DECIDED_AFTER_HOURS = 3;
+
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const HISTORY_DAYS = 30;
@@ -455,6 +554,7 @@ interface NotificationInput {
   demoEmployee: { userId: Types.ObjectId; employeeId: Types.ObjectId };
   names: string[];
   leaves: DemoDataset['leaves'];
+  corrections: DemoDataset['corrections'];
   payslips: DemoDataset['payslips'];
 }
 
@@ -608,6 +708,151 @@ function settleApprovals(
   return flow;
 }
 
+function preStateFor(type: CorrectionType, day: Date): DayRecord | null {
+  if (type === CorrectionType.MISSING_CHECK_OUT) {
+    const checkIn = cairoInstant(day, '08:50');
+
+    return {
+      checkIn,
+      checkOut: new Date(checkIn.getTime() + 4 * HOUR_MS),
+      status: AttendanceStatus.LATE,
+      workingHours: 4,
+      dayType: DayType.HALF_DAY,
+      autoClosed: true,
+    };
+  }
+  if (type === CorrectionType.WRONG_TIME) {
+    const checkIn = cairoInstant(day, '09:20');
+    const checkOut = cairoInstant(day, '17:30');
+    const hours = hoursBetween(checkIn, checkOut);
+
+    return {
+      checkIn,
+      checkOut,
+      status: statusFor(checkIn),
+      workingHours: hours,
+      dayType: dayTypeFor(hours),
+      autoClosed: false,
+    };
+  }
+
+  return null;
+}
+
+function replaceDay(
+  attendance: DemoDataset['attendance'],
+  employeeId: Types.ObjectId,
+  day: Date,
+  record: (DayRecord & { corrected?: boolean }) | null,
+) {
+  for (let index = attendance.length - 1; index >= 0; index -= 1) {
+    const item = attendance[index];
+    if (item.employeeId.equals(employeeId) && item.date.getTime() === day.getTime()) {
+      attendance.splice(index, 1);
+    }
+  }
+  if (!record) return;
+
+  attendance.push({
+    employeeId,
+    date: day,
+    checkIn: record.checkIn,
+    checkOut: record.checkOut,
+    status: record.status,
+    workingHours: record.workingHours,
+    dayType: record.dayType,
+    autoClosed: record.autoClosed,
+    corrected: record.corrected ?? false,
+  });
+}
+
+interface CorrectionBuildInput {
+  now: Date;
+  staff: Array<{
+    person: DemoPerson;
+    userId: Types.ObjectId;
+    employeeId: Types.ObjectId;
+  }>;
+  attendance: DemoDataset['attendance'];
+  workdays: Date[];
+}
+
+function buildCorrections({
+  now,
+  staff,
+  attendance,
+  workdays,
+}: CorrectionBuildInput): DemoDataset['corrections'] {
+  return CORRECTION_TEMPLATES.map((template) => {
+    const day = workdays[workdays.length - template.workdaysBack];
+    const employeeId = staff[template.person].employeeId;
+    const createdAt = new Date(
+      Math.min(now.getTime(), day.getTime() + CORRECTION_FILED_AFTER_HOURS * HOUR_MS),
+    );
+    const decidedAt = new Date(
+      Math.min(now.getTime(), createdAt.getTime() + CORRECTION_DECIDED_AFTER_HOURS * HOUR_MS),
+    );
+    const input: CorrectionInput = {
+      type: template.type,
+      date: day,
+      checkIn: template.checkIn ? cairoInstant(day, template.checkIn) : null,
+      checkOut: template.checkOut ? cairoInstant(day, template.checkOut) : null,
+    };
+
+    const before = preStateFor(template.type, day);
+    replaceDay(attendance, employeeId, day, before);
+
+    let flow = openApprovals(approverChain(template.person, staff).slice(0, 1), createdAt);
+    if (template.status === LeaveStatus.REJECTED) {
+      flow = decideApproval(
+        flow.steps,
+        LeaveStatus.REJECTED,
+        template.rejectionNote ?? null,
+        decidedAt,
+      );
+    } else if (
+      template.status === LeaveStatus.APPROVED &&
+      flow.status === LeaveStatus.PENDING
+    ) {
+      flow = decideApproval(flow.steps, LeaveStatus.APPROVED, null, decidedAt);
+    }
+
+    let previous: DayRecord | null = null;
+    let applied: DayRecord | null = null;
+    if (flow.status === LeaveStatus.APPROVED) {
+      const plan = planCorrection(input, before, cairoDay(createdAt));
+      if (!plan.ok) throw new Error(`Invalid demo correction: ${plan.problem}`);
+
+      previous = before;
+      applied = { ...plan.fields, autoClosed: false };
+      replaceDay(attendance, employeeId, day, { ...applied, corrected: true });
+    }
+
+    return {
+      employeeId,
+      date: day,
+      type: template.type,
+      reason: template.reason,
+      evidenceUrl: template.evidenceUrl ?? null,
+      proposedCheckIn: input.checkIn,
+      proposedCheckOut: input.checkOut,
+      status: flow.status,
+      approvals: flow.steps.map((step) => ({
+        ...step,
+        approverId: step.approverId
+          ? new mongoose.Types.ObjectId(step.approverId)
+          : null,
+      })),
+      currentApproverId: flow.currentApproverId
+        ? new mongoose.Types.ObjectId(flow.currentApproverId)
+        : null,
+      previous,
+      applied,
+      createdAt,
+    };
+  });
+}
+
 function buildAuditLogs({
   now,
   actor,
@@ -709,6 +954,7 @@ function buildNotifications({
   demoEmployee,
   names,
   leaves,
+  corrections,
   payslips,
 }: NotificationInput): DemoDataset['notifications'] {
   const entry = (
@@ -774,6 +1020,42 @@ function buildNotifications({
       : [],
   );
 
+  const correctionRequests = corrections.flatMap((correction, index) =>
+    correction.currentApproverId?.equals(demoEmployee.employeeId)
+      ? [
+          entry(
+            demoEmployee.userId,
+            correctionRequestedContent({
+              employeeName: names[CORRECTION_TEMPLATES[index].person],
+              date: formatCairoDate(correction.date),
+            }),
+            correction.createdAt,
+            false,
+          ),
+        ]
+      : [],
+  );
+
+  const correctionDecisions = corrections.flatMap((correction, index) =>
+    CORRECTION_TEMPLATES[index].person === 0 &&
+    correction.status !== LeaveStatus.PENDING
+      ? [
+          entry(
+            demoEmployee.userId,
+            correctionDecidedContent({
+              status: correction.status,
+              date: formatCairoDate(correction.date),
+            }),
+            new Date(
+              correction.createdAt.getTime() +
+                CORRECTION_DECIDED_AFTER_HOURS * HOUR_MS,
+            ),
+            true,
+          ),
+        ]
+      : [],
+  );
+
   const latestPayslip = payslips
     .filter((payslip) => payslip.employeeId.equals(demoEmployee.employeeId))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0];
@@ -790,7 +1072,13 @@ function buildNotifications({
       ]
     : [];
 
-  return [...requests, ...decisions, ...issued];
+  return [
+    ...requests,
+    ...correctionRequests,
+    ...decisions,
+    ...correctionDecisions,
+    ...issued,
+  ];
 }
 
 export function buildDemoDataset({
@@ -911,6 +1199,13 @@ export function buildDemoDataset({
     });
   }
 
+  const corrections = buildCorrections({
+    now,
+    staff,
+    attendance,
+    workdays: pastWorkdays,
+  });
+
   const payslips: DemoDataset['payslips'] = [];
 
   for (const { person, employeeId } of staff) {
@@ -949,6 +1244,7 @@ export function buildDemoDataset({
     },
     names: staff.map(({ person }) => fullName(person)),
     leaves,
+    corrections,
     payslips,
   });
 
@@ -957,6 +1253,7 @@ export function buildDemoDataset({
     employees,
     salaries,
     attendance,
+    corrections,
     leaves,
     payslips,
     auditLogs,
