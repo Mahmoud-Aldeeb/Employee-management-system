@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 import { getDayTypeDisplay, getWorkingHoursDisplay } from '@/lib/attendance';
-import { dayFromKey } from '@/lib/dates';
+import { dayFromKey, dayKey } from '@/lib/dates';
 import { describeLocationProof } from '@/lib/location-proof';
 import type { AttendanceRecord } from '@/types';
 
@@ -32,7 +32,17 @@ function LocationCell({ record }: { record: AttendanceRecord }) {
   );
 }
 
-export default function AttendanceHistory({ history }: { history: AttendanceRecord[] }) {
+interface AttendanceHistoryProps {
+  history: AttendanceRecord[];
+  correctable?: ReadonlySet<string>;
+  onCorrect?: (record: AttendanceRecord) => void;
+}
+
+export default function AttendanceHistory({
+  history,
+  correctable,
+  onCorrect,
+}: AttendanceHistoryProps) {
   return (
     <div className="card overflow-hidden">
       <div className="border-b border-slate-100 px-4 py-4 sm:px-6">
@@ -49,12 +59,15 @@ export default function AttendanceHistory({ history }: { history: AttendanceReco
               <th className="hidden md:table-cell">Day Type</th>
               <th className="hidden lg:table-cell">Location</th>
               <th>Status</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {history.length === 0 ? (
               <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-400">
+                <td colSpan={8} className="py-12 text-center text-slate-400">
                   No records found
                 </td>
               </tr>
@@ -83,6 +96,32 @@ export default function AttendanceHistory({ history }: { history: AttendanceReco
                     </td>
                     <td>
                       <span className={`badge ${STATUS_BADGE[record.status]}`}>{record.status}</span>
+                      {(record.autoClosed || record.corrected) && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {record.autoClosed && (
+                            <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
+                              Auto-closed
+                            </span>
+                          )}
+                          {record.corrected && (
+                            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                              Corrected
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                    <td className="text-right">
+                      {onCorrect && correctable?.has(dayKey(record.date)) && (
+                        <button
+                          type="button"
+                          onClick={() => onCorrect(record)}
+                          aria-label={`Request a correction for ${format(dayFromKey(record.date), 'MMM dd, yyyy')}`}
+                          className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+                        >
+                          Correct
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );

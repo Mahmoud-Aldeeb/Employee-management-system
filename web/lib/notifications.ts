@@ -30,6 +30,14 @@ export const NOTIFICATION_PRESENTATION: Record<
   PAYSLIP_ISSUED: { icon: DollarSignIcon, tone: "bg-sky-50 text-sky-600" },
   ATTENDANCE_REMINDER: { icon: ClockIcon, tone: "bg-amber-50 text-amber-600" },
   AUTO_CHECK_OUT: { icon: LogOutIcon, tone: "bg-slate-100 text-slate-600" },
+  CORRECTION_REQUESTED: {
+    icon: ClockIcon,
+    tone: "bg-indigo-50 text-indigo-600",
+  },
+  CORRECTION_DECIDED: {
+    icon: CalendarCheckIcon,
+    tone: "bg-emerald-50 text-emerald-600",
+  },
 };
 
 export function formatBadgeCount(count: number) {

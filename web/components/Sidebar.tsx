@@ -4,6 +4,7 @@ import {
   CalendarDaysIcon,
   CalendarHeartIcon,
   ChevronRightIcon,
+  ClockIcon,
   DollarSignIcon,
   FileSignalIcon,
   LayoutGridIcon,
@@ -36,6 +37,7 @@ function getNavItems(role: SessionUser['role']): NavItem[] {
         { name: 'Employees', href: '/employees', icon: UserIcon },
         { name: 'Analytics', href: '/analytics', icon: FileSignalIcon },
         { name: 'Audit Log', href: '/audit-log', icon: ScrollTextIcon },
+        { name: 'Corrections', href: '/corrections', icon: ClockIcon },
       ]
       : [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]),
     { name: 'Leave', href: '/leave', icon: FileSignalIcon },

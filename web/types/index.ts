@@ -55,6 +55,8 @@ export interface AttendanceRecord {
   dayType: DayType | null;
   checkInLocation?: LocationProof | null;
   checkOutLocation?: LocationProof | null;
+  autoClosed?: boolean;
+  corrected?: boolean;
 }
 
 export interface ApprovalStep {
@@ -103,6 +105,61 @@ export interface ApprovalRequest {
 
 export interface ApprovalsResponse {
   data: ApprovalRequest[];
+}
+
+export type CorrectionType =
+  | "MISSING_CHECK_OUT"
+  | "MISSING_CHECK_IN"
+  | "WRONG_TIME"
+  | "LOCATION_FAILED";
+
+export interface AttendanceSnapshot {
+  checkIn: string | null;
+  checkOut: string | null;
+  status: AttendanceStatus;
+  workingHours: number | null;
+  dayType: DayType | null;
+  autoClosed: boolean;
+}
+
+export interface AttendanceCorrection {
+  id: string;
+  type: CorrectionType;
+  date: string;
+  reason: string;
+  evidenceUrl: string | null;
+  proposedCheckIn: string | null;
+  proposedCheckOut: string | null;
+  status: LeaveStatus;
+  createdAt: string;
+  approvals: ApprovalStep[];
+  previous: AttendanceSnapshot | null;
+  applied: AttendanceSnapshot | null;
+}
+
+export interface CorrectionRequester {
+  id: string;
+  name: string;
+  department: string | null;
+  position: string;
+}
+
+export interface CorrectionApproval extends AttendanceCorrection {
+  employee: CorrectionRequester | null;
+  waitingForMe: boolean;
+}
+
+export interface CorrectionOverview extends AttendanceCorrection {
+  employee: CorrectionRequester | null;
+}
+
+export interface CorrectionInput {
+  type: CorrectionType;
+  date: string;
+  checkIn?: string;
+  checkOut?: string;
+  reason: string;
+  evidenceUrl?: string;
 }
 
 export interface LeaveApprover {
@@ -326,7 +383,9 @@ export type NotificationType =
   | "LEAVE_REMINDER"
   | "PAYSLIP_ISSUED"
   | "ATTENDANCE_REMINDER"
-  | "AUTO_CHECK_OUT";
+  | "AUTO_CHECK_OUT"
+  | "CORRECTION_REQUESTED"
+  | "CORRECTION_DECIDED";
 
 export interface NotificationEntry {
   id: string;
