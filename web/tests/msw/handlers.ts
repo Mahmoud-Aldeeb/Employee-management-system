@@ -41,7 +41,17 @@ export const attendancePolicy = (policy: AttendancePolicy) =>
 export const leaveApprovers = (preview: ApproverPreview) =>
   http.get("/api/leave/approvers", () => HttpResponse.json(preview));
 
+export const myCorrections = (data: unknown[] = []) =>
+  http.get("/api/attendance/corrections", () => HttpResponse.json({ data }));
+
+export const correctionApprovals = (data: unknown[] = []) =>
+  http.get("/api/attendance/corrections/approvals", () =>
+    HttpResponse.json({ data }),
+  );
+
 export const defaultHandlers = [
+  myCorrections(),
+  correctionApprovals(),
   leaveApprovers({ data: [], automatic: true }),
   unreadCount(0),
   demoStatus(false),

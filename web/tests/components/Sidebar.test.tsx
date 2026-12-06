@@ -20,7 +20,7 @@ describe('Sidebar', () => {
     renderSidebar(admin);
 
     expect((await screen.findAllByText('Ada Lovelace')).length).toBeGreaterThan(0);
-    for (const name of ['Dashboard', 'Employees', 'Analytics', 'Leave', 'Team Calendar', 'Payslips', 'Settings']) {
+    for (const name of ['Dashboard', 'Employees', 'Analytics', 'Corrections', 'Leave', 'Team Calendar', 'Payslips', 'Settings']) {
       expect(screen.getAllByRole('link', { name })).toHaveLength(2);
     }
     expect(screen.queryAllByRole('link', { name: 'Attendance' })).toHaveLength(0);
