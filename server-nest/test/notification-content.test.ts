@@ -4,6 +4,8 @@ import { formatLeavePeriod } from '../src/leave/leave-period.js';
 import {
   absenceReminderContent,
   autoCheckOutContent,
+  correctionDecidedContent,
+  correctionRequestedContent,
   leaveDecisionContent,
   leaveReminderContent,
   leaveRequestedContent,
@@ -75,5 +77,26 @@ describe('notification content', () => {
       type: NotificationType.AUTO_CHECK_OUT,
       link: '/attendance',
     });
+  });
+
+  it('describes a correction request and its decision', () => {
+    expect(
+      correctionRequestedContent({ employeeName: 'Sara Ali', date: '26 Nov 2026' }),
+    ).toEqual({
+      type: NotificationType.CORRECTION_REQUESTED,
+      title: 'Attendance correction request',
+      message: 'Sara Ali asked to correct their attendance on 26 Nov 2026.',
+      link: '/attendance',
+    });
+    expect(
+      correctionDecidedContent({ status: LeaveStatus.APPROVED, date: '26 Nov 2026' }),
+    ).toMatchObject({
+      type: NotificationType.CORRECTION_DECIDED,
+      title: 'Correction approved',
+      message: 'Your attendance correction for 26 Nov 2026 was approved.',
+    });
+    expect(
+      correctionDecidedContent({ status: LeaveStatus.REJECTED, date: '26 Nov 2026' }).title,
+    ).toBe('Correction rejected');
   });
 });

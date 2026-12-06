@@ -20,16 +20,19 @@ describe('demo notifications', () => {
     expect(forUser(adminId)).toHaveLength(0);
   });
 
-  it('give the demo employee the requests waiting for them, a decision and a new payslip', () => {
+  it('give the demo employee the requests waiting for them, their decisions and a new payslip', () => {
     const items = forUser(salmaId);
 
     expect(items.map((item) => item.type).sort()).toEqual([
+      NotificationType.CORRECTION_DECIDED,
+      NotificationType.CORRECTION_REQUESTED,
+      NotificationType.CORRECTION_REQUESTED,
       NotificationType.LEAVE_DECIDED,
       NotificationType.LEAVE_REQUESTED,
       NotificationType.LEAVE_REQUESTED,
       NotificationType.PAYSLIP_ISSUED,
     ]);
-    expect(unread(items)).toHaveLength(3);
+    expect(unread(items)).toHaveLength(5);
   });
 
   it('never lie in the future or outlive the retention window', () => {

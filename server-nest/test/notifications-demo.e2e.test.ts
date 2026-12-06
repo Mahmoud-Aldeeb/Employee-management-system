@@ -45,8 +45,8 @@ describe('Notifications in demo mode', () => {
 
   it('seeds realistic notifications for the demo employee only', async () => {
     expect(await pageOf(demoEmployee)).toMatchObject({
-      total: 4,
-      unreadCount: 3,
+      total: 7,
+      unreadCount: 5,
     });
     expect(await pageOf(demoAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
     expect(await pageOf(realAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
@@ -66,15 +66,15 @@ describe('Notifications in demo mode', () => {
     expect(await pageOf(demoAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
     expect(await pageOf(realAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
     expect(await pageOf(demoEmployee)).toMatchObject({
-      total: 4,
-      unreadCount: 3,
+      total: 7,
+      unreadCount: 5,
     });
   });
 
   it('restores the seeded notifications when the demo resets', async () => {
     await demoEmployee.post('/api/notifications/read-all');
     expect(await pageOf(demoEmployee)).toMatchObject({
-      total: 4,
+      total: 7,
       unreadCount: 0,
     });
 
@@ -83,8 +83,8 @@ describe('Notifications in demo mode', () => {
     const freshEmployee = await signInAsDemo('employee');
 
     expect(await pageOf(freshEmployee)).toMatchObject({
-      total: 4,
-      unreadCount: 3,
+      total: 7,
+      unreadCount: 5,
     });
     expect(await pageOf(realAdmin)).toMatchObject({ total: 0, unreadCount: 0 });
   });

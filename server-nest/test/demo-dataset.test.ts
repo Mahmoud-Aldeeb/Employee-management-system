@@ -236,6 +236,59 @@ describe('demo dataset', () => {
     expect(waitingForThem.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('seeds correction requests that match the attendance they describe', () => {
+    const demoEmployee = dataset.employees.find(
+      (employee) => employee.email === DEMO_EMPLOYEE_EMAIL,
+    );
+    const recordOf = (employeeId: unknown, date: Date) =>
+      dataset.attendance.find(
+        (record) =>
+          String(record.employeeId) === String(employeeId) &&
+          record.date.getTime() === date.getTime(),
+      );
+
+    for (const correction of dataset.corrections) {
+      const record = recordOf(correction.employeeId, correction.date);
+
+      expect(correction.approvals).toHaveLength(1);
+      if (correction.status === LeaveStatus.APPROVED) {
+        expect(correction.applied).not.toBeNull();
+        expect(record?.corrected).toBe(true);
+        expect(record?.autoClosed).toBe(false);
+        expect(record?.checkOut?.getTime()).toBe(
+          correction.applied?.checkOut?.getTime(),
+        );
+      } else {
+        expect(correction.applied).toBeNull();
+        expect(record?.corrected ?? false).toBe(false);
+      }
+      if (correction.status === LeaveStatus.PENDING) {
+        expect(String(correction.currentApproverId)).toBe(
+          String(correction.approvals[0].approverId),
+        );
+      }
+    }
+
+    const waitingForDemo = dataset.corrections.filter(
+      (correction) =>
+        String(correction.currentApproverId) === String(demoEmployee?._id),
+    );
+    expect(waitingForDemo.length).toBeGreaterThanOrEqual(2);
+    expect(
+      dataset.corrections.some(
+        (correction) =>
+          correction.status === LeaveStatus.REJECTED &&
+          Boolean(correction.approvals[0].note),
+      ),
+    ).toBe(true);
+    expect(
+      dataset.corrections.some((correction) => correction.approvals[0].auto),
+    ).toBe(true);
+    expect(
+      dataset.attendance.some((record) => record.autoClosed === true),
+    ).toBe(true);
+  });
+
   it('is repeatable apart from generated ids', () => {
     const again = buildDemoDataset({ now: NOW, passwordHash: 'hash' });
 
