@@ -63,6 +63,12 @@ export class Attendance {
 
   @Prop({ type: LocationProofSchema, default: null })
   checkOutLocation!: LocationProof | null;
+
+  @Prop({ type: Boolean, default: false })
+  autoClosed!: boolean;
+
+  @Prop({ type: Boolean, default: false })
+  corrected!: boolean;
 }
 
 export const AttendanceSchema = SchemaFactory.createForClass(Attendance);

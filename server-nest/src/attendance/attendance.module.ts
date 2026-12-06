@@ -2,22 +2,35 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { EmployeesModule } from '../employees/employees.module.js';
 import { InngestModule } from '../inngest/inngest.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { WorkplacesModule } from '../workplaces/workplaces.module.js';
 import { AttendanceController } from './attendance.controller.js';
 import { AttendanceService } from './attendance.service.js';
+import { AttendanceCorrectionsController } from './corrections/attendance-corrections.controller.js';
+import { AttendanceCorrectionsService } from './corrections/attendance-corrections.service.js';
 import { AttendanceLocationService } from './location/attendance-location.service.js';
+import {
+  AttendanceCorrection,
+  AttendanceCorrectionSchema,
+} from './schemas/attendance-correction.schema.js';
 import { Attendance, AttendanceSchema } from './schemas/attendance.schema.js';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
       { name: Attendance.name, schema: AttendanceSchema },
+      { name: AttendanceCorrection.name, schema: AttendanceCorrectionSchema },
     ]),
     EmployeesModule,
     InngestModule,
     WorkplacesModule,
+    NotificationsModule,
   ],
-  controllers: [AttendanceController],
-  providers: [AttendanceService, AttendanceLocationService],
+  controllers: [AttendanceController, AttendanceCorrectionsController],
+  providers: [
+    AttendanceService,
+    AttendanceLocationService,
+    AttendanceCorrectionsService,
+  ],
 })
 export class AttendanceModule {}

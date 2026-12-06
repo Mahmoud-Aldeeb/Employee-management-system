@@ -111,6 +111,7 @@ export class InngestFunctionsService {
           attendance.workingHours = 4;
           attendance.dayType = DayType.HALF_DAY;
           attendance.status = AttendanceStatus.LATE;
+          attendance.autoClosed = true;
           await attendance.save();
           return true;
         });

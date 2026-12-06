@@ -7,17 +7,14 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
-import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
-import { DayType } from '../common/enums/day-type.enum.js';
-import { cairoDay, cairoMinutesOfDay } from '../common/utils/cairo-time.js';
+import { cairoDay } from '../common/utils/cairo-time.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import { InngestService } from '../inngest/inngest.service.js';
 import type { LocationSampleDto } from './dto/clock.dto.js';
 import { AttendanceLocationService } from './location/attendance-location.service.js';
+import { dayTypeFor, hoursBetween, statusFor } from './attendance-rules.js';
 import { Attendance, type LocationProof } from './schemas/attendance.schema.js';
-
-const LATE_AFTER_MINUTES = 9 * 60;
 
 @Injectable()
 export class AttendanceService {
@@ -61,12 +58,10 @@ export class AttendanceService {
     }
 
     if (!existing.checkOut) {
-      const hours =
-        (now.getTime() - (existing.checkIn ?? now).getTime()) / 3600000;
-      const workingHours = Number(hours.toFixed(2));
+      const workingHours = hoursBetween(existing.checkIn ?? now, now);
       existing.checkOut = now;
       existing.workingHours = workingHours;
-      existing.dayType = this.dayTypeFor(workingHours);
+      existing.dayType = dayTypeFor(workingHours);
       existing.checkOutLocation = await this.location.proofForCheckOut(
         employee,
         sample,
@@ -116,10 +111,7 @@ export class AttendanceService {
         employeeId,
         date,
         checkIn: now,
-        status:
-          cairoMinutesOfDay(now) > LATE_AFTER_MINUTES
-            ? AttendanceStatus.LATE
-            : AttendanceStatus.PRESENT,
+        status: statusFor(now),
         checkInLocation: proof,
       });
     } catch (error) {
@@ -139,12 +131,5 @@ export class AttendanceService {
     } catch (error) {
       this.logger.warn(`Failed to schedule auto check-out: ${String(error)}`);
     }
-  }
-
-  private dayTypeFor(hours: number) {
-    if (hours >= 8) return DayType.FULL_DAY;
-    if (hours >= 6) return DayType.THREE_QUARTER_DAY;
-    if (hours >= 4) return DayType.HALF_DAY;
-    return DayType.SHORT_DAY;
   }
 }

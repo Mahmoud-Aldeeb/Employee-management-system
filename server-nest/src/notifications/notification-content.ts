@@ -84,3 +84,35 @@ export function autoCheckOutContent(): NotificationContent {
     link: '/attendance',
   };
 }
+
+export function correctionRequestedContent({
+  employeeName,
+  date,
+}: {
+  employeeName: string;
+  date: string;
+}): NotificationContent {
+  return {
+    type: NotificationType.CORRECTION_REQUESTED,
+    title: 'Attendance correction request',
+    message: `${employeeName} asked to correct their attendance on ${date}.`,
+    link: '/attendance',
+  };
+}
+
+export function correctionDecidedContent({
+  status,
+  date,
+}: {
+  status: LeaveStatus;
+  date: string;
+}): NotificationContent {
+  const approved = status === LeaveStatus.APPROVED;
+
+  return {
+    type: NotificationType.CORRECTION_DECIDED,
+    title: approved ? 'Correction approved' : 'Correction rejected',
+    message: `Your attendance correction for ${date} was ${approved ? 'approved' : 'rejected'}.`,
+    link: '/attendance',
+  };
+}
