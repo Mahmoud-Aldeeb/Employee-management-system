@@ -31,7 +31,7 @@ export function exportToCSV<T extends object>(
     columns.map((column) => toCell(getValue(row, column.key))).join(","),
   );
 
-  const blob = new Blob([`\uFEFF${[header, ...body].join("\n")}`], {
+  const blob = new Blob([`\uFEFF${["sep=,", header, ...body].join("\n")}`], {
     type: "text/csv;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);

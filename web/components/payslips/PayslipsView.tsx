@@ -124,7 +124,7 @@ export default function PayslipsView() {
             type="button"
             onClick={handleExportSheet}
             disabled={exportSheet.isPending}
-            className="btn-secondary flex flex-1 items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 sm:flex-none"
+            className="btn-primary flex flex-1 items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 sm:flex-none"
           >
             {exportSheet.isPending ? (
               <Loader2Icon className="size-4 animate-spin" />
