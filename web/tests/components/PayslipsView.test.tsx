@@ -99,6 +99,22 @@ describe('PayslipsView', () => {
     expect(screen.queryByRole('button', { name: /Generate Payslip/ })).not.toBeInTheDocument();
   });
 
+  it('offers the payroll run to an admin and not to an employee', async () => {
+    server.use(signedIn(admin), serveList(inPages));
+    const { unmount } = renderWithClient(<PayslipsView />);
+    expect(
+      await screen.findByRole('button', { name: /Run payroll/ }),
+    ).toBeInTheDocument();
+    unmount();
+
+    server.use(signedIn(employee));
+    renderWithClient(<PayslipsView />);
+    expect(await screen.findByText('November 2026')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Run payroll/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it('exports every page', async () => {
     const user = userEvent.setup();
     server.use(signedIn(admin), serveList(inPages));

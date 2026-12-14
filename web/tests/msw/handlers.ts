@@ -57,6 +57,10 @@ export const companySettings = (overrides: Partial<CompanySettings> = {}) =>
       lateGraceMinutes: 0,
       weekendDays: [5, 6],
       departments: [...DEPARTMENTS],
+      absencePayDays: 0,
+      latenessPolicy: "NONE",
+      latenessPayDays: 0,
+      payrollDaysPerMonth: 30,
       ...overrides,
     }),
   );

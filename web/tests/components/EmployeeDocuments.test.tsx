@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import EmployeeDocuments from '@/components/employees/EmployeeDocuments';
 import type { EmployeeDocument } from '@/types';
 import { server } from '../msw/server';
+import { multipartParts, type MultipartPart } from '../utils/multipart';
 import { renderWithClient } from '../utils/render';
 
 const stored = (overrides: Partial<EmployeeDocument> = {}): EmployeeDocument => ({
@@ -124,12 +125,11 @@ describe('EmployeeDocuments', () => {
 
   it('uploads a PDF with its type and label', async () => {
     const user = userEvent.setup();
-    let fields: string[] = [];
+    let parts: MultipartPart[] = [];
     server.use(
       list([]),
       http.post('/api/employees/e1/documents', async ({ request: incoming }) => {
-        const form = await incoming.formData();
-        fields = [...form.keys()];
+        parts = await multipartParts(incoming);
         return HttpResponse.json({ success: true, data: stored() }, { status: 201 });
       }),
     );
@@ -143,7 +143,19 @@ describe('EmployeeDocuments', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Upload' }));
 
-    await waitFor(() => expect(fields).toEqual(['file', 'type', 'title']));
+    await waitFor(() =>
+      expect(parts.map((part) => part.name)).toEqual(['file', 'type', 'title']),
+    );
+    expect(parts).toEqual([
+      {
+        name: 'file',
+        filename: 'certificate.pdf',
+        contentType: 'application/pdf',
+        value: '%PDF-1.4',
+      },
+      { name: 'type', value: 'CERTIFICATE' },
+      { name: 'title', value: 'Safety course' },
+    ]);
     expect(await screen.findByText('Document uploaded')).toBeInTheDocument();
   });
 

@@ -69,6 +69,46 @@ describe('CompanySettingsSection', () => {
     expect(await screen.findByText('Company settings saved')).toBeInTheDocument();
   });
 
+  it('saves the payroll rules', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.use(
+      companySettings(),
+      http.put('/api/company-settings', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ success: true, data: sent });
+      }),
+    );
+    renderSection();
+
+    const absence = await screen.findByLabelText('Days of pay an absence costs');
+    await user.clear(absence);
+    await user.type(absence, '1');
+
+    const days = screen.getByLabelText('Payroll days a month');
+    await user.clear(days);
+    await user.type(days, '26');
+
+    await user.selectOptions(
+      screen.getByLabelText('Lateness'),
+      'PER_LATE_DAY',
+    );
+    const lateDays = await screen.findByLabelText('Days of pay a late day costs');
+    await user.clear(lateDays);
+    await user.type(lateDays, '0.5');
+
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        absencePayDays: 1,
+        latenessPolicy: 'PER_LATE_DAY',
+        latenessPayDays: 0.5,
+        payrollDaysPerMonth: 26,
+      }),
+    );
+  });
+
   it('removes a department', async () => {
     const user = userEvent.setup();
     server.use(companySettings({ departments: ['Engineering', 'Design'] }));
