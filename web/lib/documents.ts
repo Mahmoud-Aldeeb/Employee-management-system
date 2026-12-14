@@ -50,5 +50,6 @@ export async function saveDocumentFile(
   window.document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // The browser reads the blob after the click, so the URL has to outlive it.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

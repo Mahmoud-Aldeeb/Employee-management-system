@@ -31,10 +31,7 @@ export function exportToCSV<T extends object>(
     columns.map((column) => toCell(getValue(row, column.key))).join(","),
   );
 
-  // Excel picks the list separator from the machine's locale, so a
-  // semicolon-locale Excel reads a comma-separated file as one column. This
-  // first line tells it the separator, and other readers ignore it.
-  const blob = new Blob([`\uFEFF${["sep=,", header, ...body].join("\n")}`], {
+  const blob = new Blob([`\uFEFF${[header, ...body].join("\n")}`], {
     type: "text/csv;charset=utf-8;",
   });
   const url = URL.createObjectURL(blob);
@@ -44,7 +41,8 @@ export function exportToCSV<T extends object>(
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // The browser reads the blob after the click, so the URL has to outlive it.
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
 
   return true;
 }

@@ -169,71 +169,115 @@ function detailPair(
   page.text(fit(value, 11, width), x, y - 16, 11);
 }
 
-/** The whole payslip as a one-page PDF. */
-export function buildPayslipPdf(input: PayslipPdfInput) {
-  const page = new Page();
-  const employee = input.employee;
-  const pay = input.pay;
-  const name = `${employee.firstName} ${employee.lastName}`;
+/** Money as the page prints it, with a figure even when a stored value is not a number. */
+function money(value: number | null | undefined) {
+  return formatMoney(typeof value === 'number' && Number.isFinite(value) ? value : 0);
+}
 
+interface TableRow {
+  label: string;
+  detail: string;
+  amount: string;
+}
+
+/** Where a page stops taking rows, leaving room for the net pay band and the footer. */
+const ROW_FLOOR = 120;
+const ROW_HEIGHT = 24;
+
+function tableHead(page: Page, y: number) {
+  page.box(MARGIN, y - 6, RIGHT - MARGIN, 26, 0.96);
+  page.color(0.25);
+  page.text('DESCRIPTION', MARGIN + 8, y + 2, 9, true);
+  page.rightText('AMOUNT', AMOUNT_X - 8, y + 2, 9, true);
+  return y - 26;
+}
+
+function drawRow(page: Page, y: number, row: TableRow) {
+  page.color(0.1);
+  page.text(fit(row.label, 11, AMOUNT_COLUMN - 60), MARGIN + 8, y - 12, 11);
+
+  if (row.detail) {
+    const detailX = MARGIN + 8 + textWidth(row.label, 11) + 10;
+    const room = AMOUNT_X - 96 - detailX;
+    if (room > 40) {
+      page.color(0.5);
+      page.text(fit(row.detail, 8.5, room), detailX, y - 12, 8.5);
+    }
+  }
+
+  page.color(0.1);
+  page.rightText(row.amount, AMOUNT_X - 8, y - 12, 11);
+  page.rule(MARGIN, y - 22, RIGHT);
+
+  return y - ROW_HEIGHT;
+}
+
+/** The letterhead every page of the payslip carries. */
+function letterhead(page: Page, input: PayslipPdfInput) {
   page.color(0.1);
   page.text(fit(input.companyName, 16, 320, true), MARGIN, 772, 16, true);
   page.rightText('PAYSLIP', RIGHT, 774, 22, true);
   page.color(0.45);
   page.rightText(input.periodName, RIGHT, 752, 11);
   page.rule(MARGIN, 736, RIGHT);
+}
 
-  detailPair(page, MARGIN, 700, 'Employee', name, 220);
-  detailPair(page, 330, 700, 'Period', input.periodName, 210);
-  detailPair(page, MARGIN, 656, 'Position', employee.position, 220);
-  detailPair(page, 330, 656, 'Department', employee.department ?? '—', 210);
-  detailPair(page, MARGIN, 612, 'Email', employee.email, 220);
-  detailPair(page, 330, 612, 'Issued', formatDate(input.generatedAt), 210);
+/**
+ * The whole payslip. A payslip that does not fit on one page continues on the
+ * next one with the letterhead and the employee repeated, so no row and no
+ * amount is ever left outside the page the file carries.
+ */
+export function buildPayslipPdf(input: PayslipPdfInput) {
+  const employee = input.employee;
+  const pay = input.pay;
+  const name = `${employee.firstName} ${employee.lastName}`;
 
-  let y = 560;
-  page.box(MARGIN, y - 6, RIGHT - MARGIN, 26, 0.96);
-  page.color(0.25);
-  page.text('DESCRIPTION', MARGIN + 8, y + 2, 9, true);
-  page.rightText('AMOUNT', AMOUNT_X - 8, y + 2, 9, true);
-  y -= 26;
+  const rows: TableRow[] = [
+    { label: 'Basic salary', detail: '', amount: money(pay.basicSalary) },
+    { label: 'Allowances', detail: '', amount: `+ ${money(pay.allowances)}` },
+    ...pay.deductionLines.map((line) => ({
+      label: line.label,
+      detail: line.detail,
+      amount: `- ${money(line.amount)}`,
+    })),
+    { label: 'Total deductions', detail: '', amount: `- ${money(pay.deductions)}` },
+  ];
 
-  const row = (label: string, detail: string, amount: string, bold = false) => {
-    page.color(0.1);
-    page.text(
-      fit(label, 11, AMOUNT_COLUMN - 60, bold),
-      MARGIN + 8,
-      y - 12,
-      11,
-      bold,
-    );
-    if (detail) {
-      const detailX = MARGIN + 8 + textWidth(label, 11, bold) + 10;
-      const room = AMOUNT_X - 96 - detailX;
-      if (room > 40) {
-        page.color(0.5);
-        page.text(fit(detail, 8.5, room), detailX, y - 12, 8.5);
-      }
-    }
-    page.color(0.1);
-    page.rightText(amount, AMOUNT_X - 8, y - 12, 11, bold);
-    page.rule(MARGIN, y - 22, RIGHT);
-    y -= 24;
+  const pages: Page[] = [];
+  const first = new Page();
+  letterhead(first, input);
+  detailPair(first, MARGIN, 700, 'Employee', name, 220);
+  detailPair(first, 330, 700, 'Period', input.periodName, 210);
+  detailPair(first, MARGIN, 656, 'Position', employee.position, 220);
+  detailPair(first, 330, 656, 'Department', employee.department ?? '—', 210);
+  detailPair(first, MARGIN, 612, 'Email', employee.email, 220);
+  detailPair(first, 330, 612, 'Issued', formatDate(input.generatedAt), 210);
+  let page = first;
+  let y = tableHead(page, 560);
+  pages.push(page);
+
+  const continueOnNewPage = () => {
+    page = new Page();
+    letterhead(page, input);
+    detailPair(page, MARGIN, 700, 'Employee', name, 220);
+    detailPair(page, 330, 700, 'Period', input.periodName, 210);
+    y = tableHead(page, 620);
+    pages.push(page);
   };
 
-  row('Basic salary', '', formatMoney(pay.basicSalary));
-  row('Allowances', '', `+ ${formatMoney(pay.allowances)}`);
-
-  for (const line of pay.deductionLines) {
-    row(line.label, line.detail, `- ${formatMoney(line.amount)}`);
+  for (const row of rows) {
+    if (y - ROW_HEIGHT < ROW_FLOOR) continueOnNewPage();
+    y = drawRow(page, y, row);
   }
 
-  row('Total deductions', '', `- ${formatMoney(pay.deductions)}`);
+  // The net pay band sits below the last row, so it needs its own room.
+  if (y - 40 < ROW_FLOOR) continueOnNewPage();
 
   y -= 6;
   page.box(MARGIN, y - 30, RIGHT - MARGIN, 34, 0.96);
   page.color(0.1);
   page.text('NET PAY', MARGIN + 8, y - 18, 12, true);
-  page.rightText(formatMoney(pay.netSalary), AMOUNT_X - 8, y - 19, 14, true);
+  page.rightText(money(pay.netSalary), AMOUNT_X - 8, y - 19, 14, true);
 
   page.color(0.55);
   page.text(
@@ -247,18 +291,40 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
     9,
   );
 
-  return assemble(page.toString());
+  return assemble(pages.map((written) => written.toString()));
 }
 
-function assemble(content: string) {
-  const objects = [
+function assemble(pageStreams: string[]) {
+  const pageCount = pageStreams.length;
+  const firstPageObject = 3;
+  const regularFontObject = firstPageObject + pageCount * 2;
+  const boldFontObject = regularFontObject + 1;
+
+  const kids = pageStreams
+    .map((_, index) => `${firstPageObject + index * 2} 0 R`)
+    .join(' ');
+
+  const objects: string[] = [
     '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
-    `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
+    `<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`,
   ];
+
+  pageStreams.forEach((content, index) => {
+    const contentObject = firstPageObject + index * 2 + 1;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${regularFontObject} 0 R /F2 ${boldFontObject} 0 R >> >> /Contents ${contentObject} 0 R >>`,
+    );
+    objects.push(
+      `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`,
+    );
+  });
+
+  objects.push(
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+  );
+  objects.push(
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>',
+  );
 
   let pdf = '%PDF-1.4\n';
   const offsets: number[] = [];
