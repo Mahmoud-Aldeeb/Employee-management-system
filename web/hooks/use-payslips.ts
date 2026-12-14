@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
-import { payslipFileName } from "@/lib/payroll";
+import { payslipFileName, payslipsFileName } from "@/lib/payroll";
 import type { Employee, Payslip } from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
 
@@ -71,6 +71,23 @@ export function useDownloadPayslipPdf() {
         responseType: "blob",
       });
       saveBlob(data, payslipFileName(payslip));
+    },
+  });
+}
+
+/**
+ * The whole payslip list, under the same search, as one Excel sheet from the
+ * server: the sheet holds every row the list would page through.
+ */
+export function useDownloadPayslipsSheet() {
+  return useMutation({
+    mutationFn: async (search: string) => {
+      const term = search.trim();
+      const { data } = await api.get<Blob>("/payslips/export", {
+        params: term ? { search: term } : undefined,
+        responseType: "blob",
+      });
+      saveBlob(data, payslipsFileName());
     },
   });
 }

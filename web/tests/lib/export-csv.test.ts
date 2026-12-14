@@ -46,7 +46,9 @@ describe("exportToCSV", () => {
     );
 
     expect(exported).toBe(true);
-    expect(await readBlob(blobs[0])).toBe('"First","Team"\n"Ada","Eng"');
+    expect(await readBlob(blobs[0])).toBe(
+      'sep=,\n"First","Team"\n"Ada","Eng"',
+    );
     expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe(
       "people_2026-11-16.csv",
     );
@@ -76,8 +78,21 @@ describe("exportToCSV", () => {
     );
 
     expect(await readBlob(blobs[0])).toBe(
-      '"Quote","Formula","Missing","Amount"\n"He said ""hi""","\'=SUM(A1)","","-5"',
+      'sep=,\n"Quote","Formula","Missing","Amount"\n"He said ""hi""","\'=SUM(A1)","","-5"',
     );
+  });
+
+  it('names the separator first so a semicolon-locale Excel splits the columns', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
+      () => undefined,
+    );
+
+    exportToCSV([{ first: "Ada" }], "people", [
+      { label: "First", key: "first" },
+    ]);
+
+    const text = await readBlob(blobs[0]);
+    expect(text.split("\n")[0]).toBe("sep=,");
   });
 
   it("does nothing when there are no rows", () => {

@@ -26,6 +26,11 @@ export function payrollFileName(month: number, year: number) {
   return `payroll-${year}-${String(month).padStart(2, "0")}.xlsx`;
 }
 
+/** `payslips-2026-12-14.xlsx`, the name the server gives the list's sheet. */
+export function payslipsFileName(today: Date = new Date()) {
+  return `payslips-${today.toISOString().slice(0, 10)}.xlsx`;
+}
+
 export function payslipFileName(payslip: {
   employee?: { firstName: string; lastName: string } | null;
   month: number;

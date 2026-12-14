@@ -12,6 +12,9 @@ import { renderWithClient } from '../utils/render';
 const exportToCSV = vi.hoisted(() => vi.fn(() => true));
 vi.mock('@/lib/export-csv', () => ({ exportToCSV }));
 
+const saveBlob = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/download', () => ({ saveBlob }));
+
 const payslip = (month: number, firstName = 'Sara'): Payslip => ({
   _id: `p${month}`,
   id: `p${month}`,
@@ -126,6 +129,61 @@ describe('PayslipsView', () => {
     await waitFor(() => expect(exportToCSV).toHaveBeenCalledTimes(1));
     const rows = (exportToCSV.mock.calls[0] as unknown as [Payslip[]])[0];
     expect(rows.map((row) => row.month)).toEqual([11, 10, 9]);
+  });
+
+  it('downloads the list as an Excel sheet from the server', async () => {
+    const user = userEvent.setup();
+    const asked: URLSearchParams[] = [];
+    server.use(
+      signedIn(admin),
+      serveList(inPages),
+      http.get('/api/payslips/export', ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json(new Blob(['sheet']), {
+          headers: {
+            'Content-Type':
+              'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          },
+        });
+      }),
+    );
+    renderWithClient(<PayslipsView />);
+    await screen.findByText('November 2026');
+
+    await user.click(screen.getByRole('button', { name: /Export Excel/ }));
+
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+    expect(saveBlob.mock.calls[0][1]).toMatch(
+      /^payslips-\d{4}-\d{2}-\d{2}\.xlsx$/,
+    );
+    expect(asked[0].has('search')).toBe(false);
+    expect(exportToCSV).not.toHaveBeenCalled();
+  });
+
+  it('exports the search the list was filtered by', async () => {
+    const user = userEvent.setup();
+    const asked: URLSearchParams[] = [];
+    server.use(
+      signedIn(admin),
+      serveList((params) =>
+        params.get('search') === 'mona'
+          ? { data: [payslip(8, 'Mona')], nextCursor: null, total: 1 }
+          : inPages(params),
+      ),
+      http.get('/api/payslips/export', ({ request }) => {
+        asked.push(new URL(request.url).searchParams);
+        return HttpResponse.json(new Blob(['sheet']));
+      }),
+    );
+    renderWithClient(<PayslipsView />);
+    await screen.findByText('November 2026');
+
+    await user.type(screen.getByLabelText('Search payslips'), 'mona');
+    await screen.findByText('August 2026');
+    await user.click(screen.getByRole('button', { name: /Export Excel/ }));
+
+    await waitFor(() => expect(saveBlob).toHaveBeenCalledTimes(1));
+    expect(asked[0].get('search')).toBe('mona');
   });
 
   it('offers the directory in the generate dialog, without deleted employees', async () => {

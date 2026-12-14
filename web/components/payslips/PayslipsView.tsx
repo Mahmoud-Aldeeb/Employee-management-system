@@ -2,6 +2,7 @@
 
 import {
   DownloadIcon,
+  FileSpreadsheetIcon,
   Loader2Icon,
   PlayIcon,
   PlusIcon,
@@ -15,7 +16,7 @@ import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useSession } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useEmployeeDirectory } from '@/hooks/use-employees';
-import { usePayslipList } from '@/hooks/use-payslips';
+import { usePayslipList, useDownloadPayslipsSheet } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
@@ -52,6 +53,7 @@ export default function PayslipsView() {
   const blocked = isAdmin && !seesEveryPayslip && !session?.employeeId;
 
   const { data: mySalary } = useMySalary(!seesEveryPayslip);
+  const exportSheet = useDownloadPayslipsSheet();
 
   const term = seesEveryPayslip ? debouncedSearch : '';
   const list = usePayslipList(term);
@@ -95,6 +97,17 @@ export default function PayslipsView() {
     }
   };
 
+  const handleExportSheet = () => {
+    if (list.items.length === 0) {
+      toast.error('No payslips to export');
+      return;
+    }
+
+    exportSheet.mutate(term, {
+      onError: (error) => toast.error(getErrorMessage(error)),
+    });
+  };
+
   return (
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
@@ -106,12 +119,25 @@ export default function PayslipsView() {
               : 'Your payslip history'}
           </p>
         </div>
-        <div className="flex w-full gap-3 sm:w-auto">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:justify-end">
+          <button
+            type="button"
+            onClick={handleExportSheet}
+            disabled={exportSheet.isPending}
+            className="btn-secondary flex flex-1 items-center justify-center gap-2 whitespace-nowrap disabled:opacity-50 sm:flex-none"
+          >
+            {exportSheet.isPending ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <FileSpreadsheetIcon className="size-4" />
+            )}{' '}
+            Export Excel
+          </button>
           <button
             type="button"
             onClick={handleExport}
             disabled={exporting}
-            className="btn-secondary flex flex-1 items-center justify-center gap-2 disabled:opacity-50 sm:flex-none"
+            className="flex items-center justify-center gap-2 whitespace-nowrap px-1 text-sm font-medium text-slate-500 transition-colors hover:text-indigo-600 disabled:opacity-50"
           >
             {exporting ? (
               <Loader2Icon className="size-4 animate-spin" />
