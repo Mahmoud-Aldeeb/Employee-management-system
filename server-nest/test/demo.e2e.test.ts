@@ -49,15 +49,17 @@ describe('Demo mode (enabled)', () => {
     expect(dashboard.body.pendingLeaves).toBeGreaterThan(0);
 
     const employees = await agent.get('/api/employees');
-    expect(employees.body).toHaveLength(12);
-    expect(employees.body[0].basicSalary).toBeGreaterThan(0);
+    expect(employees.body.data).toHaveLength(12);
+    expect(employees.body.total).toBe(12);
+    expect(employees.body.nextCursor).toBeNull();
+    expect(employees.body.data[0].basicSalary).toBeGreaterThan(0);
   });
 
   it('seeds a reporting hierarchy that the admin can read', async () => {
     const { agent } = await demoAgent('admin');
 
     const res = await agent.get('/api/employees');
-    const rows = res.body as Array<{
+    const rows = res.body.data as Array<{
       firstName: string;
       managerName: string | null;
     }>;
@@ -130,13 +132,13 @@ describe('Demo mode (enabled)', () => {
   it('restores the original data on reset', async () => {
     const { agent } = await demoAgent('admin');
     const before = await agent.get('/api/employees');
-    const rows = before.body as Array<{ id: string; managerId: string | null }>;
+    const rows = before.body.data as Array<{ id: string; managerId: string | null }>;
     const leaf = rows.find((row) => !rows.some((other) => other.managerId === row.id));
     await agent.delete(`/api/employees/${leaf?.id}`);
 
     const afterDelete = await agent.get('/api/employees');
     expect(
-      afterDelete.body.filter(
+      afterDelete.body.data.filter(
         (employee: { isDeleted: boolean }) => employee.isDeleted,
       ),
     ).toHaveLength(1);
@@ -145,9 +147,9 @@ describe('Demo mode (enabled)', () => {
 
     const { agent: fresh } = await demoAgent('admin');
     const restored = await fresh.get('/api/employees');
-    expect(restored.body).toHaveLength(12);
+    expect(restored.body.data).toHaveLength(12);
     expect(
-      restored.body.some(
+      restored.body.data.some(
         (employee: { isDeleted: boolean }) => employee.isDeleted,
       ),
     ).toBe(false);

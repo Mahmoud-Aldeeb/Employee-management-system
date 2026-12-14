@@ -24,10 +24,8 @@ interface AuditRow {
 
 interface AuditPage {
   data: AuditRow[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+  nextCursor: string | null;
+  total?: number;
 }
 
 describe('Audit log', () => {
@@ -214,17 +212,36 @@ describe('Audit log', () => {
     );
   });
 
-  it('paginates with the newest events first', async () => {
-    const first = await fetchLogs('?limit=2&page=1');
-    const second = await fetchLogs('?limit=2&page=2');
-
+  it('pages with a cursor, newest events first, without repeating or skipping any', async () => {
+    const first = await fetchLogs('?limit=2');
     expect(first.data).toHaveLength(2);
-    expect(first.totalPages).toBe(Math.ceil(first.total / 2));
-    expect(second.page).toBe(2);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    expect(first.total).toBeGreaterThan(2);
     expect(new Date(first.data[0].createdAt).getTime()).toBeGreaterThanOrEqual(
       new Date(first.data[1].createdAt).getTime(),
     );
-    expect(second.data.map((row) => row.id)).not.toContain(first.data[0].id);
+
+    const seen = [...first.data];
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const next = await fetchLogs(
+        `?limit=2&cursor=${encodeURIComponent(cursor)}`,
+      );
+      expect(next.total).toBeUndefined();
+      seen.push(...next.data);
+      cursor = next.nextCursor;
+    }
+
+    expect(seen).toHaveLength(first.total ?? -1);
+    expect(new Set(seen.map((row) => row.id)).size).toBe(seen.length);
+  });
+
+  it('refuses a broken cursor and the old page parameter', async () => {
+    const broken = await admin.get('/api/audit-logs?cursor=nonsense');
+    expect(broken.status).toBe(400);
+    expect(broken.body.error).toBe('Invalid cursor');
+
+    expect((await admin.get('/api/audit-logs?page=2')).status).toBe(400);
   });
 
   it('expires entries after 180 days', async () => {

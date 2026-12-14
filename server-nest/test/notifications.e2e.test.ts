@@ -31,9 +31,8 @@ interface NotificationRow {
 
 interface NotificationPage {
   data: NotificationRow[];
-  page: number;
-  total: number;
-  totalPages: number;
+  nextCursor: string | null;
+  total?: number;
   unreadCount: number;
 }
 
@@ -198,10 +197,19 @@ describe('Notifications', () => {
     expect(unread.data.every((row) => row.readAt === null)).toBe(true);
     expect(unread.total).toBe(unread.unreadCount);
 
-    const second = await listFor(sara, '?limit=1&page=2');
+    const first = await listFor(sara, '?limit=1');
+    expect(first.data).toHaveLength(1);
+    expect(first.nextCursor).toEqual(expect.any(String));
+    expect(first.total).toBeGreaterThan(1);
+
+    const second = await listFor(
+      sara,
+      `?limit=1&cursor=${encodeURIComponent(first.nextCursor ?? '')}`,
+    );
     expect(second.data).toHaveLength(1);
-    expect(second.page).toBe(2);
-    expect(second.totalPages).toBe(second.total);
+    expect(second.data[0].id).not.toBe(first.data[0].id);
+    expect(second.total).toBeUndefined();
+    expect(second.unreadCount).toBe(first.unreadCount);
 
     expect((await sara.get('/api/notifications?unread=maybe')).status).toBe(
       400,

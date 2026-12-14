@@ -40,11 +40,22 @@ describe('Salary', () => {
 
   it('lists the salary in the admin employee list', async () => {
     const res = await admin.get('/api/employees');
-    const row = res.body.find(
+    const row = res.body.data.find(
       (employee: { id: string }) => employee.id === employeeId,
     );
 
     expect(row.basicSalary).toBe(5000);
+  });
+
+  it('lets the admin read the salary of one employee and nobody else', async () => {
+    const res = await admin.get(`/api/employees/${employeeId}/salary`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ basicSalary: 5000, netSalary: 5300 });
+    expect((await sara.get(`/api/employees/${employeeId}/salary`)).status).toBe(403);
+    expect(
+      (await admin.get('/api/employees/64b7f0c2e1d3a4b5c6d7e8f9/salary')).status,
+    ).toBe(404);
   });
 
   it('reflects an admin update immediately for the employee', async () => {

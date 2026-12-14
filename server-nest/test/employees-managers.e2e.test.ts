@@ -5,6 +5,7 @@ import { AuditLog } from '../src/audit/schemas/audit-log.schema.js';
 import { AuditAction } from '../src/audit/audit.types.js';
 import { Role } from '../src/common/enums/role.enum.js';
 import { employeePayload } from './utils/factories.js';
+import { listAll } from './utils/pagination.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
@@ -41,10 +42,10 @@ describe('Employee managers', () => {
   const assign = (id: string, managerId: string | null) =>
     admin.put(`/api/employees/${id}`).send({ managerId });
 
-  const row = async (id: string) => {
-    const res = await admin.get('/api/employees');
-    return (res.body as EmployeeRow[]).find((item) => item.id === id);
-  };
+  const row = async (id: string) =>
+    (await listAll<EmployeeRow>(admin, '/api/employees')).find(
+      (item) => item.id === id,
+    );
 
   beforeAll(async () => {
     ctx = await createTestContext();

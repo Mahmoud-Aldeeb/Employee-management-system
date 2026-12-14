@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Role } from '../src/common/enums/role.enum.js';
 import { employeePayload } from './utils/factories.js';
+import { listAll } from './utils/pagination.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
@@ -23,10 +24,7 @@ describe('Employees', () => {
 
   const employee = employeePayload('ahmed@test.local');
 
-  const listEmployees = async () => {
-    const res = await admin.get('/api/employees');
-    return res.body as EmployeeRow[];
-  };
+  const listEmployees = () => listAll<EmployeeRow>(admin, '/api/employees');
 
   beforeAll(async () => {
     ctx = await createTestContext();

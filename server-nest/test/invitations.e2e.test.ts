@@ -4,6 +4,7 @@ import { Role } from '../src/common/enums/role.enum.js';
 import { AccountFunctions } from '../src/inngest/account-functions.service.js';
 import { UsersService } from '../src/users/users.service.js';
 import { employeePayload } from './utils/factories.js';
+import { listAll } from './utils/pagination.js';
 import { createTestContext, type SentMail } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
@@ -35,10 +36,10 @@ describe('Employee invitations', () => {
         event.name === 'auth/invite.requested' && event.data.userId === userId,
     );
 
-  const rowOf = async (email: string) => {
-    const res = await admin.get('/api/employees');
-    return (res.body as EmployeeRow[]).find((row) => row.email === email);
-  };
+  const rowOf = async (email: string) =>
+    (await listAll<EmployeeRow>(admin, '/api/employees')).find(
+      (row) => row.email === email,
+    );
 
   beforeAll(async () => {
     ctx = await createTestContext();
