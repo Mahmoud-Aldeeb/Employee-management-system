@@ -1,26 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { buildManagerOptions } from '@/lib/managers';
-import type { Employee } from '@/types';
+import type { DirectoryEntry } from '@/types';
 
-function person(id: string, overrides: Partial<Employee> = {}): Employee {
+function person(id: string, overrides: Partial<DirectoryEntry> = {}): DirectoryEntry {
   return {
-    _id: id,
     id,
     firstName: id.toUpperCase(),
     lastName: 'Test',
-    email: `${id}@test.local`,
-    phone: '0100',
     position: 'Developer',
-    basicSalary: 0,
-    allowances: 0,
-    deductions: 0,
-    employmentStatus: 'ACTIVE',
-    joinDate: '2026-01-01T00:00:00.000Z',
-    isDeleted: false,
-    bio: '',
+    department: null,
     managerId: null,
-    user: { email: `${id}@test.local`, role: 'EMPLOYEE' },
+    employmentStatus: 'ACTIVE',
+    isDeleted: false,
+    role: 'EMPLOYEE',
     ...overrides,
+  };
+}
+
+function editing(entry: DirectoryEntry, managerName?: string) {
+  return {
+    _id: entry.id,
+    id: entry.id,
+    managerId: entry.managerId,
+    managerName: managerName ?? null,
   };
 }
 
@@ -38,7 +40,7 @@ describe('buildManagerOptions', () => {
   it('leaves out admins, inactive and deactivated people', () => {
     const options = buildManagerOptions([
       person('ok'),
-      person('admin', { user: { email: 'a@test.local', role: 'ADMIN' } }),
+      person('admin', { role: 'ADMIN' }),
       person('inactive', { employmentStatus: 'INACTIVE' }),
       person('deleted', { isDeleted: true }),
     ]);
@@ -55,16 +57,19 @@ describe('buildManagerOptions', () => {
       person('peer', { managerId: 'boss' }),
     ];
 
-    const options = buildManagerOptions(everyone, everyone[1]);
+    const options = buildManagerOptions(everyone, editing(everyone[1]));
 
     expect(labels(options)).toEqual(['boss', 'peer']);
   });
 
   it('keeps the current manager listed even when they are no longer eligible', () => {
     const gone = person('gone', { employmentStatus: 'INACTIVE' });
-    const me = person('me', { managerId: 'gone', managerName: 'GONE Test' });
+    const me = person('me', { managerId: 'gone' });
 
-    const options = buildManagerOptions([gone, me, person('boss')], me);
+    const options = buildManagerOptions(
+      [gone, me, person('boss')],
+      editing(me, 'GONE Test'),
+    );
 
     expect(options[0]).toEqual({ id: 'gone', label: 'GONE Test' });
     expect(labels(options)).toEqual(['gone', 'boss']);

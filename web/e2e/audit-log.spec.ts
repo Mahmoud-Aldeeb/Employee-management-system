@@ -26,20 +26,26 @@ test.describe("audit log", () => {
     await expect(entries.getByText(/Tamer Wahba/)).toHaveCount(0);
   });
 
-  test("the activity is paginated", async ({ page }) => {
+  test("the activity loads more as you scroll down", async ({ page }) => {
     await page.goto("/login");
     await page.getByRole("button", { name: "Explore as Admin" }).click();
     await page.getByRole("link", { name: "Audit Log" }).click();
 
-    const pagination = page.getByRole("navigation", { name: "Pagination" });
-    await expect(pagination.getByText(/Page 1 of \d+/)).toBeVisible();
+    const entries = page.getByRole("region", { name: "Audit entries" });
+    await expect(entries.getByRole("listitem").first()).toBeVisible();
 
-    await pagination.getByRole("button", { name: "Next" }).click();
+    const main = page.getByRole("main");
+    await expect(async () => {
+      await main.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(page.getByText("You've reached the end")).toBeVisible({
+        timeout: 1_000,
+      });
+    }).toPass();
 
-    await expect(pagination.getByText(/Page 2 of \d+/)).toBeVisible();
-    await expect(
-      pagination.getByRole("button", { name: "Previous" }),
-    ).toBeEnabled();
+    expect(await entries.getByRole("listitem").count()).toBeGreaterThan(20);
+    await expect(page.getByRole("navigation", { name: "Pagination" })).toHaveCount(0);
   });
 
   test("an employee does not see the audit log", async ({ page }) => {

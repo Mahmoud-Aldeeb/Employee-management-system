@@ -1,9 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import AuditLogView from '@/components/audit-log/AuditLogView';
 import type { AuditLogEntry, AuditLogPage } from '@/types';
+import { observedCount, scrollToEnd } from '../mocks/intersection';
 import { server } from '../msw/server';
 import { renderWithClient } from '../utils/render';
 
@@ -24,12 +25,22 @@ const pageOf = (
   overrides: Partial<AuditLogPage> = {},
 ): AuditLogPage => ({
   data,
-  page: 1,
-  limit: 20,
+  nextCursor: null,
   total: data.length,
-  totalPages: 1,
   ...overrides,
 });
+
+const firstPage = () => pageOf([entry()], { nextCursor: 'c2', total: 21 });
+const secondPage = () =>
+  pageOf([entry({ id: 'a2', targetLabel: 'Tamer Wahba' })], { total: undefined });
+
+const respondInPages = (params: URLSearchParams) =>
+  params.get('cursor') === 'c2' ? secondPage() : firstPage();
+
+async function scrollDown() {
+  await waitFor(() => expect(observedCount()).toBeGreaterThan(0));
+  act(() => scrollToEnd());
+}
 
 function serveAudit(
   respond: (params: URLSearchParams) => AuditLogPage,
@@ -74,66 +85,70 @@ describe('AuditLogView', () => {
       expect(last?.get('search')).toBe('Salma');
       expect(last?.get('from')).toBe('2026-01-01');
       expect(last?.get('to')).toBe('2026-01-31');
-      expect(last?.get('page')).toBe('1');
+      expect(last?.has('cursor')).toBe(false);
       expect(last?.get('limit')).toBe('20');
     });
   });
 
-  it('moves between pages', async () => {
-    const user = userEvent.setup();
-    server.use(
-      serveAudit((params) =>
-        params.get('page') === '2'
-          ? pageOf([entry({ id: 'a2', targetLabel: 'Tamer Wahba' })], {
-            page: 2,
-            total: 21,
-            totalPages: 2,
-          })
-          : pageOf([entry()], { total: 21, totalPages: 2 }),
-      ),
-    );
+  it('loads the next events when the end of the list is reached', async () => {
+    const seen: URLSearchParams[] = [];
+    server.use(serveAudit(respondInPages, seen));
     renderWithClient(<AuditLogView />);
 
     expect(await screen.findByText('Salma Farouk')).toBeInTheDocument();
-    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
     expect(screen.getByText('21 events')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    expect(screen.queryByText('Tamer Wahba')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await scrollDown();
 
     expect(await screen.findByText('Tamer Wahba')).toBeInTheDocument();
-    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByText('Salma Farouk')).toBeInTheDocument();
+    expect(seen.at(-1)?.get('cursor')).toBe('c2');
+    expect(await screen.findByText("You've reached the end")).toBeInTheDocument();
   });
 
-  it('goes back to the first page when a filter changes', async () => {
+  it('starts again from the top when a filter changes', async () => {
     const user = userEvent.setup();
     const seen: URLSearchParams[] = [];
-    server.use(
-      serveAudit(
-        (params) =>
-          params.get('page') === '2'
-            ? pageOf([entry({ id: 'a2', targetLabel: 'Tamer Wahba' })], {
-              page: 2,
-              total: 21,
-              totalPages: 2,
-            })
-            : pageOf([entry()], { total: 21, totalPages: 2 }),
-        seen,
-      ),
-    );
+    server.use(serveAudit(respondInPages, seen));
     renderWithClient(<AuditLogView />);
 
     await screen.findByText('Salma Farouk');
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await scrollDown();
     await screen.findByText('Tamer Wahba');
 
     await user.selectOptions(screen.getByLabelText('Event type'), 'LEAVE_REJECTED');
 
     await waitFor(() => {
       expect(seen.at(-1)?.get('action')).toBe('LEAVE_REJECTED');
-      expect(seen.at(-1)?.get('page')).toBe('1');
+      expect(seen.at(-1)?.has('cursor')).toBe(false);
     });
+    await waitFor(() => expect(screen.queryByText('Tamer Wahba')).not.toBeInTheDocument());
+  });
+
+  it('offers a retry when the next events cannot be loaded', async () => {
+    const user = userEvent.setup();
+    let failing = true;
+    server.use(
+      http.get('/api/audit-logs', ({ request }) => {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        if (cursor === 'c2' && failing) {
+          return HttpResponse.json({ error: 'Failed' }, { status: 500 });
+        }
+        return HttpResponse.json(cursor === 'c2' ? secondPage() : firstPage());
+      }),
+    );
+    renderWithClient(<AuditLogView />);
+    await screen.findByText('Salma Farouk');
+
+    await scrollDown();
+    expect(await screen.findByText('Could not load more.')).toBeInTheDocument();
+    expect(screen.getByText('Salma Farouk')).toBeInTheDocument();
+
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Tamer Wahba')).toBeInTheDocument();
   });
 
   it('clears every filter at once', async () => {

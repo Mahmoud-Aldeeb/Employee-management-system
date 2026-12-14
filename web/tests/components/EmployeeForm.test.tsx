@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { Toaster } from 'react-hot-toast';
 import { describe, expect, it, vi } from 'vitest';
 import EmployeeForm from '@/components/employees/EmployeeForm';
-import type { Employee } from '@/types';
+import type { DirectoryEntry, Employee } from '@/types';
 import { server } from '../msw/server';
 import { renderWithClient } from '../utils/render';
 
@@ -29,15 +29,28 @@ const existing: Employee = {
   user: { email: 'sara@test.local', role: 'EMPLOYEE' },
 };
 
-const boss: Employee = {
-  ...existing,
-  _id: 'b1',
+const entryOf = (employee: Employee): DirectoryEntry => ({
+  id: employee.id ?? employee._id,
+  firstName: employee.firstName,
+  lastName: employee.lastName,
+  position: employee.position,
+  department: employee.department ?? null,
+  managerId: employee.managerId ?? null,
+  employmentStatus: employee.employmentStatus,
+  isDeleted: employee.isDeleted,
+  role: employee.user?.role ?? null,
+});
+
+const bossEntry: DirectoryEntry = {
   id: 'b1',
   firstName: 'Boss',
   lastName: 'One',
-  email: 'boss@test.local',
   position: 'Lead',
-  user: { email: 'boss@test.local', role: 'EMPLOYEE' },
+  department: null,
+  managerId: null,
+  employmentStatus: 'ACTIVE',
+  isDeleted: false,
+  role: 'EMPLOYEE',
 };
 
 const newEmployeeBody = {
@@ -55,13 +68,13 @@ const newEmployeeBody = {
   canCheckInAnywhere: false,
 };
 
-function renderForm(initialData?: Employee, employees: Employee[] = []) {
+function renderForm(initialData?: Employee, directory: DirectoryEntry[] = []) {
   const onSuccess = vi.fn();
   renderWithClient(
     <>
       <EmployeeForm
         initialData={initialData}
-        employees={employees}
+        directory={directory}
         onSuccess={onSuccess}
         onCancel={vi.fn()}
       />
@@ -256,7 +269,7 @@ describe('EmployeeForm', () => {
     const user = userEvent.setup();
     const capture: { body?: unknown } = {};
     server.use(serveCreate('QUEUED', capture));
-    const onSuccess = renderForm(undefined, [boss]);
+    const onSuccess = renderForm(undefined, [bossEntry]);
     await screen.findByLabelText(INVITE_LABEL);
 
     await fillRequiredFields(user);
@@ -268,7 +281,7 @@ describe('EmployeeForm', () => {
   });
 
   it('does not offer the employee being edited as their own manager', () => {
-    renderForm(existing, [existing, boss]);
+    renderForm(existing, [entryOf(existing), bossEntry]);
 
     const select = screen.getByLabelText('Reports to');
 
@@ -285,7 +298,7 @@ describe('EmployeeForm', () => {
         return HttpResponse.json({ success: true });
       }),
     );
-    const onSuccess = renderForm({ ...existing, managerId: 'b1', managerName: 'Boss One' }, [boss]);
+    const onSuccess = renderForm({ ...existing, managerId: 'b1', managerName: 'Boss One' }, [bossEntry]);
 
     expect(screen.getByLabelText('Reports to')).toHaveValue('b1');
     await user.selectOptions(screen.getByLabelText('Reports to'), '');
@@ -297,7 +310,7 @@ describe('EmployeeForm', () => {
 
   it('hides the manager field for admin accounts', async () => {
     const user = userEvent.setup();
-    renderForm(existing, [boss]);
+    renderForm(existing, [bossEntry]);
 
     await user.selectOptions(screen.getByLabelText('System Role'), 'ADMIN');
 

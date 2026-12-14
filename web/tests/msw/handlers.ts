@@ -49,7 +49,11 @@ export const correctionApprovals = (data: unknown[] = []) =>
     HttpResponse.json({ data }),
   );
 
+export const employeeDirectory = (data: unknown[] = []) =>
+  http.get("/api/employees/directory", () => HttpResponse.json({ data }));
+
 export const defaultHandlers = [
+  employeeDirectory(),
   myCorrections(),
   correctionApprovals(),
   leaveApprovers({ data: [], automatic: true }),

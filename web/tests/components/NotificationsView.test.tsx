@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import NotificationsView from '@/components/notifications/NotificationsView';
 import type { NotificationEntry, NotificationPage } from '@/types';
+import { observedCount, scrollToEnd } from '../mocks/intersection';
 import { server } from '../msw/server';
 import { renderWithClient } from '../utils/render';
 
@@ -23,10 +24,8 @@ const pageOf = (
   overrides: Partial<NotificationPage> = {},
 ): NotificationPage => ({
   data,
-  page: 1,
-  limit: 20,
+  nextCursor: null,
   total: data.length,
-  totalPages: 1,
   unreadCount: data.filter((item) => item.readAt === null).length,
   ...overrides,
 });
@@ -55,50 +54,55 @@ describe('NotificationsView', () => {
     expect(within(list).getByText('Unread')).toBeInTheDocument();
   });
 
-  it('switches to the unread notifications and back to the first page', async () => {
-    const user = userEvent.setup();
+  it('loads more notifications as the list is scrolled', async () => {
     const seen: URLSearchParams[] = [];
     server.use(
       serveList(
         (params) =>
-          params.get('page') === '2'
-            ? pageOf([entry({ id: 'n2', title: 'Second page' })], { page: 2, total: 21, totalPages: 2 })
-            : pageOf([entry()], { total: 21, totalPages: 2 }),
+          params.get('cursor') === 'c2'
+            ? pageOf([entry({ id: 'n2', title: 'Second page' })], { total: undefined })
+            : pageOf([entry()], { nextCursor: 'c2', total: 21 }),
         seen,
       ),
     );
     renderWithClient(<NotificationsView />);
 
+    expect(await screen.findByText('New leave request')).toBeInTheDocument();
+    expect(screen.getByText('21 notifications')).toBeInTheDocument();
+
+    await waitFor(() => expect(observedCount()).toBeGreaterThan(0));
+    act(() => scrollToEnd());
+
+    expect(await screen.findByText('Second page')).toBeInTheDocument();
+    expect(screen.getByText('New leave request')).toBeInTheDocument();
+    expect(seen.at(-1)?.get('cursor')).toBe('c2');
+    expect(seen.at(-1)?.get('limit')).toBe('20');
+  });
+
+  it('switches to the unread notifications and starts from the top', async () => {
+    const user = userEvent.setup();
+    const seen: URLSearchParams[] = [];
+    server.use(
+      serveList(
+        (params) =>
+          params.get('cursor') === 'c2'
+            ? pageOf([entry({ id: 'n2', title: 'Second page' })], { total: undefined })
+            : pageOf([entry()], { nextCursor: 'c2', total: 21 }),
+        seen,
+      ),
+    );
+    renderWithClient(<NotificationsView />);
     await screen.findByText('New leave request');
-    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(observedCount()).toBeGreaterThan(0));
+    act(() => scrollToEnd());
     await screen.findByText('Second page');
 
     await user.click(screen.getByRole('button', { name: 'Unread' }));
 
     await waitFor(() => {
       expect(seen.at(-1)?.get('unread')).toBe('true');
-      expect(seen.at(-1)?.get('page')).toBe('1');
+      expect(seen.at(-1)?.has('cursor')).toBe(false);
     });
-  });
-
-  it('moves between pages', async () => {
-    const user = userEvent.setup();
-    server.use(
-      serveList((params) =>
-        params.get('page') === '2'
-          ? pageOf([entry({ id: 'n2', title: 'Second page' })], { page: 2, total: 21, totalPages: 2 })
-          : pageOf([entry()], { total: 21, totalPages: 2 }),
-      ),
-    );
-    renderWithClient(<NotificationsView />);
-
-    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
-    expect(screen.getByText('21 notifications')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Next' }));
-
-    expect(await screen.findByText('Second page')).toBeInTheDocument();
-    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
   });
 
   it('marks everything as read', async () => {

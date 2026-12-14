@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import NotificationBell from '@/components/notifications/NotificationBell';
 import type { NotificationEntry, NotificationPage } from '@/types';
+import { observedCount, scrollToEnd } from '../mocks/intersection';
 import { router } from '../mocks/navigation';
 import { unreadCount } from '../msw/handlers';
 import { server } from '../msw/server';
@@ -20,12 +21,14 @@ const entry = (overrides: Partial<NotificationEntry> = {}): NotificationEntry =>
   ...overrides,
 });
 
-const pageOf = (data: NotificationEntry[]): NotificationPage => ({
+const pageOf = (
+  data: NotificationEntry[],
+  overrides: Partial<NotificationPage> = {},
+): NotificationPage => ({
   data,
-  page: 1,
-  limit: 10,
+  nextCursor: null,
   total: data.length,
-  totalPages: 1,
+  ...overrides,
   unreadCount: data.filter((item) => item.readAt === null).length,
 });
 
@@ -102,9 +105,35 @@ describe('NotificationBell', () => {
     expect(within(panel).getByText('New payslip')).toBeInTheDocument();
     expect(within(panel).getByText('16 Jan 2026 · 00:30')).toBeInTheDocument();
     expect(within(panel).getByText('16 Jan 2026 · 12:00')).toBeInTheDocument();
-    expect(seen[0].get('page')).toBe('1');
+    expect(seen[0].has('cursor')).toBe(false);
     expect(seen[0].get('limit')).toBe('10');
     expect(seen[0].has('unread')).toBe(false);
+  });
+
+  it('loads older notifications when the panel is scrolled to its end', async () => {
+    const seen: URLSearchParams[] = [];
+    server.use(
+      unreadCount(1),
+      http.get('/api/notifications', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        seen.push(params);
+        return HttpResponse.json(
+          params.get('cursor') === 'c2'
+            ? pageOf([entry({ id: 'n2', title: 'An older one', readAt: '2026-01-10T08:00:00.000Z' })])
+            : pageOf([entry()], { nextCursor: 'c2', total: 11 }),
+        );
+      }),
+    );
+    renderWithClient(<NotificationBell placement="header" />);
+    const { panel } = await openPanel();
+    await within(panel).findByText('Leave approved');
+
+    await waitFor(() => expect(observedCount()).toBeGreaterThan(0));
+    act(() => scrollToEnd());
+
+    expect(await within(panel).findByText('An older one')).toBeInTheDocument();
+    expect(within(panel).getByText('Leave approved')).toBeInTheDocument();
+    expect(seen.at(-1)?.get('cursor')).toBe('c2');
   });
 
   it('marks an unread notification as read, opens its page and closes the panel', async () => {
