@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { Role } from '../common/enums/role.enum.js';
+import { PageQueryDto } from '../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
 import { CreateLeaveDto } from './dto/create-leave.dto.js';
 import { LeaveBalanceQueryDto } from './dto/leave-balance-query.dto.js';
@@ -48,7 +49,7 @@ export class LeaveController {
       'Own leaves for employees, every leave for admins (read only), with working days and approvals',
   })
   findAll(@CurrentUser() user: JwtPayload, @Query() query: ListLeavesQueryDto) {
-    return this.leave.findAll(user, query.status);
+    return this.leave.findAll(user, query);
   }
 
   @Get('balance')
@@ -78,8 +79,11 @@ export class LeaveController {
     summary:
       'Requests waiting for the signed-in manager and the ones they decided (employee)',
   })
-  listApprovals(@CurrentUser() user: JwtPayload) {
-    return this.approvals.list(user);
+  listApprovals(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: PageQueryDto,
+  ) {
+    return this.approvals.list(user, query);
   }
 
   @Patch(':id')

@@ -2,6 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { allOf } from '../common/pagination/mongo-filter.js';
 import { isDemoEmail } from '../demo/demo.constants.js';
 import { buildAuditFilter } from './audit-filter.js';
 import type { AuditAction, AuditChange, AuditEvent } from './audit.types.js';
@@ -21,10 +28,8 @@ export interface AuditLogView {
 
 export interface AuditLogPage {
   data: AuditLogView[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+  nextCursor: string | null;
+  total?: number;
 }
 
 function toDocument(event: AuditEvent) {
@@ -68,22 +73,23 @@ export class AuditService {
     query: ListAuditLogsQueryDto,
     viewer: JwtPayload,
   ): Promise<AuditLogPage> {
-    const filter = buildAuditFilter(query, isDemoEmail(viewer.email));
-    const { page, limit } = query;
+    const scope = buildAuditFilter(query, isDemoEmail(viewer.email));
 
-    const [logs, total] = await Promise.all([
+    const [found, total] = await Promise.all([
       this.auditModel
-        .find(filter)
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
         .lean()
         .exec(),
-      this.auditModel.countDocuments(filter).exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.auditModel.countDocuments(scope).exec(),
     ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
-      data: logs.map((log) => ({
+      data: rows.map((log) => ({
         id: String(log._id),
         action: log.action,
         actorId: String(log.actorId),
@@ -93,10 +99,8 @@ export class AuditService {
         changes: log.changes,
         createdAt: log.createdAt,
       })),
-      page,
-      limit,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
+      nextCursor,
+      ...(total === undefined ? {} : { total }),
     };
   }
 }

@@ -32,9 +32,27 @@ export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List employees with their salary (admin)' })
-  findAll(@Query() query: ListEmployeesQueryDto): Promise<object[]> {
-    return this.employees.findAll(query.department);
+  @ApiOperation({
+    summary:
+      'A page of employees with their salary, newest first; search by name, email, position or department (admin)',
+  })
+  findPage(@Query() query: ListEmployeesQueryDto): Promise<object> {
+    return this.employees.findPage(query);
+  }
+
+  @Get('directory')
+  @ApiOperation({
+    summary:
+      'Every employee with just the fields a dropdown needs, without salaries (admin)',
+  })
+  directory() {
+    return this.employees.directory();
+  }
+
+  @Get(':id/salary')
+  @ApiOperation({ summary: 'The current salary of one employee (admin)' })
+  salary(@Param('id', ParseObjectIdPipe) id: string) {
+    return this.employees.salaryOf(id);
   }
 
   @Post()

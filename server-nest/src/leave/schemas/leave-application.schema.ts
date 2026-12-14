@@ -47,3 +47,5 @@ export const LeaveApplicationSchema =
   SchemaFactory.createForClass(LeaveApplication);
 LeaveApplicationSchema.index({ currentApproverId: 1, status: 1 });
 LeaveApplicationSchema.index({ 'approvals.approverId': 1 });
+LeaveApplicationSchema.index({ createdAt: -1, _id: -1 });
+LeaveApplicationSchema.index({ employeeId: 1, createdAt: -1 });

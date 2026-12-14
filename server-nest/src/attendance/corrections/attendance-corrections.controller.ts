@@ -15,6 +15,7 @@ import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../auth/guards/roles.guard.js';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { Role } from '../../common/enums/role.enum.js';
+import { PageQueryDto } from '../../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe.js';
 import { AttendanceCorrectionsService } from './attendance-corrections.service.js';
 import { CreateCorrectionDto } from './dto/create-correction.dto.js';
@@ -41,8 +42,8 @@ export class AttendanceCorrectionsController {
   @Get()
   @Roles(Role.EMPLOYEE)
   @ApiOperation({ summary: 'Own correction requests (employee)' })
-  mine(@CurrentUser() user: JwtPayload) {
-    return this.corrections.listMine(user.id);
+  mine(@CurrentUser() user: JwtPayload, @Query() query: PageQueryDto) {
+    return this.corrections.listMine(user.id, query);
   }
 
   @Get('approvals')
@@ -51,8 +52,8 @@ export class AttendanceCorrectionsController {
     summary:
       'Correction requests waiting for the signed-in manager and the ones they decided (employee)',
   })
-  approvals(@CurrentUser() user: JwtPayload) {
-    return this.corrections.listApprovals(user);
+  approvals(@CurrentUser() user: JwtPayload, @Query() query: PageQueryDto) {
+    return this.corrections.listApprovals(user, query);
   }
 
   @Get('all')
@@ -61,7 +62,7 @@ export class AttendanceCorrectionsController {
     summary: 'Every correction request with its approvals, read only (admin)',
   })
   all(@Query() query: ListCorrectionsQueryDto) {
-    return this.corrections.listAll(query.status);
+    return this.corrections.listAll(query);
   }
 
   @Patch(':id')

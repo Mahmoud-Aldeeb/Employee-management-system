@@ -10,6 +10,14 @@ import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { cairoDay, formatCairoDate } from '../../common/utils/cairo-time.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../../common/pagination/cursor.js';
+import { allOf } from '../../common/pagination/mongo-filter.js';
+import type { PageQueryDto } from '../../common/pagination/page-query.dto.js';
 import { isDuplicateKeyError } from '../../common/utils/mongo-errors.js';
 import { withTransaction } from '../../common/utils/with-transaction.js';
 import { fullName } from '../../employees/employee-name.js';
@@ -40,9 +48,7 @@ import {
 } from './correction-rules.js';
 import type { CreateCorrectionDto } from './dto/create-correction.dto.js';
 import type { DecideCorrectionDto } from './dto/decide-correction.dto.js';
-
-const LIST_LIMIT = 100;
-const ADMIN_LIST_LIMIT = 200;
+import type { ListCorrectionsQueryDto } from './dto/list-corrections-query.dto.js';
 
 interface RequesterRef {
   _id: Types.ObjectId;
@@ -293,75 +299,114 @@ export class AttendanceCorrectionsService {
     return { success: true, data: updated ? toView(updated) : null };
   }
 
-  async listMine(userId: string) {
+  async listMine(userId: string, query: PageQueryDto) {
     const employee = await this.employees.findByUserId(userId);
     if (!employee) throw new NotFoundException('Employee not found');
 
-    const corrections = await this.correctionModel
-      .find({ employeeId: employee._id })
-      .sort({ createdAt: -1 })
-      .limit(LIST_LIMIT)
-      .lean()
-      .exec();
+    const scope = { employeeId: employee._id };
+    const [found, total] = await Promise.all([
+      this.correctionModel
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.correctionModel.countDocuments(scope).exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
-    return { data: corrections.map(toView) };
+    return {
+      data: rows.map(toView),
+      nextCursor,
+      ...(total === undefined ? {} : { total }),
+    };
   }
 
-  async listApprovals(actor: JwtPayload) {
+  async listApprovals(actor: JwtPayload, query: PageQueryDto) {
     const me = await this.employees.findByUserId(actor.id);
     if (!me) throw new NotFoundException('Employee not found');
 
-    const corrections = await this.correctionModel
-      .find({
-        $or: [
-          { status: LeaveStatus.PENDING, currentApproverId: me._id },
-          {
-            approvals: {
-              $elemMatch: {
-                approverId: me._id,
-                status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
-              },
+    const mine = {
+      $or: [
+        { status: LeaveStatus.PENDING, currentApproverId: me._id },
+        {
+          approvals: {
+            $elemMatch: {
+              approverId: me._id,
+              status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
             },
           },
-        ],
-      })
-      .populate<{ employeeId: RequesterRef | null }>(
-        'employeeId',
-        'firstName lastName department position',
-      )
-      .sort({ createdAt: -1 })
-      .limit(LIST_LIMIT)
-      .lean()
-      .exec();
+        },
+      ],
+    };
+
+    const [found, waiting] = await Promise.all([
+      this.correctionModel
+        .find(allOf(mine, cursorClause('createdAt', query.cursor)))
+        .populate<{ employeeId: RequesterRef | null }>(
+          'employeeId',
+          'firstName lastName department position',
+        )
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      this.correctionModel
+        .countDocuments({
+          status: LeaveStatus.PENDING,
+          currentApproverId: me._id,
+        })
+        .exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
-      data: corrections.map((correction) => ({
+      data: rows.map((correction) => ({
         ...toView(correction),
         employee: toEmployeeView(correction.employeeId),
         waitingForMe:
           correction.status === LeaveStatus.PENDING &&
           correction.currentApproverId?.equals(me._id) === true,
       })),
+      nextCursor,
+      waiting,
     };
   }
 
-  async listAll(status?: LeaveStatus) {
-    const corrections = await this.correctionModel
-      .find(status ? { status } : {})
-      .populate<{ employeeId: RequesterRef | null }>(
-        'employeeId',
-        'firstName lastName department position',
-      )
-      .sort({ createdAt: -1 })
-      .limit(ADMIN_LIST_LIMIT)
-      .lean()
-      .exec();
+  async listAll(query: ListCorrectionsQueryDto) {
+    const term = query.search?.trim();
+    const matches = term ? await this.employees.findIdsByName(term) : null;
+    const scope = allOf(
+      query.status ? { status: query.status } : null,
+      matches ? { employeeId: { $in: matches } } : null,
+    );
+
+    const [found, total] = await Promise.all([
+      this.correctionModel
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .populate<{ employeeId: RequesterRef | null }>(
+          'employeeId',
+          'firstName lastName department position',
+        )
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.correctionModel.countDocuments(scope).exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
-      data: corrections.map((correction) => ({
+      data: rows.map((correction) => ({
         ...toView(correction),
         employee: toEmployeeView(correction.employeeId),
       })),
+      nextCursor,
+      ...(total === undefined ? {} : { total }),
     };
   }
 

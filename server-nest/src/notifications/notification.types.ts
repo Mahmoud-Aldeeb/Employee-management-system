@@ -24,9 +24,7 @@ export interface NotificationView extends NotificationContent {
 
 export interface NotificationPage {
   data: NotificationView[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+  nextCursor: string | null;
+  total?: number;
   unreadCount: number;
 }

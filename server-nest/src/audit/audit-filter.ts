@@ -1,16 +1,15 @@
 import { cairoDayStart } from '../common/utils/cairo-time.js';
+import { escapeRegex } from '../common/utils/escape-regex.js';
 import type { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+export { escapeRegex };
 
 type AuditFilterInput = Pick<
   ListAuditLogsQueryDto,
   'action' | 'search' | 'from' | 'to'
 >;
-
-export function escapeRegex(value: string) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 export function buildAuditFilter(query: AuditFilterInput, demo: boolean) {
   const term = query.search?.trim();

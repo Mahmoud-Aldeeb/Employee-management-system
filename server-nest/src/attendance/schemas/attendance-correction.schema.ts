@@ -94,6 +94,7 @@ export const AttendanceCorrectionSchema =
 AttendanceCorrectionSchema.index({ currentApproverId: 1, status: 1 });
 AttendanceCorrectionSchema.index({ 'approvals.approverId': 1 });
 AttendanceCorrectionSchema.index({ employeeId: 1, createdAt: -1 });
+AttendanceCorrectionSchema.index({ createdAt: -1, _id: -1 });
 AttendanceCorrectionSchema.index(
   { employeeId: 1, date: 1 },
   { unique: true, partialFilterExpression: { status: LeaveStatus.PENDING } },

@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
@@ -6,6 +14,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { Role } from '../common/enums/role.enum.js';
+import { SearchablePageQueryDto } from '../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
 import { CreatePayslipDto } from './dto/create-payslip.dto.js';
 import { PayslipsService } from './payslips.service.js';
@@ -19,10 +28,14 @@ export class PayslipsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Own payslips for employees, every payslip for admins',
+    summary:
+      'A page of payslips, newest first: own payslips for employees, every payslip for admins (searchable by employee name)',
   })
-  findAll(@CurrentUser() user: JwtPayload) {
-    return this.payslips.findAll(user);
+  findAll(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: SearchablePageQueryDto,
+  ) {
+    return this.payslips.findAll(user, query);
   }
 
   @Get(':id')

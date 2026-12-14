@@ -9,6 +9,14 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { allOf } from '../common/pagination/mongo-filter.js';
+import type { PageQueryDto } from '../common/pagination/page-query.dto.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
 import { fullName } from '../employees/employee-name.js';
 import { EmployeesService } from '../employees/employees.service.js';
@@ -23,8 +31,6 @@ import { LeaveBalanceService } from './leave-balance.service.js';
 import { formatLeavePeriod } from './leave-period.js';
 import type { ApprovalStep } from './schemas/approval-step.schema.js';
 import { LeaveApplication } from './schemas/leave-application.schema.js';
-
-const LIST_LIMIT = 100;
 
 interface RequesterRef {
   _id: Types.ObjectId;
@@ -138,35 +144,43 @@ export class LeaveApprovalsService {
     return { success: true, data: { ...updated, id: String(leave._id) } };
   }
 
-  async list(actor: JwtPayload) {
+  async list(actor: JwtPayload, query: PageQueryDto) {
     const me = await this.employees.findByUserId(actor.id);
     if (!me) throw new NotFoundException('Employee not found');
 
-    const leaves = await this.leaveModel
-      .find({
-        $or: [
-          { status: LeaveStatus.PENDING, currentApproverId: me._id },
-          {
-            approvals: {
-              $elemMatch: {
-                approverId: me._id,
-                status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
-              },
+    const mine = {
+      $or: [
+        { status: LeaveStatus.PENDING, currentApproverId: me._id },
+        {
+          approvals: {
+            $elemMatch: {
+              approverId: me._id,
+              status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
             },
           },
-        ],
-      })
-      .populate<{ employeeId: RequesterRef | null }>(
-        'employeeId',
-        'firstName lastName department position',
-      )
-      .sort({ createdAt: -1 })
-      .limit(LIST_LIMIT)
-      .lean()
-      .exec();
+        },
+      ],
+    };
+
+    const [found, waiting] = await Promise.all([
+      this.leaveModel
+        .find(allOf(mine, cursorClause('createdAt', query.cursor)))
+        .populate<{ employeeId: RequesterRef | null }>(
+          'employeeId',
+          'firstName lastName department position',
+        )
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      this.leaveModel
+        .countDocuments({ status: LeaveStatus.PENDING, currentApproverId: me._id })
+        .exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
-      data: leaves.map((leave) => ({
+      data: rows.map((leave) => ({
         id: String(leave._id),
         type: leave.type,
         startDate: leave.startDate,
@@ -188,6 +202,8 @@ export class LeaveApprovalsService {
           leave.status === LeaveStatus.PENDING &&
           leave.currentApproverId?.equals(me._id) === true,
       })),
+      nextCursor,
+      waiting,
     };
   }
 }

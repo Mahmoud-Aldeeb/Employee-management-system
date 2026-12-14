@@ -1,6 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { allOf } from '../common/pagination/mongo-filter.js';
 import type { ListNotificationsQueryDto } from './dto/list-notifications-query.dto.js';
 import type { NotificationPage } from './notification.types.js';
 import { Notification } from './schemas/notification.schema.js';
@@ -16,20 +23,21 @@ export class NotificationsService {
     userId: string,
     query: ListNotificationsQueryDto,
   ): Promise<NotificationPage> {
-    const { page, limit, unread } = query;
-    const filter = { userId, ...(unread ? { readAt: null } : {}) };
+    const scope = { userId, ...(query.unread ? { readAt: null } : {}) };
 
-    const [rows, total, unreadCount] = await Promise.all([
+    const [found, total, unreadCount] = await Promise.all([
       this.notificationModel
-        .find(filter)
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
         .lean()
         .exec(),
-      this.notificationModel.countDocuments(filter).exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.notificationModel.countDocuments(scope).exec(),
       this.countUnread(userId),
     ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
       data: rows.map((row) => ({
@@ -41,10 +49,8 @@ export class NotificationsService {
         readAt: row.readAt,
         createdAt: row.createdAt,
       })),
-      page,
-      limit,
-      total,
-      totalPages: Math.max(1, Math.ceil(total / limit)),
+      nextCursor,
+      ...(total === undefined ? {} : { total }),
       unreadCount,
     };
   }

@@ -1,21 +1,18 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import {
   IsEnum,
-  IsInt,
   IsISO8601,
   IsOptional,
   IsString,
   Matches,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
+import { PageQueryDto } from '../../common/pagination/page-query.dto.js';
 import { AuditAction } from '../audit.types.js';
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-export class ListAuditLogsQueryDto {
+export class ListAuditLogsQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ enum: AuditAction })
   @IsOptional()
   @IsEnum(AuditAction)
@@ -38,19 +35,4 @@ export class ListAuditLogsQueryDto {
   @Matches(DAY_PATTERN)
   @IsISO8601({ strict: true })
   to?: string;
-
-  @ApiPropertyOptional({ minimum: 1, default: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  page: number = 1;
-
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 20 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
-  limit: number = 20;
 }

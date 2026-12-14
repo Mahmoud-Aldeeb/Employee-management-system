@@ -19,6 +19,17 @@ import {
 } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
+import {
+  allOf,
+  type MongoFilter,
+} from '../common/pagination/mongo-filter.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { searchClause } from '../common/pagination/search.js';
 import { Role } from '../common/enums/role.enum.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
 import { InngestService } from '../inngest/inngest.service.js';
@@ -30,6 +41,7 @@ import {
 import { SessionsService } from '../sessions/sessions.service.js';
 import { UsersService } from '../users/users.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
+import { ListEmployeesQueryDto } from './dto/list-employees-query.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
 import { fullName } from './employee-name.js';
 import {
@@ -51,6 +63,18 @@ const EMPLOYEE_AUDIT_FIELDS = [
   'employmentStatus',
   'canCheckInAnywhere',
 ] as const;
+
+const EMPLOYEE_SEARCH_FIELDS = [
+  'firstName',
+  'lastName',
+  'email',
+  'position',
+  'department',
+] as const;
+
+const NAME_SEARCH_FIELDS = ['firstName', 'lastName'] as const;
+const NAME_MATCH_LIMIT = 1000;
+const DIRECTORY_LIMIT = 5000;
 
 const SALARY_AUDIT_FIELDS = [
   'basicSalary',
@@ -89,26 +113,37 @@ export class EmployeesService {
     private readonly inngest: InngestService,
   ) {}
 
-  async findAll(department?: string) {
-    const filter = department ? { department } : {};
-    const employees = await this.employeeModel
-      .find(filter)
-      .sort({ createdAt: -1 })
-      .populate<{ userId: PopulatedUser | null }>(
-        'userId',
-        'email role invitedAt',
-      )
-      .lean()
-      .exec();
+  async findPage(query: ListEmployeesQueryDto) {
+    const scope = allOf(
+      query.department ? { department: query.department } : null,
+      searchClause(query.search, EMPLOYEE_SEARCH_FIELDS),
+    );
+
+    const [found, total] = await Promise.all([
+      this.employeeModel
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .populate<{ userId: PopulatedUser | null }>(
+          'userId',
+          'email role invitedAt',
+        )
+        .lean()
+        .exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.employeeModel.countDocuments(scope).exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     const salaries = await this.salaries.mapForEmployees(
-      employees.map((employee) => employee._id),
+      rows.map((employee) => employee._id),
     );
     const managerNames = await this.managerNames(
-      employees.map((employee) => employee.managerId),
+      rows.map((employee) => employee.managerId),
     );
 
-    return employees.map((employee) => {
+    const data = rows.map((employee) => {
       const salary = salaries.get(String(employee._id)) ?? toSalaryView(null);
       const managerId = employee.managerId ? String(employee.managerId) : null;
 
@@ -129,6 +164,60 @@ export class EmployeesService {
           : null,
       };
     });
+
+    return { data, nextCursor, ...(total === undefined ? {} : { total }) };
+  }
+
+  async directory() {
+    const employees = await this.employeeModel
+      .find()
+      .select(
+        'firstName lastName position department managerId employmentStatus isDeleted userId',
+      )
+      .populate<{ userId: { role: Role } | null }>('userId', 'role')
+      .sort({ firstName: 1, lastName: 1 })
+      .limit(DIRECTORY_LIMIT)
+      .lean()
+      .exec();
+
+    return {
+      data: employees.map((employee) => ({
+        id: String(employee._id),
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        position: employee.position,
+        department: employee.department ?? null,
+        managerId: employee.managerId ? String(employee.managerId) : null,
+        employmentStatus: employee.employmentStatus,
+        isDeleted: employee.isDeleted === true,
+        role: employee.userId?.role ?? null,
+      })),
+    };
+  }
+
+  async salaryOf(id: string) {
+    const employee = await this.employeeModel
+      .findById(id)
+      .select('_id')
+      .lean()
+      .exec();
+    if (!employee) throw new NotFoundException('Employee not found');
+
+    return this.salaries.getForEmployee(employee._id);
+  }
+
+  async findIdsByName(term: string): Promise<Types.ObjectId[]> {
+    const clause: MongoFilter | null = searchClause(term, NAME_SEARCH_FIELDS);
+    if (!clause) return [];
+
+    const matches = await this.employeeModel
+      .find(clause)
+      .select('_id')
+      .limit(NAME_MATCH_LIMIT)
+      .lean()
+      .exec();
+
+    return matches.map((employee) => employee._id);
   }
 
   findByUserId(userId: string) {

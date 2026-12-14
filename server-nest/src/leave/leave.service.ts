@@ -9,6 +9,13 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { allOf } from '../common/pagination/mongo-filter.js';
 import { Role } from '../common/enums/role.enum.js';
 import { cairoDay } from '../common/utils/cairo-time.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
@@ -20,6 +27,7 @@ import { leaveRequestedContent } from '../notifications/notification-content.js'
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
 import { openApprovals } from './approval-flow.js';
 import { CreateLeaveDto } from './dto/create-leave.dto.js';
+import { ListLeavesQueryDto } from './dto/list-leaves-query.dto.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { formatLeavePeriod } from './leave-period.js';
 import { startOfUtcDay } from './policy/leave-calendar.js';
@@ -120,40 +128,66 @@ export class LeaveService {
     return { success: true, data: leave };
   }
 
-  async findAll(user: JwtPayload, status?: LeaveStatus) {
-    if (user.role === Role.ADMIN) {
-      const leaves = await this.leaveModel
-        .find(status ? { status } : {})
-        .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
-        .sort({ createdAt: -1 })
-        .lean()
-        .exec();
+  async findAll(user: JwtPayload, query: ListLeavesQueryDto) {
+    const status = query.status ? { status: query.status } : null;
 
-      const data = leaves.map((leave) => ({
+    if (user.role === Role.ADMIN) {
+      const term = query.search?.trim();
+      const matches = term ? await this.employees.findIdsByName(term) : null;
+      const scope = allOf(
+        status,
+        matches ? { employeeId: { $in: matches } } : null,
+      );
+
+      const [found, total] = await Promise.all([
+        this.leaveModel
+          .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+          .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
+          .sort(pageSort('createdAt'))
+          .limit(query.limit + 1)
+          .lean()
+          .exec(),
+        query.cursor
+          ? Promise.resolve(undefined)
+          : this.leaveModel.countDocuments(scope).exec(),
+      ]);
+      const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
+
+      const data = rows.map((leave) => ({
         ...leave,
         id: String(leave._id),
         employee: leave.employeeId,
         employeeId: leave.employeeId ? String(leave.employeeId._id) : undefined,
         days: this.balances.workingDays(leave),
       }));
-      return { success: true, data };
+      return { data, nextCursor, ...(total === undefined ? {} : { total }) };
     }
 
     const employee = await this.employees.findByUserId(user.id);
     if (!employee) throw new NotFoundException('Employee not found');
 
-    const leaves = await this.leaveModel
-      .find({ employeeId: employee._id })
-      .sort({ createdAt: -1 })
-      .lean()
-      .exec();
+    const scope = allOf({ employeeId: employee._id }, status);
+    const [found, total] = await Promise.all([
+      this.leaveModel
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.leaveModel.countDocuments(scope).exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
     return {
-      data: leaves.map((leave) => ({
+      data: rows.map((leave) => ({
         ...leave,
         id: String(leave._id),
         days: this.balances.workingDays(leave),
       })),
+      nextCursor,
+      ...(total === undefined ? {} : { total }),
       employee: { ...employee.toObject(), id: String(employee._id) },
     };
   }

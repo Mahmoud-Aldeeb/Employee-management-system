@@ -10,6 +10,17 @@ import { AuditAction } from '../audit/audit.types.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { Role } from '../common/enums/role.enum.js';
+import {
+  createdAtOf,
+  cursorClause,
+  pageSort,
+  slicePage,
+} from '../common/pagination/cursor.js';
+import { allOf, type MongoFilter } from '../common/pagination/mongo-filter.js';
+import type {
+  PageQueryDto,
+  SearchablePageQueryDto,
+} from '../common/pagination/page-query.dto.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
 import { fullName } from '../employees/employee-name.js';
@@ -99,33 +110,21 @@ export class PayslipsService {
     }
   }
 
-  async findAll(user: JwtPayload) {
+  async findAll(user: JwtPayload, query: SearchablePageQueryDto) {
     if (user.role === Role.ADMIN) {
-      const payslips = await this.payslipModel
-        .find()
-        .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
-        .sort({ createdAt: -1 })
-        .lean()
-        .exec();
+      const term = query.search?.trim();
+      const matches = term ? await this.employees.findIdsByName(term) : null;
 
-      const data = payslips.map((payslip) => ({
-        ...payslip,
-        id: String(payslip._id),
-        employee: payslip.employeeId,
-        employeeId: payslip.employeeId ? String(payslip.employeeId._id) : null,
-      }));
-      return { data };
+      return this.page(
+        allOf(matches ? { employeeId: { $in: matches } } : null),
+        query,
+      );
     }
 
     const employee = await this.employees.findByUserId(user.id);
     if (!employee) throw new NotFoundException('Employee not found');
 
-    const data = await this.payslipModel
-      .find({ employeeId: employee._id })
-      .populate('employeeId')
-      .sort({ createdAt: -1 })
-      .exec();
-    return { data };
+    return this.page({ employeeId: employee._id }, query);
   }
 
   async findOne(id: string, user: JwtPayload) {
@@ -150,5 +149,30 @@ export class PayslipsService {
       id: String(payslip._id),
       employee: payslip.employeeId,
     };
+  }
+
+  private async page(scope: MongoFilter, query: PageQueryDto) {
+    const [found, total] = await Promise.all([
+      this.payslipModel
+        .find(allOf(scope, cursorClause('createdAt', query.cursor)))
+        .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
+        .sort(pageSort('createdAt'))
+        .limit(query.limit + 1)
+        .lean()
+        .exec(),
+      query.cursor
+        ? Promise.resolve(undefined)
+        : this.payslipModel.countDocuments(scope).exec(),
+    ]);
+    const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
+
+    const data = rows.map((payslip) => ({
+      ...payslip,
+      id: String(payslip._id),
+      employee: payslip.employeeId,
+      employeeId: payslip.employeeId ? String(payslip.employeeId._id) : null,
+    }));
+
+    return { data, nextCursor, ...(total === undefined ? {} : { total }) };
   }
 }
