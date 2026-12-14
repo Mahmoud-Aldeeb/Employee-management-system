@@ -22,6 +22,24 @@ const omar = employeePayload(uniqueEmail("omar"), {
 });
 const reason = `Family trip ${Date.now()}`;
 
+/**
+ * A retry re-runs this serial group against the same database with the same
+ * employees, so every attempt generates its payslip for a month of its own:
+ * the create is refused once a period is taken, and the retry would otherwise
+ * fail on a duplicate before it could test anything.
+ */
+function payslipPeriod() {
+  const { retry } = test.info();
+  return { month: retry + 1, year: 2030 + retry };
+}
+
+function periodLabel({ month, year }: { month: number; year: number }) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(year, month - 1, 1));
+}
+
 type Session = Awaited<ReturnType<typeof openSession>>;
 let admin: Session;
 let saraSession: Session;
@@ -146,6 +164,7 @@ test("sara sees the approved leave", async () => {
 
 test("the admin generates a payslip and a duplicate is rejected", async () => {
   const { page } = admin;
+  const period = payslipPeriod();
   await page.goto("/payslips");
 
   const generate = async () => {
@@ -156,6 +175,8 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
     await dialog
       .getByLabel("Employee")
       .selectOption({ label: "Sara Ali (Designer)" });
+    await dialog.getByLabel("Month").selectOption(String(period.month));
+    await dialog.getByLabel("Year").fill(String(period.year));
     await dialog.getByLabel("Basic Salary").fill("5000");
     await dialog.getByLabel("Allowances").fill("500");
     await dialog.getByLabel("Deductions").fill("200");
@@ -167,7 +188,7 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
   const first = await generate();
   await expect(first).toBeHidden();
   await expect(
-    page.getByRole("row").filter({ hasText: "Sara Ali" }),
+    page.getByRole("row").filter({ hasText: periodLabel(period) }),
   ).toContainText("$5,300");
 
   const second = await generate();
@@ -177,14 +198,14 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
 
 test("sara opens her payslip and omar cannot see it", async () => {
   const { page, context } = saraSession;
+  const period = payslipPeriod();
   await page.goto("/payslips");
-  await expect(
-    page.getByRole("row").filter({ hasText: "$5,300" }),
-  ).toBeVisible();
+  const row = page.getByRole("row").filter({ hasText: periodLabel(period) });
+  await expect(row).toBeVisible();
 
   const [payslipPage] = await Promise.all([
     context.waitForEvent("page"),
-    page.getByRole("link", { name: "Download" }).click(),
+    row.getByRole("link", { name: "Print" }).click(),
   ]);
   await expect(
     payslipPage.getByRole("heading", { name: "PAYSLIP" }),
