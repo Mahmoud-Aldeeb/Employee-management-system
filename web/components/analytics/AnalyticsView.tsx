@@ -39,7 +39,8 @@ export default function AnalyticsView() {
     summary,
   } = data;
 
-  const totalLeaves = leaveStats.APPROVED + leaveStats.REJECTED + leaveStats.PENDING;
+  const totalLeaves =
+    leaveStats.APPROVED + leaveStats.REJECTED + leaveStats.PENDING + leaveStats.CANCELLED;
   const averageHours =
     weeklyHours.length > 0
       ? (weeklyHours.reduce((sum, week) => sum + week.avgHours, 0) / weeklyHours.length).toFixed(1)

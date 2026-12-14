@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cancellationDetail,
   describeRoute,
   joinNames,
   requestToTrackable,
@@ -126,5 +127,70 @@ describe('describeRoute', () => {
       'You have no manager, so your request is approved right away.',
     );
     expect(describeRoute({ data: [], automatic: false })).toContain('not available');
+  });
+});
+
+describe('cancellationDetail', () => {
+  const base = {
+    status: 'APPROVED' as const,
+    cancellation: {
+      status: 'PENDING' as const,
+      requestedAt: '2026-11-25T10:00:00.000Z',
+      reason: 'Trip cancelled',
+      withdrawn: false,
+      approvals: [
+        {
+          level: 1,
+          approverName: 'Mona Hassan',
+          approverPosition: 'Lead',
+          status: 'PENDING' as const,
+          decidedAt: null,
+          note: null,
+          auto: false,
+        },
+      ],
+      decidedAt: null,
+    },
+  };
+
+  it('says nothing when no cancellation was asked for', () => {
+    expect(cancellationDetail({ status: 'APPROVED', cancellation: null })).toBeNull();
+  });
+
+  it('names the manager a cancellation waits for', () => {
+    expect(cancellationDetail(base)).toBe('Cancellation waiting for Mona Hassan');
+  });
+
+  it('says a request was withdrawn', () => {
+    expect(
+      cancellationDetail({
+        status: 'CANCELLED',
+        cancellation: { ...base.cancellation, status: 'APPROVED', withdrawn: true },
+      }),
+    ).toBe('Withdrawn by the employee');
+  });
+
+  it('says the days came back once it went through', () => {
+    expect(
+      cancellationDetail({
+        status: 'CANCELLED',
+        cancellation: { ...base.cancellation, status: 'APPROVED' },
+      }),
+    ).toBe('Cancelled: the days are back in the balance');
+  });
+
+  it('names the manager who refused it', () => {
+    expect(
+      cancellationDetail({
+        status: 'APPROVED',
+        cancellation: {
+          ...base.cancellation,
+          status: 'REJECTED',
+          approvals: [
+            { ...base.cancellation.approvals[0], status: 'REJECTED' as const },
+          ],
+        },
+      }),
+    ).toBe('Cancellation rejected by Mona Hassan');
   });
 });

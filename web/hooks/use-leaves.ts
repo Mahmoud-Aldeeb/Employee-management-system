@@ -26,6 +26,11 @@ export interface LeaveDecision {
   note?: string;
 }
 
+export interface CancellationInput {
+  id: string;
+  reason?: string;
+}
+
 export function useLeaveList(search: string) {
   const term = search.trim();
 
@@ -53,6 +58,42 @@ export function useDecideLeave() {
   return useMutation({
     mutationFn: async ({ id, status, note }: LeaveDecision) => {
       await api.patch(`/leave/${id}`, note ? { status, note } : { status });
+    },
+    onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
+export function useWithdrawLeave() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, reason }: CancellationInput) => {
+      await api.post(`/leave/${id}/withdraw`, reason ? { reason } : {});
+    },
+    onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
+export function useRequestCancellation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, reason }: CancellationInput) => {
+      await api.post(`/leave/${id}/cancellation`, reason ? { reason } : {});
+    },
+    onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
+export function useDecideCancellation() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, status, note }: LeaveDecision) => {
+      await api.patch(
+        `/leave/${id}/cancellation`,
+        note ? { status, note } : { status },
+      );
     },
     onSuccess: () => invalidateAppData(queryClient),
   });

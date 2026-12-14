@@ -183,4 +183,112 @@ describe('ApprovalsList', () => {
 
     expect(screen.getByText('Nothing is waiting for you')).toBeInTheDocument();
   });
+
+  it('shows a cancellation waiting for the manager and decides it', async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    let path = '';
+    server.use(
+      http.patch('/api/leave/r1/cancellation', async ({ request: incoming }) => {
+        path = new URL(incoming.url).pathname;
+        body = await incoming.json();
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    renderList([
+      request({
+        status: 'APPROVED',
+        waitingForMe: false,
+        waitingForCancellation: true,
+        approvals: [
+          {
+            level: 1,
+            approverName: 'Salma Farouk',
+            approverPosition: 'Senior UI Designer',
+            status: 'APPROVED',
+            decidedAt: '2026-11-21T10:00:00.000Z',
+            note: null,
+            auto: false,
+          },
+        ],
+        cancellation: {
+          status: 'PENDING',
+          requestedAt: '2026-11-25T10:00:00.000Z',
+          reason: 'Trip cancelled',
+          withdrawn: false,
+          approvals: [
+            {
+              level: 1,
+              approverName: 'Salma Farouk',
+              approverPosition: 'Senior UI Designer',
+              status: 'PENDING',
+              decidedAt: null,
+              note: null,
+              auto: false,
+            },
+          ],
+          decidedAt: null,
+        },
+      }),
+    ]);
+
+    expect(
+      screen.getByText('Cancellation waiting for Salma Farouk'),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Approve cancellation for Reem Shawky' }),
+    );
+
+    await waitFor(() => expect(body).toEqual({ status: 'APPROVED' }));
+    expect(path).toBe('/api/leave/r1/cancellation');
+    expect(await screen.findByText('Cancellation approved')).toBeInTheDocument();
+  });
+
+  it('asks for a reason before rejecting a cancellation', async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    server.use(
+      http.patch('/api/leave/r1/cancellation', async ({ request: incoming }) => {
+        body = await incoming.json();
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    renderList([
+      request({
+        status: 'APPROVED',
+        waitingForMe: false,
+        waitingForCancellation: true,
+        cancellation: {
+          status: 'PENDING',
+          requestedAt: '2026-11-25T10:00:00.000Z',
+          reason: 'Trip cancelled',
+          withdrawn: false,
+          approvals: [
+            {
+              level: 1,
+              approverName: 'Salma Farouk',
+              approverPosition: 'Senior UI Designer',
+              status: 'PENDING',
+              decidedAt: null,
+              note: null,
+              auto: false,
+            },
+          ],
+          decidedAt: null,
+        },
+      }),
+    ]);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Reject cancellation for Reem Shawky' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Reject request' });
+    await user.type(within(dialog).getByLabelText('Reason'), 'Too late to change');
+    await user.click(within(dialog).getByRole('button', { name: 'Reject request' }));
+
+    await waitFor(() =>
+      expect(body).toEqual({ status: 'REJECTED', note: 'Too late to change' }),
+    );
+  });
 });

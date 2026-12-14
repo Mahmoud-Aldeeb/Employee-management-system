@@ -1,4 +1,4 @@
-import { MailIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { FileTextIcon, MailIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import type { Employee } from '@/types';
 
 interface EmployeeCardProps {
@@ -6,6 +6,7 @@ interface EmployeeCardProps {
   onEdit: (employee: Employee) => void;
   onDelete: (employee: Employee) => void;
   onResendInvite: (employee: Employee) => void;
+  onDocuments?: (employee: Employee) => void;
 }
 
 export default function EmployeeCard({
@@ -13,6 +14,7 @@ export default function EmployeeCard({
   onEdit,
   onDelete,
   onResendInvite,
+  onDocuments,
 }: EmployeeCardProps) {
   const fullName = `${employee.firstName} ${employee.lastName}`;
   const initials = `${employee.firstName[0] ?? ''}${employee.lastName[0] ?? ''}`.toUpperCase();
@@ -60,6 +62,16 @@ export default function EmployeeCard({
                 className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-amber-200 hover:text-amber-600"
               >
                 <MailIcon className="size-4" />
+              </button>
+            )}
+            {onDocuments && (
+              <button
+                type="button"
+                onClick={() => onDocuments(employee)}
+                aria-label={`Documents for ${fullName}`}
+                className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
+              >
+                <FileTextIcon className="size-4" />
               </button>
             )}
             <button

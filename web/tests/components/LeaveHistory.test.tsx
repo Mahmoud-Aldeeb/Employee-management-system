@@ -97,4 +97,128 @@ describe('LeaveHistory', () => {
 
     expect(screen.getByText('No records found')).toBeInTheDocument();
   });
+
+  it('offers a withdrawal while the request is still waiting', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <LeaveHistory
+        leaves={[{ ...leave, canWithdraw: true }]}
+        isAdmin={false}
+        onTrack={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+
+    expect(onCancel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'l1', mode: 'withdraw', days: 3 }),
+    );
+  });
+
+  it('offers to cancel a leave that is already approved', async () => {
+    const user = userEvent.setup();
+    const onCancel = vi.fn();
+    render(
+      <LeaveHistory
+        leaves={[
+          { ...leave, status: 'APPROVED', canRequestCancellation: true },
+        ]}
+        isAdmin={false}
+        onTrack={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Cancel leave' }));
+
+    expect(onCancel).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'l1', mode: 'cancellation' }),
+    );
+  });
+
+  it('says when a cancellation is waiting and who it waits for', () => {
+    render(
+      <LeaveHistory
+        leaves={[
+          {
+            ...leave,
+            status: 'APPROVED',
+            cancellation: {
+              status: 'PENDING',
+              requestedAt: '2026-11-25T10:00:00.000Z',
+              reason: 'Trip cancelled',
+              withdrawn: false,
+              approvals: [step({ approverName: 'Mona Hassan' })],
+              decidedAt: null,
+            },
+          },
+        ]}
+        isAdmin={false}
+        onTrack={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByText('Cancellation waiting for Mona Hassan'),
+    ).toBeInTheDocument();
+  });
+
+  it('marks a cancelled request and says the days came back', () => {
+    render(
+      <LeaveHistory
+        leaves={[
+          {
+            ...leave,
+            status: 'CANCELLED',
+            cancellation: {
+              status: 'APPROVED',
+              requestedAt: '2026-11-25T10:00:00.000Z',
+              reason: 'Trip cancelled',
+              withdrawn: false,
+              approvals: [],
+              decidedAt: '2026-11-26T10:00:00.000Z',
+            },
+          },
+        ]}
+        isAdmin={false}
+        onTrack={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('CANCELLED')).toBeInTheDocument();
+    expect(
+      screen.getByText('Cancelled: the days are back in the balance'),
+    ).toBeInTheDocument();
+  });
+
+  it('lets an admin decide a cancellation that is waiting', async () => {
+    const user = userEvent.setup();
+    const onDecideCancellation = vi.fn();
+    render(
+      <LeaveHistory
+        leaves={[
+          { ...leave, status: 'APPROVED', canDecideCancellation: true },
+        ]}
+        isAdmin
+        onTrack={vi.fn()}
+        onDecideCancellation={onDecideCancellation}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Approve cancellation' }));
+    await user.click(screen.getByRole('button', { name: 'Reject cancellation' }));
+
+    expect(onDecideCancellation).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ _id: 'l1' }),
+      'APPROVED',
+    );
+    expect(onDecideCancellation).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ _id: 'l1' }),
+      'REJECTED',
+    );
+  });
 });

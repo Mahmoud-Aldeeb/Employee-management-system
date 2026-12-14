@@ -8,7 +8,7 @@ export type DayType =
   | "Half Day"
   | "Short Day";
 export type LeaveType = "SICK" | "CASUAL" | "ANNUAL";
-export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
 
 export type InviteStatus = "NOT_REQUIRED" | "QUEUED" | "FAILED";
 
@@ -106,6 +106,16 @@ export interface ApprovalStep {
   auto: boolean;
 }
 
+export interface LeaveCancellation {
+  status: LeaveStatus;
+  requestedAt: string;
+  reason: string;
+  /** The employee took back a request nobody had decided yet. */
+  withdrawn: boolean;
+  approvals: ApprovalStep[];
+  decidedAt: string | null;
+}
+
 export interface LeaveApplication {
   _id: string;
   id?: string;
@@ -119,6 +129,11 @@ export interface LeaveApplication {
   createdAt: string;
   days?: number;
   approvals?: ApprovalStep[];
+  cancelledAt?: string | null;
+  cancellation?: LeaveCancellation | null;
+  canWithdraw?: boolean;
+  canRequestCancellation?: boolean;
+  canDecideCancellation?: boolean;
 }
 
 export interface ApprovalRequest {
@@ -138,6 +153,8 @@ export interface ApprovalRequest {
     position: string;
   } | null;
   waitingForMe: boolean;
+  cancellation?: LeaveCancellation | null;
+  waitingForCancellation?: boolean;
 }
 
 export type ApprovalsPage = CursorPage<ApprovalRequest> & {
@@ -374,6 +391,7 @@ export interface TeamCalendarEntry {
   status: LeaveStatus;
   type: LeaveType | null;
   isMine: boolean;
+  cancellationPending: boolean;
 }
 
 export interface TeamCalendarDay {
@@ -402,6 +420,11 @@ export type AuditAction =
   | "LEAVE_APPROVED"
   | "LEAVE_REJECTED"
   | "LEAVE_REOPENED"
+  | "LEAVE_CANCELLED"
+  | "LEAVE_CANCELLATION_REQUESTED"
+  | "LEAVE_CANCELLATION_DECIDED"
+  | "DOCUMENT_UPLOADED"
+  | "DOCUMENT_DELETED"
   | "PAYSLIP_CREATED"
   | "ADMIN_LOGIN"
   | "PASSWORD_CHANGED"
@@ -436,6 +459,9 @@ export type NotificationType =
   | "LEAVE_REQUESTED"
   | "LEAVE_DECIDED"
   | "LEAVE_REMINDER"
+  | "LEAVE_WITHDRAWN"
+  | "LEAVE_CANCELLATION_REQUESTED"
+  | "LEAVE_CANCELLATION_DECIDED"
   | "PAYSLIP_ISSUED"
   | "ATTENDANCE_REMINDER"
   | "AUTO_CHECK_OUT"
@@ -477,4 +503,18 @@ export interface Workplace {
   longitude: number;
   radiusMeters: number;
   isActive: boolean;
+}
+
+export type DocumentType = "CONTRACT" | "ID" | "CERTIFICATE" | "OTHER";
+
+export interface EmployeeDocument {
+  id: string;
+  employeeId: string;
+  type: DocumentType;
+  title: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+  downloadUrl: string;
 }

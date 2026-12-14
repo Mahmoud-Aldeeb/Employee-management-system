@@ -91,6 +91,7 @@ export function LeaveStatusChart({ stats }: { stats: AnalyticsData['leaveStats']
     { name: 'Approved', value: stats.APPROVED, fill: LEAVE_STATUS_COLORS.APPROVED },
     { name: 'Rejected', value: stats.REJECTED, fill: LEAVE_STATUS_COLORS.REJECTED },
     { name: 'Pending', value: stats.PENDING, fill: LEAVE_STATUS_COLORS.PENDING },
+    { name: 'Cancelled', value: stats.CANCELLED, fill: LEAVE_STATUS_COLORS.CANCELLED },
   ].filter((entry) => entry.value > 0);
 
   return (

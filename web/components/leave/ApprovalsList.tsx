@@ -3,9 +3,10 @@
 import { CheckIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { useDecideLeave } from '@/hooks/use-leaves';
+import { useDecideCancellation, useDecideLeave } from '@/hooks/use-leaves';
 import {
   LEAVE_STATUS_BADGE,
+  cancellationDetail,
   requestToTrackable,
   statusDetail,
   type TrackableLeave,
@@ -14,6 +15,7 @@ import { formatDayRange } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import type { ApprovalRequest } from '@/types';
 import RejectLeaveModal from './RejectLeaveModal';
+import RejectReasonModal from './RejectReasonModal';
 
 interface ApprovalsListProps {
   requests: ApprovalRequest[];
@@ -23,16 +25,45 @@ interface ApprovalsListProps {
 
 export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsListProps) {
   const decide = useDecideLeave();
+  const decideCancellation = useDecideCancellation();
   const [rejecting, setRejecting] = useState<ApprovalRequest | null>(null);
-  const processingId = decide.isPending ? decide.variables?.id : undefined;
+  const [rejectingCancellation, setRejectingCancellation] =
+    useState<ApprovalRequest | null>(null);
+  const processingId = decide.isPending
+    ? decide.variables?.id
+    : decideCancellation.isPending
+      ? decideCancellation.variables?.id
+      : undefined;
 
   const approve = async (request: ApprovalRequest) => {
     onAct();
     try {
+      if (request.waitingForCancellation) {
+        await decideCancellation.mutateAsync({ id: request.id, status: 'APPROVED' });
+        toast.success('Cancellation approved');
+        return;
+      }
       await decide.mutateAsync({ id: request.id, status: 'APPROVED' });
       toast.success('Request approved');
     } catch (error) {
       toast.error(getErrorMessage(error));
+    }
+  };
+
+  const rejectCancellation = async (note: string) => {
+    if (!rejectingCancellation) return false;
+
+    try {
+      await decideCancellation.mutateAsync({
+        id: rejectingCancellation.id,
+        status: 'REJECTED',
+        note,
+      });
+      toast.success('Cancellation rejected');
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return false;
     }
   };
 
@@ -61,6 +92,8 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
               requests.map((request) => {
                 const name = request.employee?.name ?? 'Unknown employee';
                 const detail = statusDetail(request);
+                const cancelling = cancellationDetail(request);
+                const waiting = request.waitingForMe || request.waitingForCancellation === true;
 
                 return (
                   <tr key={request.id}>
@@ -92,14 +125,21 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                     <td>
                       <span className={`badge ${LEAVE_STATUS_BADGE[request.status]}`}>{request.status}</span>
                       {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+                      {cancelling && (
+                        <p className="mt-1 text-xs text-slate-500">{cancelling}</p>
+                      )}
                     </td>
                     <td>
                       <div className="flex items-center justify-end gap-2">
-                        {request.waitingForMe && (
+                        {waiting && (
                           <>
                             <button
                               type="button"
-                              aria-label={`Approve leave for ${name}`}
+                              aria-label={
+                                request.waitingForCancellation
+                                  ? `Approve cancellation for ${name}`
+                                  : `Approve leave for ${name}`
+                              }
                               disabled={processingId !== undefined}
                               onClick={() => approve(request)}
                               className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
@@ -112,11 +152,19 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                             </button>
                             <button
                               type="button"
-                              aria-label={`Reject leave for ${name}`}
+                              aria-label={
+                                request.waitingForCancellation
+                                  ? `Reject cancellation for ${name}`
+                                  : `Reject leave for ${name}`
+                              }
                               disabled={processingId !== undefined}
                               onClick={() => {
                                 onAct();
-                                setRejecting(request);
+                                if (request.waitingForCancellation) {
+                                  setRejectingCancellation(request);
+                                } else {
+                                  setRejecting(request);
+                                }
                               }}
                               className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
                             >
@@ -142,6 +190,17 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
       </div>
 
       <RejectLeaveModal request={rejecting} onClose={() => setRejecting(null)} />
+      <RejectReasonModal
+        open={rejectingCancellation !== null}
+        subtitle={
+          rejectingCancellation?.employee
+            ? `Cancelling ${rejectingCancellation.type} leave of ${rejectingCancellation.employee.name}`
+            : undefined
+        }
+        pending={decideCancellation.isPending}
+        onSubmit={rejectCancellation}
+        onClose={() => setRejectingCancellation(null)}
+      />
     </div>
   );
 }

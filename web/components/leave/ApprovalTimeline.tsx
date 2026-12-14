@@ -40,6 +40,12 @@ const FINAL_STYLES: Record<
     title: 'Final decision',
     subtitle: 'Pending until every manager approves.',
   },
+  CANCELLED: {
+    icon: MinusIcon,
+    marker: 'bg-slate-100 text-slate-500',
+    title: 'Cancelled',
+    subtitle: 'The leave no longer counts, so its days are back in the balance.',
+  },
 };
 
 function when(iso: string) {

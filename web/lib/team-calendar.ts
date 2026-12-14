@@ -14,6 +14,7 @@ export function dayTitle(date: string) {
 export function entryKind(entry: TeamCalendarEntry) {
   const kind = entry.type ? LEAVE_TYPE_LABELS[entry.type] : "On leave";
 
+  if (entry.cancellationPending) return `${kind} (cancellation asked)`;
   return entry.status === "PENDING" ? `${kind} (pending)` : kind;
 }
 

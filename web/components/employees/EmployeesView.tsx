@@ -23,6 +23,7 @@ import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
 import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Employee } from '@/types';
 import EmployeeCard from './EmployeeCard';
+import EmployeeDocuments from './EmployeeDocuments';
 import EmployeeForm from './EmployeeForm';
 
 const EXPORT_COLUMNS: CsvColumn[] = [
@@ -41,6 +42,7 @@ export default function EmployeesView() {
   const [department, setDepartment] = useState('');
   const [editing, setEditing] = useState<Employee | null>(null);
   const [creating, setCreating] = useState(false);
+  const [documentsFor, setDocumentsFor] = useState<Employee | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const { data: session } = useSession();
@@ -188,6 +190,7 @@ export default function EmployeesView() {
                   onEdit={setEditing}
                   onDelete={handleDelete}
                   onResendInvite={handleResendInvite}
+                  onDocuments={setDocumentsFor}
                 />
               ))
             )}
@@ -217,6 +220,25 @@ export default function EmployeesView() {
           onSuccess={() => setCreating(false)}
           onCancel={() => setCreating(false)}
         />
+      </Modal>
+
+      <Modal
+        open={documentsFor !== null}
+        onClose={() => setDocumentsFor(null)}
+        title="Employee documents"
+        subtitle={
+          documentsFor
+            ? `${documentsFor.firstName} ${documentsFor.lastName} · contracts, IDs and certificates`
+            : undefined
+        }
+        maxWidth="max-w-2xl"
+      >
+        {documentsFor && (
+          <EmployeeDocuments
+            employeeId={documentsFor.id ?? documentsFor._id}
+            canManage={!documentsFor.isDeleted}
+          />
+        )}
       </Modal>
 
       <Modal

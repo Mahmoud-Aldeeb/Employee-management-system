@@ -1,16 +1,35 @@
 'use client';
 
-import { LEAVE_STATUS_BADGE, statusDetail, toTrackable, type TrackableLeave } from '@/lib/approvals';
+import { CheckIcon, XIcon } from 'lucide-react';
+import {
+  LEAVE_STATUS_BADGE,
+  cancellationDetail,
+  statusDetail,
+  toTrackable,
+  type TrackableLeave,
+} from '@/lib/approvals';
 import { formatDayRange } from '@/lib/dates';
 import type { LeaveApplication } from '@/types';
+import type { CancelTarget } from './CancelLeaveModal';
 
 interface LeaveHistoryProps {
   leaves: LeaveApplication[];
   isAdmin: boolean;
   onTrack: (leave: TrackableLeave) => void;
+  onCancel?: (target: CancelTarget) => void;
+  onDecideCancellation?: (
+    leave: LeaveApplication,
+    status: 'APPROVED' | 'REJECTED',
+  ) => void;
 }
 
-export default function LeaveHistory({ leaves, isAdmin, onTrack }: LeaveHistoryProps) {
+export default function LeaveHistory({
+  leaves,
+  isAdmin,
+  onTrack,
+  onCancel,
+  onDecideCancellation,
+}: LeaveHistoryProps) {
   return (
     <div className="card overflow-hidden">
       <div className="overflow-x-auto">
@@ -23,7 +42,7 @@ export default function LeaveHistory({ leaves, isAdmin, onTrack }: LeaveHistoryP
               <th className="hidden md:table-cell">Reason</th>
               <th>Status</th>
               <th>
-                <span className="sr-only">Track</span>
+                <span className="sr-only">Actions</span>
               </th>
             </tr>
           </thead>
@@ -37,6 +56,7 @@ export default function LeaveHistory({ leaves, isAdmin, onTrack }: LeaveHistoryP
             ) : (
               leaves.map((leave) => {
                 const detail = statusDetail(leave);
+                const cancelling = cancellationDetail(leave);
 
                 return (
                   <tr key={leave._id}>
@@ -67,15 +87,76 @@ export default function LeaveHistory({ leaves, isAdmin, onTrack }: LeaveHistoryP
                     <td>
                       <span className={`badge ${LEAVE_STATUS_BADGE[leave.status]}`}>{leave.status}</span>
                       {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+                      {cancelling && (
+                        <p className="mt-1 text-xs text-slate-500">{cancelling}</p>
+                      )}
                     </td>
-                    <td className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => onTrack(toTrackable(leave))}
-                        className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
-                      >
-                        Track
-                      </button>
+                    <td>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        {!isAdmin && leave.canWithdraw && onCancel && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onCancel({
+                                id: leave._id,
+                                mode: 'withdraw',
+                                type: leave.type,
+                                startDate: leave.startDate,
+                                endDate: leave.endDate,
+                                days: leave.days,
+                              })
+                            }
+                            className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
+                          >
+                            Withdraw
+                          </button>
+                        )}
+                        {!isAdmin && leave.canRequestCancellation && onCancel && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onCancel({
+                                id: leave._id,
+                                mode: 'cancellation',
+                                type: leave.type,
+                                startDate: leave.startDate,
+                                endDate: leave.endDate,
+                                days: leave.days,
+                              })
+                            }
+                            className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+                          >
+                            Cancel leave
+                          </button>
+                        )}
+                        {isAdmin && leave.canDecideCancellation && onDecideCancellation && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label="Approve cancellation"
+                              onClick={() => onDecideCancellation(leave, 'APPROVED')}
+                              className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
+                            >
+                              <CheckIcon className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label="Reject cancellation"
+                              onClick={() => onDecideCancellation(leave, 'REJECTED')}
+                              className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+                            >
+                              <XIcon className="size-4" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onTrack(toTrackable(leave))}
+                          className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+                        >
+                          Track
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );

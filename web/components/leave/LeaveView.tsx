@@ -7,14 +7,22 @@ import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useSession } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
-import { useApprovals, useLeaveBalance, useLeaveList } from '@/hooks/use-leaves';
+import {
+  useApprovals,
+  useDecideCancellation,
+  useLeaveBalance,
+  useLeaveList,
+} from '@/hooks/use-leaves';
 import type { TrackableLeave } from '@/lib/approvals';
 import { getErrorMessage } from '@/lib/errors';
+import type { LeaveApplication } from '@/types';
 import ApplyLeaveModal from './ApplyLeaveModal';
 import ApprovalsList from './ApprovalsList';
+import CancelLeaveModal, { type CancelTarget } from './CancelLeaveModal';
 import LeaveBalanceCard from './LeaveBalanceCard';
 import LeaveHistory from './LeaveHistory';
 import LeaveTrackingModal from './LeaveTrackingModal';
+import RejectReasonModal from './RejectReasonModal';
 
 type LeaveTab = 'mine' | 'approvals';
 
@@ -24,6 +32,9 @@ export default function LeaveView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<LeaveTab | null>(null);
   const [tracking, setTracking] = useState<TrackableLeave | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [rejectingCancellation, setRejectingCancellation] =
+    useState<LeaveApplication | null>(null);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 400);
   const { data: session } = useSession();
@@ -32,6 +43,7 @@ export default function LeaveView() {
   const leaves = useLeaveList(isAdmin ? debouncedSearch : '');
   const { data: balance } = useLeaveBalance(isEmployee);
   const approvals = useApprovals(isEmployee);
+  const decideCancellation = useDecideCancellation();
 
   useEffect(() => {
     if (leaves.isError && !leaves.data) {
@@ -46,6 +58,35 @@ export default function LeaveView() {
   }
 
   const isDeleted = leaves.firstPage?.employee?.isDeleted ?? false;
+
+  const approveCancellation = async (leave: LeaveApplication) => {
+    try {
+      await decideCancellation.mutateAsync({
+        id: leave._id,
+        status: 'APPROVED',
+      });
+      toast.success('Cancellation approved');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
+  const rejectCancellation = async (note: string) => {
+    if (!rejectingCancellation) return false;
+
+    try {
+      await decideCancellation.mutateAsync({
+        id: rejectingCancellation._id,
+        status: 'REJECTED',
+        note,
+      });
+      toast.success('Cancellation rejected');
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return false;
+    }
+  };
   const requests = approvals.items;
   const waiting =
     approvals.firstPage?.waiting ?? requests.filter((request) => request.waitingForMe).length;
@@ -130,7 +171,17 @@ export default function LeaveView() {
           aria-busy={leaves.isPlaceholderData}
           className={leaves.isPlaceholderData ? 'opacity-60' : ''}
         >
-          <LeaveHistory leaves={leaves.items} isAdmin={isAdmin} onTrack={setTracking} />
+          <LeaveHistory
+            leaves={leaves.items}
+            isAdmin={isAdmin}
+            onTrack={setTracking}
+            onCancel={setCancelTarget}
+            onDecideCancellation={(leave, status) =>
+              status === 'APPROVED'
+                ? void approveCancellation(leave)
+                : setRejectingCancellation(leave)
+            }
+          />
         </div>
       )}
       <InfiniteScrollFooter
@@ -146,6 +197,18 @@ export default function LeaveView() {
 
       <ApplyLeaveModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <LeaveTrackingModal leave={tracking} onClose={() => setTracking(null)} />
+      <CancelLeaveModal target={cancelTarget} onClose={() => setCancelTarget(null)} />
+      <RejectReasonModal
+        open={rejectingCancellation !== null}
+        subtitle={
+          rejectingCancellation
+            ? `Cancelling ${rejectingCancellation.type} leave of ${rejectingCancellation.startDate.slice(0, 10)}`
+            : undefined
+        }
+        pending={decideCancellation.isPending}
+        onSubmit={rejectCancellation}
+        onClose={() => setRejectingCancellation(null)}
+      />
     </div>
   );
 }

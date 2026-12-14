@@ -12,6 +12,7 @@ import { hasPermission } from '@/lib/permissions';
 import AdminAccessSection from './AdminAccessSection';
 import CompanySettingsSection from './CompanySettingsSection';
 import HolidaysSection from './HolidaysSection';
+import MyDocumentsSection from './MyDocumentsSection';
 import ChangePasswordModal from './ChangePasswordModal';
 import ProfileForm from './ProfileForm';
 import WorkplacesSection from './workplaces/WorkplacesSection';
@@ -38,6 +39,8 @@ export default function SettingsView() {
       </div>
 
       {profile && <ProfileForm profile={profile} />}
+
+      <MyDocumentsSection />
 
       {isAdmin && canEditSettings && <CompanySettingsSection />}
 

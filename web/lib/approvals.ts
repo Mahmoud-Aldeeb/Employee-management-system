@@ -3,6 +3,7 @@ import type {
   ApprovalStep,
   ApproverPreview,
   LeaveApplication,
+  LeaveCancellation,
   LeaveStatus,
   LeaveType,
 } from "@/types";
@@ -25,12 +26,14 @@ export interface TrackableLeave {
   createdAt: string;
   approvals: ApprovalStep[];
   employeeName?: string;
+  cancellation?: LeaveCancellation | null;
 }
 
 export const LEAVE_STATUS_BADGE: Record<LeaveStatus, string> = {
   APPROVED: "badge-success",
   REJECTED: "badge-danger",
   PENDING: "badge-warning",
+  CANCELLED: "bg-slate-100 text-slate-500",
 };
 
 export function stepStates(
@@ -53,6 +56,9 @@ export function statusDetail(leave: {
 }) {
   const steps = leave.approvals ?? [];
 
+  if (leave.status === "CANCELLED") {
+    return null;
+  }
   if (leave.status === "PENDING") {
     const waiting = steps.find((step) => step.status === "PENDING");
     return waiting ? `Waiting for ${waiting.approverName}` : null;
@@ -62,6 +68,33 @@ export function statusDetail(leave: {
     return rejected ? `Rejected by ${rejected.approverName}` : null;
   }
   return steps.some((step) => step.auto) ? "Approved automatically" : null;
+}
+
+/** What is happening to a leave nobody is approving right now. */
+export function cancellationDetail(leave: {
+  status: LeaveStatus;
+  cancellation?: LeaveCancellation | null;
+}) {
+  const cancellation = leave.cancellation;
+  if (!cancellation) return null;
+
+  if (cancellation.withdrawn) return "Withdrawn by the employee";
+  if (cancellation.status === "PENDING") {
+    const waiting = cancellation.approvals.find((step) => step.status === "PENDING");
+    return waiting
+      ? `Cancellation waiting for ${waiting.approverName}`
+      : "Cancellation waiting for a decision";
+  }
+  if (leave.status === "CANCELLED") {
+    return "Cancelled: the days are back in the balance";
+  }
+  if (cancellation.status === "REJECTED") {
+    const rejected = cancellation.approvals.find((step) => step.status === "REJECTED");
+    return rejected
+      ? `Cancellation rejected by ${rejected.approverName}`
+      : "Cancellation rejected";
+  }
+  return null;
 }
 
 export function toTrackable(leave: LeaveApplication): TrackableLeave {
@@ -78,6 +111,7 @@ export function toTrackable(leave: LeaveApplication): TrackableLeave {
     employeeName: leave.employee
       ? `${leave.employee.firstName} ${leave.employee.lastName}`
       : undefined,
+    cancellation: leave.cancellation ?? null,
   };
 }
 
@@ -93,6 +127,7 @@ export function requestToTrackable(request: ApprovalRequest): TrackableLeave {
     createdAt: request.createdAt,
     approvals: request.approvals,
     employeeName: request.employee?.name,
+    cancellation: request.cancellation ?? null,
   };
 }
 

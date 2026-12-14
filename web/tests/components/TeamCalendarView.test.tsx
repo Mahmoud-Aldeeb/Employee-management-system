@@ -16,6 +16,7 @@ const entry = (overrides: Partial<TeamCalendarEntry> = {}): TeamCalendarEntry =>
   status: 'APPROVED',
   type: 'ANNUAL',
   isMine: false,
+  cancellationPending: false,
   ...overrides,
 });
 
