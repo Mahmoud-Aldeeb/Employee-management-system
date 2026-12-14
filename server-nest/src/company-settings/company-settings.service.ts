@@ -61,7 +61,19 @@ export class CompanySettingsService {
     const record = await this.storedRecord(isDemo);
     const current = withDefaults(record.toObject());
 
-    const next = normalizeSettings({ ...current, ...dto });
+    const next = normalizeSettings({
+      companyName: dto.companyName ?? current.companyName,
+      workdayStart: dto.workdayStart ?? current.workdayStart,
+      workdayEnd: dto.workdayEnd ?? current.workdayEnd,
+      lateGraceMinutes: dto.lateGraceMinutes ?? current.lateGraceMinutes,
+      weekendDays: dto.weekendDays ?? current.weekendDays,
+      departments: dto.departments ?? current.departments,
+      absencePayDays: dto.absencePayDays ?? current.absencePayDays,
+      latenessPolicy: dto.latenessPolicy ?? current.latenessPolicy,
+      latenessPayDays: dto.latenessPayDays ?? current.latenessPayDays,
+      payrollDaysPerMonth:
+        dto.payrollDaysPerMonth ?? current.payrollDaysPerMonth,
+    });
     const problem = settingsProblem(next);
     if (problem) throw new BadRequestException(problem);
 

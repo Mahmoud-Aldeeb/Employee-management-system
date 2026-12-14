@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Post,
   Query,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -48,6 +50,24 @@ export class PayslipsController {
     @CurrentUser() user: JwtPayload,
   ) {
     return this.payslips.findOne(id, user);
+  }
+
+  @Get(':id/pdf')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary: 'The payslip as a generated PDF, for the owner or an admin',
+  })
+  async pdf(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const { buffer, filename } = await this.payslips.pdf(id, user);
+
+    return new StreamableFile(buffer, {
+      type: 'application/pdf',
+      disposition: `attachment; filename="${filename}"`,
+      length: buffer.length,
+    });
   }
 
   @Post()

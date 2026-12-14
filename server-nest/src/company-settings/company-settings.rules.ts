@@ -1,4 +1,5 @@
 import type { AuditChange } from '../audit/audit.types.js';
+import { LATENESS_POLICIES } from '../common/enums/lateness-policy.enum.js';
 import {
   DEFAULT_COMPANY_SETTINGS,
   SETTINGS_FIELDS,
@@ -9,6 +10,8 @@ export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const MAX_COMPANY_NAME_LENGTH = 120;
 export const MAX_DEPARTMENT_LENGTH = 60;
 export const MAX_LATE_GRACE_MINUTES = 120;
+export const MAX_PAY_DAYS = 31;
+export const MAX_PAYROLL_DAYS_PER_MONTH = 31;
 
 export const DAY_NAMES = [
   'Sunday',
@@ -60,6 +63,20 @@ export function tidy(value: string) {
   return value.trim().replace(/\s+/g, ' ');
 }
 
+/** Money-adjacent day counts are kept to two decimals. */
+export function roundDays(value: number) {
+  return Math.round(value * 100) / 100;
+}
+
+function isPayDays(value: number) {
+  return (
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_PAY_DAYS &&
+    roundDays(value) === value
+  );
+}
+
 /** Trims what the admin typed. Call it only after `settingsProblem` passes. */
 export function normalizeSettings(
   input: CompanySettingsValues,
@@ -71,6 +88,10 @@ export function normalizeSettings(
     lateGraceMinutes: input.lateGraceMinutes,
     weekendDays: [...new Set(input.weekendDays)].sort((a, b) => a - b),
     departments: input.departments.map(tidy),
+    absencePayDays: roundDays(input.absencePayDays),
+    latenessPolicy: input.latenessPolicy,
+    latenessPayDays: roundDays(input.latenessPayDays),
+    payrollDaysPerMonth: input.payrollDaysPerMonth,
   };
 }
 
@@ -127,6 +148,23 @@ export function settingsProblem(input: CompanySettingsValues): string | null {
     seen.add(key);
   }
 
+  if (!isPayDays(input.absencePayDays)) {
+    return `The absence cost must be a number of days between 0 and ${MAX_PAY_DAYS}`;
+  }
+  if (!LATENESS_POLICIES.includes(input.latenessPolicy)) {
+    return 'Choose how lateness is charged';
+  }
+  if (!isPayDays(input.latenessPayDays)) {
+    return `The lateness cost must be a number of days between 0 and ${MAX_PAY_DAYS}`;
+  }
+  if (
+    !Number.isInteger(input.payrollDaysPerMonth) ||
+    input.payrollDaysPerMonth < 1 ||
+    input.payrollDaysPerMonth > MAX_PAYROLL_DAYS_PER_MONTH
+  ) {
+    return `A payroll month must be a whole number of days between 1 and ${MAX_PAYROLL_DAYS_PER_MONTH}`;
+  }
+
   return null;
 }
 
@@ -166,5 +204,14 @@ export function withDefaults(
     departments: [
       ...(values?.departments ?? DEFAULT_COMPANY_SETTINGS.departments),
     ],
+    absencePayDays:
+      values?.absencePayDays ?? DEFAULT_COMPANY_SETTINGS.absencePayDays,
+    latenessPolicy:
+      values?.latenessPolicy ?? DEFAULT_COMPANY_SETTINGS.latenessPolicy,
+    latenessPayDays:
+      values?.latenessPayDays ?? DEFAULT_COMPANY_SETTINGS.latenessPayDays,
+    payrollDaysPerMonth:
+      values?.payrollDaysPerMonth ??
+      DEFAULT_COMPANY_SETTINGS.payrollDaysPerMonth,
   };
 }

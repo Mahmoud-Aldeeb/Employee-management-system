@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
 import { EmployeesModule } from '../employees/employees.module.js';
 import { PayslipsController } from './payslips.controller.js';
 import { PayslipsService } from './payslips.service.js';
@@ -13,6 +14,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     MongooseModule.forFeature([{ name: Payslip.name, schema: PayslipSchema }]),
     EmployeesModule,
     SalariesModule,
+    CompanySettingsModule,
     AuditModule,
     NotificationsModule,
   ],

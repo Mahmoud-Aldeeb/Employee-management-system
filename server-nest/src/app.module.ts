@@ -13,6 +13,7 @@ import { AttendanceModule } from './attendance/attendance.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
 import { LeaveModule } from './leave/leave.module.js';
 import { PayslipsModule } from './payslips/payslips.module.js';
+import { PayrollModule } from './payroll/payroll.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { DemoModule } from './demo/demo.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -47,6 +48,7 @@ import { DocumentsModule } from './documents/documents.module.js';
     DashboardModule,
     LeaveModule,
     PayslipsModule,
+    PayrollModule,
     AnalyticsModule,
     DemoModule,
     HealthModule,

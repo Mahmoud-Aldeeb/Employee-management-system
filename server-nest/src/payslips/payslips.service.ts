@@ -26,16 +26,34 @@ import type {
 } from '../common/pagination/page-query.dto.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
+import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { fullName } from '../employees/employee-name.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import type { Employee } from '../employees/schemas/employee.schema.js';
+import { periodName } from '../payroll/payroll-rules.js';
 import { SalariesService } from '../salaries/salaries.service.js';
 import { CreatePayslipDto } from './dto/create-payslip.dto.js';
+import { buildPayslipPdf } from './payslip-pdf.js';
 import { Payslip } from './schemas/payslip.schema.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
 
 type PopulatedEmployee = Employee & { _id: unknown };
+
+/** `payslip-sara-ali-11-2026.pdf`, with nothing a header could choke on. */
+function pdfFileName(
+  employee: Employee,
+  month: number,
+  year: number,
+) {
+  const slug = `${employee.firstName}-${employee.lastName}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+
+  return `payslip-${slug || 'employee'}-${String(month).padStart(2, '0')}-${year}.pdf`;
+}
 
 @Injectable()
 export class PayslipsService {
@@ -46,6 +64,7 @@ export class PayslipsService {
     private readonly salaries: SalariesService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationPublisher,
+    private readonly settings: CompanySettingsService,
   ) {}
 
   async create(dto: CreatePayslipDto, actor: JwtPayload) {
@@ -73,6 +92,17 @@ export class PayslipsService {
                 allowances,
                 deductions,
                 netSalary,
+                source: 'manual',
+                deductionLines:
+                  deductions > 0
+                    ? [
+                        {
+                          label: 'Deductions on record',
+                          detail: 'Entered with the payslip',
+                          amount: deductions,
+                        },
+                      ]
+                    : [],
               },
             ],
             { session },
@@ -166,6 +196,39 @@ export class PayslipsService {
       id: String(payslip._id),
       employee: payslip.employeeId,
     };
+  }
+
+  /**
+   * The payslip as a PDF file. Whoever may read the payslip may download it,
+   * so an employee can keep their own copy without any payroll permission.
+   */
+  async pdf(id: string, user: JwtPayload) {
+    const payslip = await this.findOne(id, user);
+    const employee = payslip.employee as PopulatedEmployee | null;
+    if (!employee) throw new NotFoundException('Payslip not found');
+
+    const settings = await this.settings.forEmail(user.email);
+    const buffer = buildPayslipPdf({
+      companyName: settings.companyName,
+      periodName: periodName({ month: payslip.month, year: payslip.year }),
+      employee: {
+        firstName: employee.firstName,
+        lastName: employee.lastName,
+        position: employee.position,
+        department: employee.department ?? null,
+        email: employee.email,
+      },
+      pay: {
+        basicSalary: payslip.basicSalary,
+        allowances: payslip.allowances,
+        deductions: payslip.deductions,
+        netSalary: payslip.netSalary,
+        deductionLines: payslip.deductionLines ?? [],
+      },
+      generatedAt: new Date(),
+    });
+
+    return { buffer, filename: pdfFileName(employee, payslip.month, payslip.year) };
   }
 
   private async page(scope: MongoFilter, query: PageQueryDto) {

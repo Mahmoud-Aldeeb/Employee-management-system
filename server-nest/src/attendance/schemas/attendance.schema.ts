@@ -73,3 +73,5 @@ export class Attendance {
 
 export const AttendanceSchema = SchemaFactory.createForClass(Attendance);
 AttendanceSchema.index({ employeeId: 1, date: 1 }, { unique: true });
+// A payroll run reads one month of attendance across every employee at once.
+AttendanceSchema.index({ date: 1 });

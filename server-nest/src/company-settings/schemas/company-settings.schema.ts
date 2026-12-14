@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
+import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
 import { DEFAULT_COMPANY_SETTINGS } from '../company-settings.defaults.js';
 
 export type CompanySettingsDocument = HydratedDocument<CompanySettings>;
@@ -35,6 +36,23 @@ export class CompanySettings {
     default: () => [...DEFAULT_COMPANY_SETTINGS.departments],
   })
   departments!: string[];
+
+  @Prop({ type: Number, required: true, min: 0, max: 31, default: 0 })
+  absencePayDays!: number;
+
+  @Prop({
+    type: String,
+    enum: Object.values(LatenessPolicy),
+    required: true,
+    default: LatenessPolicy.NONE,
+  })
+  latenessPolicy!: LatenessPolicy;
+
+  @Prop({ type: Number, required: true, min: 0, max: 31, default: 0 })
+  latenessPayDays!: number;
+
+  @Prop({ type: Number, required: true, min: 1, max: 31, default: 30 })
+  payrollDaysPerMonth!: number;
 
   @Prop({ default: false })
   isDemo!: boolean;

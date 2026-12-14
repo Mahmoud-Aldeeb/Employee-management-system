@@ -1,18 +1,24 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsEnum,
   IsInt,
+  IsNumber,
+  IsOptional,
   IsString,
   Matches,
   Max,
   MaxLength,
   Min,
 } from 'class-validator';
+import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
 import {
   MAX_COMPANY_NAME_LENGTH,
   MAX_DEPARTMENT_LENGTH,
   MAX_LATE_GRACE_MINUTES,
+  MAX_PAY_DAYS,
+  MAX_PAYROLL_DAYS_PER_MONTH,
   TIME_PATTERN,
 } from '../company-settings.rules.js';
 
@@ -62,4 +68,53 @@ export class UpdateCompanySettingsDto {
   @IsString({ each: true })
   @MaxLength(MAX_DEPARTMENT_LENGTH, { each: true })
   departments!: string[];
+
+  @ApiPropertyOptional({
+    example: 1,
+    minimum: 0,
+    maximum: MAX_PAY_DAYS,
+    description:
+      'Days of pay one absent day costs in a payroll run; 0 charges nothing',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_PAY_DAYS)
+  absencePayDays?: number;
+
+  @ApiPropertyOptional({
+    enum: LatenessPolicy,
+    example: LatenessPolicy.NONE,
+    description: 'How a payroll run charges lateness',
+  })
+  @IsOptional()
+  @IsEnum(LatenessPolicy)
+  latenessPolicy?: LatenessPolicy;
+
+  @ApiPropertyOptional({
+    example: 0.5,
+    minimum: 0,
+    maximum: MAX_PAY_DAYS,
+    description: 'Days of pay one late day costs, for the per late day policy',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(MAX_PAY_DAYS)
+  latenessPayDays?: number;
+
+  @ApiPropertyOptional({
+    example: 30,
+    minimum: 1,
+    maximum: MAX_PAYROLL_DAYS_PER_MONTH,
+    description: 'The days a monthly salary is divided by for the daily rate',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_PAYROLL_DAYS_PER_MONTH)
+  payrollDaysPerMonth?: number;
 }

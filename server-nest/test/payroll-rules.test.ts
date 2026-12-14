@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_COMPANY_SETTINGS } from '../src/company-settings/company-settings.defaults.js';
+import { AttendanceStatus } from '../src/common/enums/attendance-status.enum.js';
+import { EmploymentStatus } from '../src/common/enums/employment-status.enum.js';
+import { LatenessPolicy } from '../src/common/enums/lateness-policy.enum.js';
+import {
+  calculatePay,
+  formatMoney,
+  monthDays,
+  monthRange,
+  periodLabel,
+  periodName,
+  roundMoney,
+  rulesFromSettings,
+  skipReasonFor,
+  tallyAttendance,
+  type PayrollRules,
+} from '../src/payroll/payroll-rules.js';
+
+const rules = (overrides: Partial<PayrollRules> = {}): PayrollRules => ({
+  ...rulesFromSettings(DEFAULT_COMPANY_SETTINGS),
+  ...overrides,
+});
+
+const tally = (overrides = {}) => ({
+  absentDays: 0,
+  lateDays: 0,
+  lateMinutes: 0,
+  ...overrides,
+});
+
+/** 09:45 in Cairo, on a day the app keeps at UTC midnight. */
+function at(hour: number, minute: number) {
+  return new Date(Date.UTC(2026, 10, 3, hour - 2, minute));
+}
+
+describe('payroll rules', () => {
+  it('keeps the arithmetic the app had before payroll runs existed', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 5000,
+        allowances: 500,
+        salaryDeductions: 200,
+        tally: tally({ absentDays: 3, lateDays: 2, lateMinutes: 90 }),
+      },
+      rules(),
+    );
+
+    expect(pay.absenceDeduction).toBe(0);
+    expect(pay.latenessDeduction).toBe(0);
+    expect(pay.deductions).toBe(200);
+    expect(pay.netSalary).toBe(5300);
+    expect(pay.deductionLines).toHaveLength(1);
+  });
+
+  it('charges a day of absence at the daily rate the settings give', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 6000,
+        allowances: 600,
+        salaryDeductions: 300,
+        tally: tally({ absentDays: 2 }),
+      },
+      rules({ absencePayDays: 1, payrollDaysPerMonth: 30 }),
+    );
+
+    expect(pay.dailyRate).toBe(200);
+    expect(pay.absenceDeduction).toBe(400);
+    expect(pay.deductions).toBe(700);
+    expect(pay.netSalary).toBe(5900);
+    expect(pay.deductionLines.map((line) => line.label)).toEqual([
+      'Deductions on record',
+      'Absence',
+    ]);
+    expect(pay.deductionLines[1].detail).toContain('2 days');
+  });
+
+  it('charges a late day as a share of a day', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 6000,
+        allowances: 0,
+        salaryDeductions: 0,
+        tally: tally({ lateDays: 3, lateMinutes: 135 }),
+      },
+      rules({
+        latenessPolicy: LatenessPolicy.PER_LATE_DAY,
+        latenessPayDays: 0.5,
+      }),
+    );
+
+    expect(pay.latenessDeduction).toBe(300);
+    expect(pay.netSalary).toBe(5700);
+    expect(pay.deductionLines[0].detail).toContain('3 days late');
+  });
+
+  it('charges lateness pro rata against the length of the workday', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 6000,
+        allowances: 0,
+        salaryDeductions: 0,
+        tally: tally({ lateDays: 3, lateMinutes: 135 }),
+      },
+      rules({ latenessPolicy: LatenessPolicy.PRORATED }),
+    );
+
+    // 480-minute workday, 135 minutes late, $200 a day.
+    expect(pay.latenessDeduction).toBe(56.25);
+    expect(pay.netSalary).toBe(5943.75);
+  });
+
+  it('counts absences and late minutes from the attendance rows', () => {
+    const counted = tallyAttendance(
+      [
+        { status: AttendanceStatus.ABSENT, checkIn: null },
+        { status: AttendanceStatus.ABSENT, checkIn: null },
+        { status: AttendanceStatus.LATE, checkIn: at(9, 45) },
+        { status: AttendanceStatus.PRESENT, checkIn: at(9, 0) },
+      ],
+      rules(),
+    );
+
+    expect(counted).toEqual({ absentDays: 2, lateDays: 1, lateMinutes: 45 });
+  });
+
+  it('keeps the late grace in the late threshold', () => {
+    const counted = tallyAttendance(
+      [{ status: AttendanceStatus.LATE, checkIn: at(9, 20) }],
+      rules({ lateAfterMinutes: 9 * 60 + 15 }),
+    );
+
+    expect(counted.lateMinutes).toBe(5);
+  });
+
+  it('never charges more than a day it was told to charge', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 3000,
+        allowances: 0,
+        salaryDeductions: 0,
+        tally: tally({ absentDays: 1 }),
+      },
+      rules({ absencePayDays: 0.25, payrollDaysPerMonth: 30 }),
+    );
+
+    expect(pay.absenceDeduction).toBe(25);
+  });
+
+  it('leaves out employees the month does not cover', () => {
+    const period = { month: 11, year: 2026 };
+    const active = {
+      isDeleted: false,
+      employmentStatus: EmploymentStatus.ACTIVE,
+      joinDate: new Date('2026-01-01T00:00:00.000Z'),
+    };
+
+    expect(skipReasonFor(active, period)).toBeNull();
+    expect(
+      skipReasonFor(
+        { ...active, joinDate: new Date('2026-12-01T00:00:00.000Z') },
+        period,
+      ),
+    ).toBe('Joined after this month');
+    expect(
+      skipReasonFor(
+        { ...active, employmentStatus: EmploymentStatus.INACTIVE },
+        period,
+      ),
+    ).toBe('Not active');
+    expect(skipReasonFor({ ...active, isDeleted: true }, period)).toBe(
+      'Deactivated',
+    );
+  });
+
+  it('knows the edges of a month', () => {
+    expect(monthRange({ month: 2, year: 2026 })).toEqual({
+      start: new Date('2026-02-01T00:00:00.000Z'),
+      end: new Date('2026-03-01T00:00:00.000Z'),
+    });
+    expect(monthDays({ month: 2, year: 2026 }).end.toISOString()).toBe(
+      '2026-02-28T00:00:00.000Z',
+    );
+    expect(monthDays({ month: 2, year: 2028 }).end.toISOString()).toBe(
+      '2028-02-29T00:00:00.000Z',
+    );
+  });
+
+  it('labels a period the way a payslip does', () => {
+    expect(periodLabel({ month: 11, year: 2026 })).toBe('11/2026');
+    expect(periodName({ month: 11, year: 2026 })).toBe('November 2026');
+  });
+
+  it('rounds money to the cent and formats it like the app', () => {
+    expect(roundMoney(56.255)).toBe(56.26);
+    expect(formatMoney(5300)).toBe('$5,300.00');
+    expect(formatMoney(56.255)).toBe('$56.26');
+    expect(formatMoney(-25)).toBe('-$25.00');
+  });
+});
