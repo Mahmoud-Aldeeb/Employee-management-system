@@ -3,6 +3,9 @@ import type { AuditChange } from "@/types";
 
 export function formatAuditValue(value: unknown) {
   if (value === null || value === undefined || value === "") return "—";
+  if (Array.isArray(value)) {
+    return value.length > 0 ? value.join(", ") : "—";
+  }
   if (
     typeof value === "string" ||
     typeof value === "number" ||

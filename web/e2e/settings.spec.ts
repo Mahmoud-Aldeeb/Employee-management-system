@@ -1,0 +1,90 @@
+import { expect, test } from "@playwright/test";
+import { ADMIN } from "./constants";
+import { openSession } from "./helpers";
+
+test.describe.configure({ mode: "serial" });
+
+interface SettingsBody {
+  companyName: string;
+  workdayStart: string;
+  workdayEnd: string;
+  lateGraceMinutes: number;
+  weekendDays: number[];
+  departments: string[];
+}
+
+let admin: Awaited<ReturnType<typeof openSession>>;
+
+async function readSettings() {
+  const response = await admin.context.request.get("/api/company-settings");
+  expect(response.ok()).toBeTruthy();
+  return (await response.json()) as SettingsBody;
+}
+
+test.beforeAll(async ({ browser }) => {
+  admin = await openSession(browser, ADMIN, "admin");
+});
+
+test.afterAll(async () => {
+  // Other specs assume the shipped workday, so put it back.
+  const current = await readSettings();
+  await admin.context.request.put("/api/company-settings", {
+    data: {
+      ...current,
+      companyName: "My Company",
+      workdayStart: "09:00",
+      workdayEnd: "17:00",
+      lateGraceMinutes: 0,
+    },
+  });
+  await admin.context.close();
+});
+
+test("the owner edits the company settings and they stick", async () => {
+  const { page } = admin;
+  await page.goto("/settings");
+
+  const section = page.getByRole("region", { name: "Company settings" });
+  await expect(section).toBeVisible();
+
+  const name = section.getByLabel("Company name");
+  await expect(name).toHaveValue("My Company");
+  await expect(section.getByLabel("Workday starts")).toHaveValue("09:00");
+  await expect(section.getByRole("checkbox", { name: "Friday" })).toBeChecked();
+
+  await name.fill("Northwind Trading");
+  await section.getByLabel("Late grace (minutes)").fill("10");
+  await section.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Company settings saved")).toBeVisible();
+
+  await page.reload();
+  const reloaded = page.getByRole("region", { name: "Company settings" });
+  await expect(reloaded.getByLabel("Company name")).toHaveValue(
+    "Northwind Trading",
+  );
+  await expect(reloaded.getByLabel("Late grace (minutes)")).toHaveValue("10");
+});
+
+test("refuses a workday that ends before it starts", async () => {
+  const { page } = admin;
+  await page.goto("/settings");
+
+  const section = page.getByRole("region", { name: "Company settings" });
+  await section.getByLabel("Workday starts").fill("18:00");
+  await section.getByRole("button", { name: "Save settings" }).click();
+
+  await expect(section.getByRole("alert")).toHaveText(
+    "The workday must start before it ends",
+  );
+});
+
+test("writes the change to the audit log", async () => {
+  const { page } = admin;
+  await page.goto("/audit-log");
+
+  const entries = page.getByRole("region", { name: "Audit entries" });
+  await expect(
+    entries.getByText("Company settings updated").first(),
+  ).toBeVisible();
+  await expect(entries.getByText("Northwind Trading").first()).toBeVisible();
+});

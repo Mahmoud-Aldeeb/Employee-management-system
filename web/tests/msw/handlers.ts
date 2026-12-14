@@ -1,5 +1,11 @@
 import { http, HttpResponse } from "msw";
-import type { ApproverPreview, AttendancePolicy, SessionUser } from "@/types";
+import { DEPARTMENTS } from "@/lib/constants";
+import type {
+  ApproverPreview,
+  AttendancePolicy,
+  CompanySettings,
+  SessionUser,
+} from "@/types";
 
 export const admin: SessionUser = {
   id: "u1",
@@ -41,6 +47,19 @@ export const unreadCount = (count: number) =>
 export const demoStatus = (enabled: boolean) =>
   http.get("/api/demo/status", () => HttpResponse.json({ enabled }));
 
+export const companySettings = (overrides: Partial<CompanySettings> = {}) =>
+  http.get("/api/company-settings", () =>
+    HttpResponse.json({
+      companyName: "My Company",
+      workdayStart: "09:00",
+      workdayEnd: "17:00",
+      lateGraceMinutes: 0,
+      weekendDays: [5, 6],
+      departments: [...DEPARTMENTS],
+      ...overrides,
+    }),
+  );
+
 export const attendancePolicy = (policy: AttendancePolicy) =>
   http.get("/api/attendance/policy", () => HttpResponse.json(policy));
 
@@ -59,6 +78,7 @@ export const employeeDirectory = (data: unknown[] = []) =>
   http.get("/api/employees/directory", () => HttpResponse.json({ data }));
 
 export const defaultHandlers = [
+  companySettings(),
   employeeDirectory(),
   myCorrections(),
   correctionApprovals(),

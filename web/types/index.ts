@@ -26,6 +26,17 @@ export interface SessionUser {
   employeeId: string | null;
 }
 
+export interface CompanySettings {
+  companyName: string;
+  workdayStart: string;
+  workdayEnd: string;
+  lateGraceMinutes: number;
+  weekendDays: number[];
+  departments: string[];
+}
+
+export type CompanySettingsInput = CompanySettings;
+
 export interface AdminAccount {
   id: string;
   email: string;
@@ -383,7 +394,8 @@ export type AuditAction =
   | "PASSWORD_CHANGED"
   | "WORKPLACE_CREATED"
   | "WORKPLACE_UPDATED"
-  | "WORKPLACE_DELETED";
+  | "WORKPLACE_DELETED"
+  | "COMPANY_SETTINGS_UPDATED";
 
 export interface AuditChange {
   field: string;

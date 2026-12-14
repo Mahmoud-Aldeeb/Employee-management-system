@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
 import { useSession } from '@/hooks/use-auth';
+import { useDepartments } from '@/hooks/use-company-settings';
 import { useTeamCalendar } from '@/hooks/use-team-calendar';
-import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { monthTitle } from '@/lib/team-calendar';
 import AgendaList from './AgendaList';
@@ -21,6 +21,7 @@ export default function TeamCalendarView() {
   const [department, setDepartment] = useState('');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const { data: session } = useSession();
+  const departments = useDepartments();
   const { data, isPending, isError, error } = useTeamCalendar(month, department);
   const isAdmin = session?.role === 'ADMIN';
 
@@ -69,7 +70,7 @@ export default function TeamCalendarView() {
             className="sm:w-56"
           >
             <option value="">All Departments</option>
-            {DEPARTMENTS.map((name) => (
+            {departments.map((name) => (
               <option key={name} value={name}>
                 {name}
               </option>

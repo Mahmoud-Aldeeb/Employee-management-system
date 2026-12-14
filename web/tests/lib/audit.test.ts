@@ -13,6 +13,20 @@ describe("formatAuditValue", () => {
     expect(formatAuditValue("Lead")).toBe("Lead");
     expect(formatAuditValue(false)).toBe("false");
   });
+
+  it("joins a list instead of printing JSON", () => {
+    expect(formatAuditValue(["Engineering", "Design"])).toBe(
+      "Engineering, Design",
+    );
+    expect(formatAuditValue([])).toBe("—");
+    expect(
+      formatAuditChange({
+        field: "weekendDays",
+        from: [5, 6],
+        to: [0, 6],
+      }),
+    ).toBe("Weekend days: 5, 6 → 0, 6");
+  });
 });
 
 describe("formatAuditChange", () => {

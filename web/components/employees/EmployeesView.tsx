@@ -8,6 +8,7 @@ import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import Modal from '@/components/ui/Modal';
 import { useSession } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useDepartments } from '@/hooks/use-company-settings';
 import { useDemoStatus } from '@/hooks/use-demo';
 import {
   employeeListParams,
@@ -16,7 +17,6 @@ import {
   useEmployeeList,
   useResendInvite,
 } from '@/hooks/use-employees';
-import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
@@ -45,6 +45,7 @@ export default function EmployeesView() {
 
   const { data: session } = useSession();
   const canViewSalaries = hasPermission(session, 'VIEW_SALARIES');
+  const departments = useDepartments();
 
   const debouncedSearch = useDebounce(search, 400);
   const filters = { department, search: debouncedSearch };
@@ -152,7 +153,7 @@ export default function EmployeesView() {
           className="sm:w-56"
         >
           <option value="">All Departments</option>
-          {DEPARTMENTS.map((name) => (
+          {departments.map((name) => (
             <option key={name} value={name}>
               {name}
             </option>

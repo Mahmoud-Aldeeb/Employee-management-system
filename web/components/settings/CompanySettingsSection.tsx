@@ -1,0 +1,300 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { BuildingIcon, Loader2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { toast } from 'react-hot-toast';
+import { z } from 'zod';
+import Loading from '@/components/Loading';
+import Field from '@/components/ui/Field';
+import {
+  useCompanySettings,
+  useUpdateCompanySettings,
+} from '@/hooks/use-company-settings';
+import { DAY_NAMES } from '@/lib/constants';
+import { getErrorMessage } from '@/lib/errors';
+import type { CompanySettings } from '@/types';
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const schema = z.object({
+  companyName: z
+    .string()
+    .trim()
+    .min(1, 'Enter the company name')
+    .max(120, 'Keep the name under 120 characters'),
+  workdayStart: z.string().regex(TIME, 'Choose a start time'),
+  workdayEnd: z.string().regex(TIME, 'Choose an end time'),
+  lateGraceMinutes: z
+    .number({ error: 'Enter the grace in minutes' })
+    .int('Use whole minutes')
+    .min(0, 'The grace cannot be negative')
+    .max(120, 'Keep the grace at 120 minutes or less'),
+  weekendDays: z.array(z.number().int().min(0).max(6)),
+  departments: z.array(
+    z.object({
+      name: z
+        .string()
+        .trim()
+        .min(1, 'Name the department')
+        .max(60, 'Keep the name under 60 characters'),
+    }),
+  ),
+});
+
+type FormValues = z.infer<typeof schema>;
+
+function toValues(settings: CompanySettings): FormValues {
+  return {
+    companyName: settings.companyName,
+    workdayStart: settings.workdayStart,
+    workdayEnd: settings.workdayEnd,
+    lateGraceMinutes: settings.lateGraceMinutes,
+    weekendDays: [...settings.weekendDays],
+    departments: settings.departments.map((name) => ({ name })),
+  };
+}
+
+/** The checks that span more than one field of the form. */
+function crossProblem(values: FormValues) {
+  if (values.workdayStart >= values.workdayEnd) {
+    return 'The workday must start before it ends';
+  }
+  if (values.weekendDays.length > 6) {
+    return 'Keep at least one working day in the week';
+  }
+  if (values.departments.length === 0) return 'Add at least one department';
+
+  const names = values.departments.map((department) =>
+    department.name.trim().toLowerCase(),
+  );
+  if (new Set(names).size !== names.length) {
+    return 'A department is listed twice';
+  }
+  return null;
+}
+
+export default function CompanySettingsSection() {
+  const { data, isPending, isError, error } = useCompanySettings();
+  const updateSettings = useUpdateCompanySettings();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: {
+      companyName: '',
+      workdayStart: '09:00',
+      workdayEnd: '17:00',
+      lateGraceMinutes: 0,
+      weekendDays: [5, 6],
+      departments: [],
+    },
+  });
+  const { fields, append, remove } = useFieldArray({
+    control,
+    name: 'departments',
+  });
+  const weekendDays = useWatch({ control, name: 'weekendDays' }) ?? [];
+
+  useEffect(() => {
+    if (data) reset(toValues(data));
+  }, [data, reset]);
+
+  useEffect(() => {
+    if (isError) {
+      toast.error(getErrorMessage(error, 'Failed to load the company settings'));
+    }
+  }, [isError, error]);
+
+  const toggleDay = (day: number, checked: boolean) => {
+    setValue(
+      'weekendDays',
+      checked
+        ? [...weekendDays, day].sort((first, second) => first - second)
+        : weekendDays.filter((value) => value !== day),
+      { shouldDirty: true },
+    );
+    setProblem(null);
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    const invalid = crossProblem(values);
+    if (invalid) {
+      setProblem(invalid);
+      return;
+    }
+    setProblem(null);
+
+    try {
+      await updateSettings.mutateAsync({
+        companyName: values.companyName.trim(),
+        workdayStart: values.workdayStart,
+        workdayEnd: values.workdayEnd,
+        lateGraceMinutes: values.lateGraceMinutes,
+        weekendDays: values.weekendDays,
+        departments: values.departments.map((department) =>
+          department.name.trim(),
+        ),
+      });
+      toast.success('Company settings saved');
+    } catch (submitError) {
+      toast.error(getErrorMessage(submitError));
+    }
+  });
+
+  return (
+    <section
+      aria-labelledby="company-settings-title"
+      className="card mb-6 max-w-3xl p-4 sm:p-6"
+    >
+      <div className="mb-5 border-b border-slate-100 pb-4">
+        <h2
+          id="company-settings-title"
+          className="flex items-center gap-2 text-base font-medium text-slate-900"
+        >
+          <BuildingIcon className="size-5 text-slate-400" /> Company settings
+        </h2>
+        <p className="mt-1 max-w-xl text-sm text-slate-500">
+          The workday, weekend days and departments the rest of the app follows:
+          late and absence checks, leave day counting and the employee form.
+        </p>
+      </div>
+
+      {isPending ? (
+        <Loading fullScreen={false} />
+      ) : (
+        <form onSubmit={onSubmit} noValidate className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
+            <Field
+              label="Company name"
+              htmlFor="companyName"
+              error={errors.companyName?.message}
+              className="sm:col-span-2"
+            >
+              <input id="companyName" type="text" {...register('companyName')} />
+            </Field>
+            <Field
+              label="Workday starts"
+              htmlFor="workdayStart"
+              error={errors.workdayStart?.message}
+            >
+              <input id="workdayStart" type="time" {...register('workdayStart')} />
+            </Field>
+            <Field
+              label="Workday ends"
+              htmlFor="workdayEnd"
+              error={errors.workdayEnd?.message}
+            >
+              <input id="workdayEnd" type="time" {...register('workdayEnd')} />
+            </Field>
+            <Field
+              label="Late grace (minutes)"
+              htmlFor="lateGraceMinutes"
+              error={errors.lateGraceMinutes?.message}
+            >
+              <input
+                id="lateGraceMinutes"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={120}
+                step={1}
+                {...register('lateGraceMinutes', { valueAsNumber: true })}
+              />
+            </Field>
+            <p className="self-end text-xs text-slate-500">
+              A check-in is late after the workday start plus this grace.
+            </p>
+          </div>
+
+          <fieldset>
+            <legend className="mb-2 block text-sm text-slate-700">
+              Weekend days
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {DAY_NAMES.map((name, day) => (
+                <label
+                  key={name}
+                  className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    className="size-4 p-0"
+                    checked={weekendDays.includes(day)}
+                    onChange={(event) => toggleDay(day, event.target.checked)}
+                  />
+                  {name}
+                </label>
+              ))}
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              Nobody is expected to work on these days, and leave does not count
+              them.
+            </p>
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-2 block text-sm text-slate-700">
+              Departments
+            </legend>
+            <ul className="space-y-2">
+              {fields.map((field, index) => (
+                <li key={field.id} className="flex items-center gap-2">
+                  <input
+                    aria-label={`Department ${index + 1}`}
+                    {...register(`departments.${index}.name`)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => remove(index)}
+                    aria-label={`Remove department ${index + 1}`}
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
+                  >
+                    <Trash2Icon className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {errors.departments && (
+              <p className="mt-1.5 text-xs text-rose-600">
+                {errors.departments.message}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => append({ name: '' })}
+              className="btn-secondary mt-3 flex items-center gap-2 text-sm"
+            >
+              <PlusIcon className="size-4" /> Add department
+            </button>
+          </fieldset>
+
+          {problem && (
+            <p role="alert" className="text-sm text-rose-600">
+              {problem}
+            </p>
+          )}
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="btn-primary flex items-center justify-center disabled:opacity-50"
+            >
+              {isSubmitting && <Loader2Icon className="mr-2 size-4 animate-spin" />}
+              Save settings
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

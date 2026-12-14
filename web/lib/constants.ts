@@ -13,6 +13,16 @@ export const DEPARTMENTS = [
   "Design",
 ] as const;
 
+export const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
+
 export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   SICK: "Sick leave",
   CASUAL: "Casual leave",
@@ -37,6 +47,7 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   WORKPLACE_CREATED: "Work location added",
   WORKPLACE_UPDATED: "Work location updated",
   WORKPLACE_DELETED: "Work location removed",
+  COMPANY_SETTINGS_UPDATED: "Company settings updated",
 };
 
 export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
@@ -55,6 +66,7 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   WORKPLACE_CREATED: "success",
   WORKPLACE_UPDATED: "info",
   WORKPLACE_DELETED: "danger",
+  COMPANY_SETTINGS_UPDATED: "info",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS) as AuditAction[];
@@ -83,4 +95,10 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   isActive: "Active",
   canCheckInAnywhere: "Can check in anywhere",
   manager: "Manager",
+  companyName: "Company name",
+  workdayStart: "Workday starts",
+  workdayEnd: "Workday ends",
+  lateGraceMinutes: "Late grace (minutes)",
+  weekendDays: "Weekend days",
+  departments: "Departments",
 };

@@ -10,6 +10,7 @@ import { useProfile } from '@/hooks/use-profile';
 import { getErrorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
 import AdminAccessSection from './AdminAccessSection';
+import CompanySettingsSection from './CompanySettingsSection';
 import ChangePasswordModal from './ChangePasswordModal';
 import ProfileForm from './ProfileForm';
 import WorkplacesSection from './workplaces/WorkplacesSection';
@@ -36,6 +37,8 @@ export default function SettingsView() {
       </div>
 
       {profile && <ProfileForm profile={profile} />}
+
+      {isAdmin && canEditSettings && <CompanySettingsSection />}
 
       {isAdmin && canEditSettings && <WorkplacesSection />}
 

@@ -8,9 +8,9 @@ import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import Field from '@/components/ui/Field';
 import { useSession } from '@/hooks/use-auth';
+import { useDepartments } from '@/hooks/use-company-settings';
 import { useDemoStatus } from '@/hooks/use-demo';
 import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
-import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { buildManagerOptions } from '@/lib/managers';
 import type { DirectoryEntry, Employee, InviteStatus } from '@/types';
@@ -18,13 +18,12 @@ import type { DirectoryEntry, Employee, InviteStatus } from '@/types';
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
 const PASSWORD_RULE = 'Use at least 8 characters';
 
-const fields = {
+const baseFields = {
   firstName: z.string().trim().min(1, 'First name is required'),
   lastName: z.string().trim().min(1, 'Last name is required'),
   phone: z.string().trim().min(1, 'Phone number is required'),
   joinDate: z.string().min(1, 'Join date is required'),
   bio: z.string(),
-  department: z.union([z.literal(''), z.enum(DEPARTMENTS)]),
   position: z.string().trim().min(1, 'Position is required'),
   basicSalary: amount,
   allowances: amount,
@@ -37,22 +36,45 @@ const fields = {
   managerId: z.string(),
 };
 
-function buildCreateSchema(inviteAvailable: boolean) {
-  return z.object({ ...fields, password: z.string() }).refine(
-    (values) =>
-      (inviteAvailable && values.sendInvite) || values.password.length >= 8,
-    { path: ['password'], error: PASSWORD_RULE },
-  );
+/** The departments come from the company settings, not from the code. */
+function departmentField(departments: readonly string[]) {
+  return z
+    .string()
+    .refine(
+      (value) => value === '' || departments.includes(value),
+      'Choose a department from the company settings',
+    );
 }
 
-const editSchema = z.object({
-  ...fields,
+const editFields = {
+  ...baseFields,
+  department: z.string(),
   password: z
     .string()
     .refine((value) => value === '' || value.length >= 8, PASSWORD_RULE),
-});
+};
 
-type EmployeeFormValues = z.infer<typeof editSchema>;
+type EmployeeFormValues = z.infer<z.ZodObject<typeof editFields>>;
+
+const buildEditSchema = (departments: readonly string[]) =>
+  z.object({ ...editFields, department: departmentField(departments) });
+
+function buildCreateSchema(
+  inviteAvailable: boolean,
+  departments: readonly string[],
+) {
+  return z
+    .object({
+      ...editFields,
+      department: departmentField(departments),
+      password: z.string(),
+    })
+    .refine(
+      (values) =>
+        (inviteAvailable && values.sendInvite) || values.password.length >= 8,
+      { path: ['password'], error: PASSWORD_RULE },
+    );
+}
 
 interface EmployeeFormProps {
   initialData?: Employee;
@@ -69,7 +91,7 @@ function toDefaultValues(employee?: Employee): EmployeeFormValues {
     phone: employee?.phone ?? '',
     joinDate: employee?.joinDate ? employee.joinDate.slice(0, 10) : '',
     bio: employee?.bio ?? '',
-    department: DEPARTMENTS.find((name) => name === employee?.department) ?? '',
+    department: employee?.department ?? '',
     position: employee?.position ?? '',
     basicSalary: employee?.basicSalary ?? 0,
     allowances: employee?.allowances ?? 0,
@@ -119,10 +141,23 @@ export default function EmployeeForm({
     [directory, initialData],
   );
   const demoStatus = useDemoStatus();
+  const departments = useDepartments();
+  // Keep a department that was renamed in the settings visible on the record
+  // instead of quietly dropping it.
+  const departmentOptions = useMemo(() => {
+    const current = initialData?.department;
+    if (current && !departments.includes(current)) {
+      return [...departments, current];
+    }
+    return departments;
+  }, [departments, initialData?.department]);
   const inviteAvailable = !isEdit && demoStatus.data === false;
   const schema = useMemo(
-    () => (isEdit ? editSchema : buildCreateSchema(inviteAvailable)),
-    [isEdit, inviteAvailable],
+    () =>
+      isEdit
+        ? buildEditSchema(departments)
+        : buildCreateSchema(inviteAvailable, departments),
+    [isEdit, inviteAvailable, departments],
   );
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
@@ -232,7 +267,7 @@ export default function EmployeeForm({
           <Field label="Department" htmlFor="department" error={errors.department?.message}>
             <select id="department" {...register('department')}>
               <option value="">Select Department</option>
-              {DEPARTMENTS.map((name) => (
+              {departmentOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
