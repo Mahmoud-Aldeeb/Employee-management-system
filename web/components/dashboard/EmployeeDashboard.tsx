@@ -1,4 +1,9 @@
-import { AlertCircleIcon, CalendarCheckIcon, FileTextIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  CalendarCheckIcon,
+  FileTextIcon,
+  UserXIcon,
+} from 'lucide-react';
 import Link from 'next/link';
 import CheckInCard from '@/components/attendance/CheckInCard';
 import SalaryBreakdown from '@/components/salary/SalaryBreakdown';
@@ -28,7 +33,7 @@ export default function EmployeeDashboard({ data }: { data: EmployeeDashboardDat
         <CheckInCard todayRecord={data.todayRecord ?? undefined} />
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard
           icon={CalendarCheckIcon}
           label="Days Present"
@@ -42,6 +47,13 @@ export default function EmployeeDashboard({ data }: { data: EmployeeDashboardDat
           value={data.lateThisMonth}
           hint="This month"
           color={COLORS.amber}
+        />
+        <StatCard
+          icon={UserXIcon}
+          label="Days Absent"
+          value={data.absentThisMonth}
+          hint="This month"
+          color={COLORS.rose}
         />
         <StatCard
           icon={FileTextIcon}

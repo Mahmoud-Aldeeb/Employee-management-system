@@ -48,6 +48,9 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   WORKPLACE_UPDATED: "Work location updated",
   WORKPLACE_DELETED: "Work location removed",
   COMPANY_SETTINGS_UPDATED: "Company settings updated",
+  HOLIDAY_CREATED: "Holiday added",
+  HOLIDAY_UPDATED: "Holiday updated",
+  HOLIDAY_DELETED: "Holiday removed",
 };
 
 export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
@@ -67,6 +70,9 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   WORKPLACE_UPDATED: "info",
   WORKPLACE_DELETED: "danger",
   COMPANY_SETTINGS_UPDATED: "info",
+  HOLIDAY_CREATED: "success",
+  HOLIDAY_UPDATED: "info",
+  HOLIDAY_DELETED: "danger",
 };
 
 export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS) as AuditAction[];
@@ -101,4 +107,6 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   lateGraceMinutes: "Late grace (minutes)",
   weekendDays: "Weekend days",
   departments: "Departments",
+  date: "Date",
+  repeatsYearly: "Repeats every year",
 };

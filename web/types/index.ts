@@ -37,6 +37,16 @@ export interface CompanySettings {
 
 export type CompanySettingsInput = CompanySettings;
 
+export interface Holiday {
+  id: string;
+  name: string;
+  /** `YYYY-MM-DD`, so the browser never shifts the day. */
+  date: string;
+  repeatsYearly: boolean;
+}
+
+export type HolidayInput = Omit<Holiday, "id">;
+
 export interface AdminAccount {
   id: string;
   email: string;
@@ -250,6 +260,7 @@ export interface AdminDashboardData {
   totalDepartments: number;
   newHiresThisMonth: number;
   todayAttendance: number;
+  absentToday: number;
   lateToday: number;
   attendanceRate: number;
   pendingLeaves: number;
@@ -272,6 +283,7 @@ export interface EmployeeDashboardData {
   salary: SalarySummary;
   latestPayslip: Payslip | null;
   currentMonthAttendance: number;
+  absentThisMonth: number;
   lateThisMonth: number;
   pendingLeaves: number;
   todayRecord: AttendanceRecord | null;
@@ -367,6 +379,7 @@ export interface TeamCalendarEntry {
 export interface TeamCalendarDay {
   date: string;
   isWeekend: boolean;
+  isHoliday: boolean;
   isToday: boolean;
   entries: TeamCalendarEntry[];
 }
@@ -395,7 +408,10 @@ export type AuditAction =
   | "WORKPLACE_CREATED"
   | "WORKPLACE_UPDATED"
   | "WORKPLACE_DELETED"
-  | "COMPANY_SETTINGS_UPDATED";
+  | "COMPANY_SETTINGS_UPDATED"
+  | "HOLIDAY_CREATED"
+  | "HOLIDAY_UPDATED"
+  | "HOLIDAY_DELETED";
 
 export interface AuditChange {
   field: string;

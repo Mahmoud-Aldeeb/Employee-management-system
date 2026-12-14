@@ -17,8 +17,9 @@ interface MonthGridProps {
 function cellLabel(day: TeamCalendarDay) {
   const count = day.entries.length;
   const today = day.isToday ? ' (today)' : '';
+  const holiday = day.isHoliday ? ', public holiday' : '';
 
-  return `${dayTitle(day.date)}${today}: ${count === 0 ? 'nobody out' : `${count} out`}`;
+  return `${dayTitle(day.date)}${today}${holiday}: ${count === 0 ? 'nobody out' : `${count} out`}`;
 }
 
 export default function MonthGrid({ days, selectedDate, onSelect }: MonthGridProps) {
@@ -53,7 +54,7 @@ export default function MonthGrid({ days, selectedDate, onSelect }: MonthGridPro
               aria-label={cellLabel(day)}
               aria-pressed={selected}
               onClick={() => onSelect(day.date)}
-              className={`flex min-h-24 flex-col gap-1 rounded-lg border p-1.5 text-left transition-colors ${day.isWeekend ? 'bg-slate-50 text-slate-400' : 'bg-white hover:bg-slate-50'
+              className={`flex min-h-24 flex-col gap-1 rounded-lg border p-1.5 text-left transition-colors ${day.isWeekend ? 'bg-slate-50 text-slate-400' : day.isHoliday ? 'bg-rose-50/50' : 'bg-white hover:bg-slate-50'
                 } ${selected ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-slate-200'}`}
             >
               <span
@@ -62,6 +63,11 @@ export default function MonthGrid({ days, selectedDate, onSelect }: MonthGridPro
               >
                 {Number(day.date.slice(8, 10))}
               </span>
+              {day.isHoliday && (
+                <span className="rounded bg-rose-100 px-1 py-0.5 text-[10px] font-medium text-rose-700">
+                  Holiday
+                </span>
+              )}
               {day.entries.slice(0, MAX_CHIPS).map((entry) => (
                 <LeaveChip key={entry.leaveId} entry={entry} />
               ))}

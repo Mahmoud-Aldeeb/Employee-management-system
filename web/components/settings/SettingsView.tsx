@@ -11,6 +11,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
 import AdminAccessSection from './AdminAccessSection';
 import CompanySettingsSection from './CompanySettingsSection';
+import HolidaysSection from './HolidaysSection';
 import ChangePasswordModal from './ChangePasswordModal';
 import ProfileForm from './ProfileForm';
 import WorkplacesSection from './workplaces/WorkplacesSection';
@@ -39,6 +40,8 @@ export default function SettingsView() {
       {profile && <ProfileForm profile={profile} />}
 
       {isAdmin && canEditSettings && <CompanySettingsSection />}
+
+      {isAdmin && canEditSettings && <HolidaysSection />}
 
       {isAdmin && canEditSettings && <WorkplacesSection />}
 

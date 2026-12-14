@@ -1,4 +1,10 @@
-import { AlertCircleIcon, CalendarRangeIcon, ClockIcon, type LucideIcon } from 'lucide-react';
+import {
+  AlertCircleIcon,
+  CalendarRangeIcon,
+  ClockIcon,
+  UserXIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import type { AttendanceRecord } from '@/types';
 
 interface Stat {
@@ -10,6 +16,7 @@ interface Stat {
 export default function AttendanceStats({ history }: { history: AttendanceRecord[] }) {
   const present = history.filter((r) => r.status === 'PRESENT' || r.status === 'LATE').length;
   const late = history.filter((r) => r.status === 'LATE').length;
+  const absent = history.filter((r) => r.status === 'ABSENT').length;
   const worked = history.filter((r) => (r.workingHours ?? 0) > 0);
   const average =
     worked.length > 0
@@ -19,11 +26,12 @@ export default function AttendanceStats({ history }: { history: AttendanceRecord
   const stats: Stat[] = [
     { label: 'Days Present', value: present, icon: CalendarRangeIcon },
     { label: 'Late Arrivals', value: late, icon: AlertCircleIcon },
+    { label: 'Days Absent', value: absent, icon: UserXIcon },
     { label: 'Avg. Work Hrs', value: `${average} Hrs`, icon: ClockIcon },
   ];
 
   return (
-    <div className="mb-6 grid grid-cols-1 gap-3 sm:mb-8 sm:grid-cols-3 sm:gap-5">
+    <div className="mb-6 grid grid-cols-1 gap-3 sm:mb-8 sm:grid-cols-2 sm:gap-5 xl:grid-cols-4">
       {stats.map((stat) => (
         <div
           key={stat.label}

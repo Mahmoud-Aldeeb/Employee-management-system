@@ -78,6 +78,45 @@ test("refuses a workday that ends before it starts", async () => {
   );
 });
 
+test("adds a public holiday, keeps it and removes it", async () => {
+  const { page } = admin;
+  page.on("dialog", (dialog) => void dialog.accept());
+  await page.goto("/settings");
+
+  const section = page.getByRole("region", { name: "Public holidays" });
+  await expect(section).toBeVisible();
+
+  await section.getByLabel("Holiday name").fill("E2E Founders Day");
+  await section.getByLabel("Date").fill("2027-11-23");
+  await section.getByRole("checkbox", { name: "Repeats every year" }).check();
+  await section.getByRole("button", { name: "Add holiday" }).click();
+
+  await expect(page.getByText("Holiday added")).toBeVisible();
+  await expect(section.getByText("E2E Founders Day")).toBeVisible();
+  await expect(section.getByText("Every year", { exact: true })).toBeVisible();
+
+  await page.reload();
+  const reloaded = page.getByRole("region", { name: "Public holidays" });
+  await expect(reloaded.getByText("E2E Founders Day")).toBeVisible();
+
+  await page.goto("/audit-log");
+  await expect(
+    page
+      .getByRole("region", { name: "Audit entries" })
+      .getByText("Holiday added")
+      .first(),
+  ).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Remove E2E Founders Day" }).click();
+  await expect(page.getByText("Holiday removed")).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Public holidays" })
+      .getByText("E2E Founders Day"),
+  ).toHaveCount(0);
+});
+
 test("writes the change to the audit log", async () => {
   const { page } = admin;
   await page.goto("/audit-log");

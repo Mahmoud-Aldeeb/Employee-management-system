@@ -29,7 +29,7 @@ export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
           icon={CalendarCheckIcon}
           label="Today's Attendance"
           value={data.todayAttendance}
-          hint={`${data.attendanceRate}% attendance rate`}
+          hint={`${data.attendanceRate}% attendance rate, ${data.absentToday} absent`}
           color={COLORS.emerald}
         />
         <StatCard

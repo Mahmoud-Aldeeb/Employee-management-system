@@ -18,6 +18,7 @@ const adminData = {
   totalDepartments: 4,
   newHiresThisMonth: 2,
   todayAttendance: 7,
+  absentToday: 2,
   lateToday: 1,
   attendanceRate: 58,
   pendingLeaves: 3,
@@ -64,6 +65,7 @@ const employeeData = {
   salary: { basicSalary: 6500, allowances: 800, deductions: 450, netSalary: 6850, updatedAt: null },
   latestPayslip: { _id: 'p1', month: 10, year: 2026, netSalary: 5300 },
   currentMonthAttendance: 9,
+  absentThisMonth: 1,
   lateThisMonth: 2,
   pendingLeaves: 1,
   todayRecord: null,
@@ -96,7 +98,9 @@ describe('DashboardView for admins', () => {
 
     expect(await screen.findByText('Total Employees')).toBeInTheDocument();
     expect(screen.getByText('2 joined this month')).toBeInTheDocument();
-    expect(screen.getByText('58% attendance rate')).toBeInTheDocument();
+    expect(
+      screen.getByText('58% attendance rate, 2 absent'),
+    ).toBeInTheDocument();
     expect(screen.getByText('$61,250')).toBeInTheDocument();
     expect(screen.getByText('Showing 1 of 3 requests')).toBeInTheDocument();
     expect(screen.getByText('4 departments in use')).toBeInTheDocument();

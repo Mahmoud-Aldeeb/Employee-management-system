@@ -38,6 +38,7 @@ function buildMonth(
     return {
       date,
       isWeekend: weekday === 5 || weekday === 6,
+      isHoliday: false,
       isToday: date === todayDate,
       entries: entriesByDate[date] ?? [],
     };

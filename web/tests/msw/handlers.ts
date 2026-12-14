@@ -4,6 +4,7 @@ import type {
   ApproverPreview,
   AttendancePolicy,
   CompanySettings,
+  Holiday,
   SessionUser,
 } from "@/types";
 
@@ -60,6 +61,9 @@ export const companySettings = (overrides: Partial<CompanySettings> = {}) =>
     }),
   );
 
+export const holidays = (data: Holiday[] = []) =>
+  http.get("/api/holidays", () => HttpResponse.json(data));
+
 export const attendancePolicy = (policy: AttendancePolicy) =>
   http.get("/api/attendance/policy", () => HttpResponse.json(policy));
 
@@ -79,6 +83,7 @@ export const employeeDirectory = (data: unknown[] = []) =>
 
 export const defaultHandlers = [
   companySettings(),
+  holidays(),
   employeeDirectory(),
   myCorrections(),
   correctionApprovals(),
