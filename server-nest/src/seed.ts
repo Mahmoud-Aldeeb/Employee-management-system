@@ -5,6 +5,7 @@ import { AppModule } from './app.module.js';
 import { Role } from './common/enums/role.enum.js';
 import { UsersService } from './users/users.service.js';
 import { SessionsService } from './sessions/sessions.service.js';
+import { CompanySettingsService } from './company-settings/company-settings.service.js';
 
 async function seed() {
   const app = await NestFactory.createApplicationContext(AppModule, {
@@ -53,6 +54,11 @@ async function seed() {
       console.log(`Owner admin set: ${email} (all three permissions)`);
     }
   }
+
+  const settings = await app.get(CompanySettingsService).ensureSeeded();
+  console.log(
+    `Company settings ready: ${settings.companyName}, ${settings.workdayStart}-${settings.workdayEnd}, ${settings.departments.length} departments`,
+  );
 
   await app.close();
 }

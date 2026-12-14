@@ -1,0 +1,65 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsInt,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import {
+  MAX_COMPANY_NAME_LENGTH,
+  MAX_DEPARTMENT_LENGTH,
+  MAX_LATE_GRACE_MINUTES,
+  TIME_PATTERN,
+} from '../company-settings.rules.js';
+
+export class UpdateCompanySettingsDto {
+  @ApiProperty({ example: 'Northwind Trading' })
+  @IsString()
+  @MaxLength(MAX_COMPANY_NAME_LENGTH)
+  companyName!: string;
+
+  @ApiProperty({ example: '09:00', description: 'Workday start, HH:mm' })
+  @Matches(TIME_PATTERN, { message: 'workdayStart must be a time like 09:00' })
+  workdayStart!: string;
+
+  @ApiProperty({ example: '17:00', description: 'Workday end, HH:mm' })
+  @Matches(TIME_PATTERN, { message: 'workdayEnd must be a time like 17:00' })
+  workdayEnd!: string;
+
+  @ApiProperty({
+    example: 10,
+    minimum: 0,
+    maximum: MAX_LATE_GRACE_MINUTES,
+    description: 'Minutes after the workday start before a check-in is late',
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LATE_GRACE_MINUTES)
+  lateGraceMinutes!: number;
+
+  @ApiProperty({
+    example: [5, 6],
+    type: [Number],
+    description: 'Weekend days, 0 = Sunday to 6 = Saturday',
+  })
+  @IsArray()
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  @Max(6, { each: true })
+  weekendDays!: number[];
+
+  @ApiProperty({
+    example: ['Engineering', 'Human Resources'],
+    type: [String],
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @MaxLength(MAX_DEPARTMENT_LENGTH, { each: true })
+  departments!: string[];
+}

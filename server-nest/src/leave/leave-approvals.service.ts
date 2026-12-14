@@ -148,6 +148,7 @@ export class LeaveApprovalsService {
     const me = await this.employees.findByUserId(actor.id);
     if (!me) throw new NotFoundException('Employee not found');
 
+    const policy = await this.balances.policyFor(actor.email);
     const mine = {
       $or: [
         { status: LeaveStatus.PENDING, currentApproverId: me._id },
@@ -188,7 +189,7 @@ export class LeaveApprovalsService {
         reason: leave.reason,
         status: leave.status,
         createdAt: leave.createdAt,
-        days: this.balances.workingDays(leave),
+        days: this.balances.workingDays(leave, policy),
         approvals: leave.approvals,
         employee: leave.employeeId
           ? {

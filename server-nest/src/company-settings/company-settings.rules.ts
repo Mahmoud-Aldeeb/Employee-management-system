@@ -1,0 +1,170 @@
+import type { AuditChange } from '../audit/audit.types.js';
+import {
+  DEFAULT_COMPANY_SETTINGS,
+  SETTINGS_FIELDS,
+  type CompanySettingsValues,
+} from './company-settings.defaults.js';
+
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const MAX_COMPANY_NAME_LENGTH = 120;
+export const MAX_DEPARTMENT_LENGTH = 60;
+export const MAX_LATE_GRACE_MINUTES = 120;
+
+export const DAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+export type WorkdayRules = Pick<
+  CompanySettingsValues,
+  'workdayStart' | 'lateGraceMinutes' | 'weekendDays'
+>;
+
+export function timeToMinutes(time: string) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+/** The minute of the day after which a check-in counts as late. */
+export function lateAfterMinutes(settings: WorkdayRules) {
+  return timeToMinutes(settings.workdayStart) + settings.lateGraceMinutes;
+}
+
+export function isWeekendDay(
+  settings: Pick<CompanySettingsValues, 'weekendDays'>,
+  day: number,
+) {
+  return settings.weekendDays.includes(day);
+}
+
+/** The configured spelling of a department, or null when it is unknown. */
+export function findDepartment(
+  departments: readonly string[],
+  name: string,
+): string | null {
+  const wanted = tidy(name).toLowerCase();
+
+  return (
+    departments.find(
+      (department) => department.toLowerCase() === wanted,
+    ) ?? null
+  );
+}
+
+export function tidy(value: string) {
+  return value.trim().replace(/\s+/g, ' ');
+}
+
+/** Trims what the admin typed. Call it only after `settingsProblem` passes. */
+export function normalizeSettings(
+  input: CompanySettingsValues,
+): CompanySettingsValues {
+  return {
+    companyName: tidy(input.companyName),
+    workdayStart: input.workdayStart.trim(),
+    workdayEnd: input.workdayEnd.trim(),
+    lateGraceMinutes: input.lateGraceMinutes,
+    weekendDays: [...new Set(input.weekendDays)].sort((a, b) => a - b),
+    departments: input.departments.map(tidy),
+  };
+}
+
+/** The first thing wrong with a settings draft, or null when it is usable. */
+export function settingsProblem(input: CompanySettingsValues): string | null {
+  if (!tidy(input.companyName)) return 'Enter the company name';
+  if (tidy(input.companyName).length > MAX_COMPANY_NAME_LENGTH) {
+    return `The company name cannot be longer than ${MAX_COMPANY_NAME_LENGTH} characters`;
+  }
+
+  if (!TIME_PATTERN.test(input.workdayStart)) {
+    return 'The workday must start at a time like 09:00';
+  }
+  if (!TIME_PATTERN.test(input.workdayEnd)) {
+    return 'The workday must end at a time like 17:00';
+  }
+  if (timeToMinutes(input.workdayStart) >= timeToMinutes(input.workdayEnd)) {
+    return 'The workday must start before it ends';
+  }
+
+  const grace = input.lateGraceMinutes;
+  if (!Number.isInteger(grace) || grace < 0 || grace > MAX_LATE_GRACE_MINUTES) {
+    return `The late grace must be a whole number of minutes between 0 and ${MAX_LATE_GRACE_MINUTES}`;
+  }
+
+  if (input.weekendDays.length === 0) {
+    return 'Choose at least one weekend day, or keep the whole week as working days';
+  }
+  if (
+    input.weekendDays.some(
+      (day) => !Number.isInteger(day) || day < 0 || day > 6,
+    )
+  ) {
+    return 'Weekend days must be days of the week';
+  }
+  if (new Set(input.weekendDays).size !== input.weekendDays.length) {
+    return 'Each weekend day can only be chosen once';
+  }
+  if (input.weekendDays.length > 6) {
+    return 'Keep at least one working day in the week';
+  }
+
+  if (input.departments.length === 0) return 'Add at least one department';
+
+  const seen = new Set<string>();
+  for (const department of input.departments) {
+    const name = tidy(department);
+    if (!name) return 'A department name cannot be empty';
+    if (name.length > MAX_DEPARTMENT_LENGTH) {
+      return `A department name cannot be longer than ${MAX_DEPARTMENT_LENGTH} characters`;
+    }
+    const key = name.toLowerCase();
+    if (seen.has(key)) return `The department "${name}" is listed twice`;
+    seen.add(key);
+  }
+
+  return null;
+}
+
+function sameValue(first: unknown, second: unknown) {
+  if (Array.isArray(first) && Array.isArray(second)) {
+    return (
+      first.length === second.length &&
+      first.every((value, index) => value === second[index])
+    );
+  }
+  return first === second;
+}
+
+/** The fields an admin changed, for the audit log. */
+export function settingsChanges(
+  before: CompanySettingsValues,
+  after: CompanySettingsValues,
+): AuditChange[] {
+  return SETTINGS_FIELDS.filter(
+    (field) => !sameValue(before[field], after[field]),
+  ).map((field) => ({ field, from: before[field], to: after[field] }));
+}
+
+/** Fills anything a stored record lacks from the shipped defaults. */
+export function withDefaults(
+  values: Partial<CompanySettingsValues> | null | undefined,
+): CompanySettingsValues {
+  return {
+    companyName: values?.companyName ?? DEFAULT_COMPANY_SETTINGS.companyName,
+    workdayStart: values?.workdayStart ?? DEFAULT_COMPANY_SETTINGS.workdayStart,
+    workdayEnd: values?.workdayEnd ?? DEFAULT_COMPANY_SETTINGS.workdayEnd,
+    lateGraceMinutes:
+      values?.lateGraceMinutes ?? DEFAULT_COMPANY_SETTINGS.lateGraceMinutes,
+    weekendDays: [
+      ...(values?.weekendDays ?? DEFAULT_COMPANY_SETTINGS.weekendDays),
+    ],
+    departments: [
+      ...(values?.departments ?? DEFAULT_COMPANY_SETTINGS.departments),
+    ],
+  };
+}

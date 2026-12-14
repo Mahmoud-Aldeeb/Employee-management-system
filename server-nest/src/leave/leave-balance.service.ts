@@ -1,6 +1,7 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
+import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { cairoDay } from '../common/utils/cairo-time.js';
 import { LeaveApplication } from './schemas/leave-application.schema.js';
@@ -10,10 +11,11 @@ import {
   findBookingProblem,
   type LeaveRequestInput,
 } from './policy/leave-balance.js';
-import { LEAVE_POLICY, type LeavePolicy } from './policy/leave-policy.js';
+import { leavePolicyFrom, type LeavePolicy } from './policy/leave-policy.js';
 
 interface BookableEmployee {
   _id: Types.ObjectId;
+  email: string;
   joinDate: Date;
 }
 
@@ -22,20 +24,28 @@ export class LeaveBalanceService {
   constructor(
     @InjectModel(LeaveApplication.name)
     private readonly leaveModel: Model<LeaveApplication>,
-    @Inject(LEAVE_POLICY) private readonly policy: LeavePolicy,
+    private readonly settings: CompanySettingsService,
   ) {}
+
+  /** The statutory policy with the weekend days of the account's company. */
+  async policyFor(email: string): Promise<LeavePolicy> {
+    return leavePolicyFrom(await this.settings.forEmail(email));
+  }
 
   async getBalance(
     employee: BookableEmployee,
     year: number = cairoDay().getUTCFullYear(),
   ) {
-    const leaves = await this.loadBooked(employee._id);
+    const [leaves, policy] = await Promise.all([
+      this.loadBooked(employee._id),
+      this.policyFor(employee.email),
+    ]);
 
     return computeBalance({
       joinDate: employee.joinDate,
       year,
       leaves,
-      policy: this.policy,
+      policy,
       today: cairoDay(),
     });
   }
@@ -45,18 +55,21 @@ export class LeaveBalanceService {
     request: LeaveRequestInput,
     excludeLeaveId?: string,
   ) {
-    const existing = await this.loadBooked(employee._id, excludeLeaveId);
+    const [existing, policy] = await Promise.all([
+      this.loadBooked(employee._id, excludeLeaveId),
+      this.policyFor(employee.email),
+    ]);
     const problem = findBookingProblem(request, {
       joinDate: employee.joinDate,
       existing,
-      policy: this.policy,
+      policy,
     });
 
     if (problem) throw new BadRequestException(problem);
   }
 
-  workingDays(range: DateRange) {
-    return countWorkingDays(range, this.policy);
+  workingDays(range: DateRange, policy: LeavePolicy) {
+    return countWorkingDays(range, policy);
   }
 
   private loadBooked(employeeId: Types.ObjectId, excludeLeaveId?: string) {

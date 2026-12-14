@@ -1,11 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional } from 'class-validator';
-import { DEPARTMENTS } from '../../common/constants/departments.js';
+import { IsOptional, IsString } from 'class-validator';
 import { SearchablePageQueryDto } from '../../common/pagination/page-query.dto.js';
 
 export class ListEmployeesQueryDto extends SearchablePageQueryDto {
-  @ApiPropertyOptional({ enum: [...DEPARTMENTS] })
+  @ApiPropertyOptional({ example: 'Engineering' })
   @IsOptional()
-  @IsIn(DEPARTMENTS)
+  @IsString()
   department?: string;
 }

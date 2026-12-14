@@ -1,6 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { type HydratedDocument } from 'mongoose';
-import { DEPARTMENTS } from '../../common/constants/departments.js';
 import { EmploymentStatus } from '../../common/enums/employment-status.enum.js';
 
 export type EmployeeDocument = HydratedDocument<Employee>;
@@ -46,7 +45,7 @@ export class Employee {
   @Prop({ default: '' })
   bio!: string;
 
-  @Prop({ type: String, enum: [...DEPARTMENTS] })
+  @Prop({ type: String, trim: true })
   department?: string;
 
   @Prop({ type: Boolean, default: false })

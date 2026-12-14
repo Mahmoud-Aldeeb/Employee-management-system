@@ -39,6 +39,10 @@ import {
   Workplace,
   WorkplaceSchema,
 } from '../workplaces/schemas/workplace.schema.js';
+import {
+  CompanySettings,
+  CompanySettingsSchema,
+} from '../company-settings/schemas/company-settings.schema.js';
 
 @Module({
   imports: [
@@ -54,6 +58,7 @@ import {
       { name: AuditLog.name, schema: AuditLogSchema },
       { name: Notification.name, schema: NotificationSchema },
       { name: Workplace.name, schema: WorkplaceSchema },
+      { name: CompanySettings.name, schema: CompanySettingsSchema },
     ]),
     UsersModule,
     AuthModule,

@@ -8,6 +8,8 @@ import {
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
+import { lateAfterMinutes } from '../../company-settings/company-settings.rules.js';
+import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { cairoDay, formatCairoDate } from '../../common/utils/cairo-time.js';
 import {
@@ -41,10 +43,12 @@ import {
 import { Attendance } from '../schemas/attendance.schema.js';
 import {
   cairoInstant,
+  DEFAULT_WORKDAY_RULES,
   planCorrection,
   type AttendanceFields,
   type CorrectionInput,
   type DayRecord,
+  type WorkdayRules,
 } from './correction-rules.js';
 import type { CreateCorrectionDto } from './dto/create-correction.dto.js';
 import type { DecideCorrectionDto } from './dto/decide-correction.dto.js';
@@ -118,6 +122,7 @@ export class AttendanceCorrectionsService {
     @InjectConnection() private readonly connection: Connection,
     private readonly employees: EmployeesService,
     private readonly notifications: NotificationPublisher,
+    private readonly settings: CompanySettingsService,
   ) {}
 
   async create(userId: string, dto: CreateCorrectionDto) {
@@ -138,7 +143,8 @@ export class AttendanceCorrectionsService {
     };
 
     const existing = await this.dayRecord(employee._id, date);
-    const plan = planCorrection(input, existing, cairoDay());
+    const workday = await this.workdayRules(employee);
+    const plan = planCorrection(input, existing, cairoDay(), workday);
     if (!plan.ok) throw new BadRequestException(plan.problem);
 
     const approvers = (await this.employees.findApprovers(employee)).slice(
@@ -231,12 +237,15 @@ export class AttendanceCorrectionsService {
       new Date(),
     );
 
+    const owner = await this.employees.findById(String(correction.employeeId));
+    const workday = owner
+      ? await this.workdayRules(owner)
+      : DEFAULT_WORKDAY_RULES;
     const applied =
       outcome.status === LeaveStatus.APPROVED
-        ? await this.plannedFields(correction)
+        ? await this.plannedFields(correction, workday)
         : null;
 
-    const owner = await this.employees.findById(String(correction.employeeId));
     const dayLabel = formatCairoDate(correction.date);
 
     await withTransaction(this.connection, async (session) => {
@@ -410,7 +419,19 @@ export class AttendanceCorrectionsService {
     };
   }
 
-  private async plannedFields(correction: AttendanceCorrection) {
+  private async workdayRules(employee: { email: string }) {
+    const settings = await this.settings.forEmail(employee.email);
+
+    return {
+      weekendDays: settings.weekendDays,
+      lateAfterMinutes: lateAfterMinutes(settings),
+    } satisfies WorkdayRules;
+  }
+
+  private async plannedFields(
+    correction: AttendanceCorrection,
+    workday: WorkdayRules,
+  ) {
     const plan = planCorrection(
       {
         type: correction.type,
@@ -420,6 +441,7 @@ export class AttendanceCorrectionsService {
       },
       await this.dayRecord(correction.employeeId, correction.date),
       cairoDay(correction.createdAt),
+      workday,
     );
     if (!plan.ok) {
       throw new BadRequestException(

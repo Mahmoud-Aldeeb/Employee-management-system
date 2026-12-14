@@ -13,6 +13,8 @@ import type { Connection, Model, Types } from 'mongoose';
 import { describeValues, diffFields } from '../audit/audit-diff.js';
 import { AuditService } from '../audit/audit.service.js';
 import { hasPermission } from '../auth/admin-access.js';
+import { findDepartment } from '../company-settings/company-settings.rules.js';
+import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import {
   AuditAction,
@@ -113,10 +115,12 @@ export class EmployeesService {
     private readonly sessions: SessionsService,
     private readonly audit: AuditService,
     private readonly inngest: InngestService,
+    private readonly settings: CompanySettingsService,
   ) {}
 
   async findPage(query: ListEmployeesQueryDto, actor: JwtPayload) {
     const canViewSalaries = hasPermission(actor, AdminPermission.VIEW_SALARIES);
+    if (query.department) await this.assertKnownDepartment(query.department, actor);
     const scope = allOf(
       query.department ? { department: query.department } : null,
       searchClause(query.search, EMPLOYEE_SEARCH_FIELDS),
@@ -296,6 +300,7 @@ export class EmployeesService {
     const managerName = managerId
       ? (await this.managerNames([managerId])).get(managerId)
       : undefined;
+    const department = await this.departmentFor(dto.department, actor);
 
     let employee: EmployeeDocument;
     try {
@@ -318,7 +323,7 @@ export class EmployeesService {
               email: dto.email,
               phone: dto.phone,
               position: dto.position,
-              department: dto.department ?? 'Engineering',
+              department,
               joinDate: new Date(dto.joinDate),
               bio: dto.bio ?? '',
               canCheckInAnywhere: dto.canCheckInAnywhere ?? false,
@@ -399,6 +404,9 @@ export class EmployeesService {
       managerId,
       ...fields
     } = dto;
+    if (fields.department !== undefined) {
+      fields.department = await this.departmentFor(fields.department, actor);
+    }
     const employeeChanges = {
       ...fields,
       ...(joinDate ? { joinDate: new Date(joinDate) } : {}),
@@ -525,6 +533,33 @@ export class EmployeesService {
     }
     await this.employeeModel.updateOne({ _id: employee._id }, { bio }).exec();
     return { success: true };
+  }
+
+  /**
+   * Departments live in the company settings: a new employee gets the first
+   * one unless the admin picked another, and an unknown name is refused.
+   */
+  private async assertKnownDepartment(name: string, actor: JwtPayload) {
+    const { departments } = await this.settings.forEmail(actor.email);
+    if (!findDepartment(departments, name)) {
+      throw new BadRequestException('Unknown department');
+    }
+  }
+
+  private async departmentFor(
+    requested: string | undefined,
+    actor: JwtPayload,
+  ) {
+    const { departments } = await this.settings.forEmail(actor.email);
+    if (!requested?.trim()) return departments[0];
+
+    const match = findDepartment(departments, requested);
+    if (!match) {
+      throw new BadRequestException(
+        'Choose a department from the company settings',
+      );
+    }
+    return match;
   }
 
   private assertCanManageAdminAccess(actor: JwtPayload) {

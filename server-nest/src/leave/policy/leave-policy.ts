@@ -20,4 +20,10 @@ export const EGYPT_LEAVE_POLICY: LeavePolicy = {
   weekendDays: [5, 6],
 };
 
-export const LEAVE_POLICY = Symbol('LEAVE_POLICY');
+/** The statutory policy with the company's own weekend days. */
+export function leavePolicyFrom(company: {
+  weekendDays: readonly number[];
+}): LeavePolicy {
+  return { ...EGYPT_LEAVE_POLICY, weekendDays: [...company.weekendDays] };
+}
+

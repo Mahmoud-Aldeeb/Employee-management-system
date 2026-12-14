@@ -17,6 +17,7 @@ export class DashboardService {
     return user.role === Role.ADMIN
       ? this.admin.getDashboard(
           hasPermission(user, AdminPermission.VIEW_SALARIES),
+          user.email,
         )
       : this.employee.getDashboard(user.id);
   }

@@ -1,6 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, Matches } from 'class-validator';
-import { DEPARTMENTS } from '../../common/constants/departments.js';
+import { IsOptional, IsString, Matches } from 'class-validator';
 
 export class TeamCalendarQueryDto {
   @ApiPropertyOptional({
@@ -15,10 +14,10 @@ export class TeamCalendarQueryDto {
   month?: string;
 
   @ApiPropertyOptional({
-    enum: [...DEPARTMENTS],
+    example: 'Engineering',
     description: 'Admins only; employees always see their own department',
   })
   @IsOptional()
-  @IsIn(DEPARTMENTS)
+  @IsString()
   department?: string;
 }

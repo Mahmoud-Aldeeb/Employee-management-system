@@ -14,6 +14,7 @@ import { DEMO_EMAIL_PATTERN } from './demo.constants.js';
 import { AuditLog } from '../audit/schemas/audit-log.schema.js';
 import { Notification } from '../notifications/schemas/notification.schema.js';
 import { Workplace } from '../workplaces/schemas/workplace.schema.js';
+import { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 
 @Injectable()
 export class DemoDataStore {
@@ -35,6 +36,8 @@ export class DemoDataStore {
     private readonly notifications: Model<Notification>,
     @InjectModel(Workplace.name)
     private readonly workplaces: Model<Workplace>,
+    @InjectModel(CompanySettings.name)
+    private readonly companySettings: Model<CompanySettings>,
   ) {}
 
   async clear(session: ClientSession) {
@@ -72,6 +75,7 @@ export class DemoDataStore {
     );
 
     await this.workplaces.deleteMany({ isDemo: true }, { session });
+    await this.companySettings.deleteMany({ isDemo: true }, { session });
 
     await this.users.deleteMany({ _id: { $in: userIds } }, { session });
   }
@@ -87,5 +91,6 @@ export class DemoDataStore {
     await this.auditLogs.insertMany(dataset.auditLogs, { session });
     await this.notifications.insertMany(dataset.notifications, { session });
     await this.workplaces.insertMany(dataset.workplaces, { session });
+    await this.companySettings.insertMany(dataset.companySettings, { session });
   }
 }

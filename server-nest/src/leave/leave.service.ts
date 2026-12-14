@@ -130,6 +130,7 @@ export class LeaveService {
 
   async findAll(user: JwtPayload, query: ListLeavesQueryDto) {
     const status = query.status ? { status: query.status } : null;
+    const policy = await this.balances.policyFor(user.email);
 
     if (user.role === Role.ADMIN) {
       const term = query.search?.trim();
@@ -158,7 +159,7 @@ export class LeaveService {
         id: String(leave._id),
         employee: leave.employeeId,
         employeeId: leave.employeeId ? String(leave.employeeId._id) : undefined,
-        days: this.balances.workingDays(leave),
+        days: this.balances.workingDays(leave, policy),
       }));
       return { data, nextCursor, ...(total === undefined ? {} : { total }) };
     }
@@ -184,7 +185,7 @@ export class LeaveService {
       data: rows.map((leave) => ({
         ...leave,
         id: String(leave._id),
-        days: this.balances.workingDays(leave),
+        days: this.balances.workingDays(leave, policy),
       })),
       nextCursor,
       ...(total === undefined ? {} : { total }),

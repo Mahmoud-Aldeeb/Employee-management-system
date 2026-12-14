@@ -38,8 +38,12 @@ export class AdminDashboardService {
     private readonly leaveBalances: LeaveBalanceService,
   ) {}
 
-  async getDashboard(canViewSalaries: boolean): Promise<AdminDashboard> {
+  async getDashboard(
+    canViewSalaries: boolean,
+    viewerEmail: string,
+  ): Promise<AdminDashboard> {
     const today = cairoDay();
+    const policy = await this.leaveBalances.policyFor(viewerEmail);
     const { start: monthStart, end: monthEnd } = cairoMonthRange();
     const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY_MS);
 
@@ -137,7 +141,7 @@ export class AdminDashboardService {
       attendanceTrend: buildAttendanceTrend(trendRows, today, TREND_DAYS),
       departments,
       pendingRequests: pending.map((leave) =>
-        toPendingItem(leave, this.leaveBalances.workingDays(leave)),
+        toPendingItem(leave, this.leaveBalances.workingDays(leave, policy)),
       ),
       whosOut: outToday.map(toWhosOutItem),
     };

@@ -38,6 +38,8 @@ import {
 import type { NotificationContent } from '../notifications/notification.types.js';
 import type { Notification } from '../notifications/schemas/notification.schema.js';
 import type { Workplace } from '../workplaces/schemas/workplace.schema.js';
+import { DEFAULT_COMPANY_SETTINGS } from '../company-settings/company-settings.defaults.js';
+import type { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 
 type WithId<T> = T & { _id: Types.ObjectId };
 
@@ -145,6 +147,19 @@ export interface DemoDataset {
     Pick<
       Workplace,
       'name' | 'latitude' | 'longitude' | 'radiusMeters' | 'isActive' | 'isDemo'
+    >
+  >;
+
+  companySettings: Array<
+    Pick<
+      CompanySettings,
+      | 'companyName'
+      | 'workdayStart'
+      | 'workdayEnd'
+      | 'lateGraceMinutes'
+      | 'weekendDays'
+      | 'departments'
+      | 'isDemo'
     >
   >;
 }
@@ -1262,5 +1277,6 @@ export function buildDemoDataset({
     auditLogs,
     notifications,
     workplaces: DEMO_WORKPLACES,
+    companySettings: [{ ...DEFAULT_COMPANY_SETTINGS, isDemo: true }],
   };
 }

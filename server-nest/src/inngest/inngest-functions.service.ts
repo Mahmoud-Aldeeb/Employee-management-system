@@ -2,11 +2,17 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
+import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
+import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { DayType } from '../common/enums/day-type.enum.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
-import { cairoDay, formatCairoTime } from '../common/utils/cairo-time.js';
+import {
+  cairoDay,
+  cairoMinutesOfDay,
+  formatCairoTime,
+} from '../common/utils/cairo-time.js';
 import { DemoService } from '../demo/demo.service.js';
 import { fullName } from '../employees/employee-name.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
@@ -40,6 +46,7 @@ export class InngestFunctionsService {
     private readonly demo: DemoService,
     private readonly notifications: NotificationPublisher,
     private readonly account: AccountFunctions,
+    private readonly settings: CompanySettingsService,
   ) {}
 
   getFunctions() {
@@ -200,6 +207,11 @@ export class InngestFunctionsService {
       async ({ step }) => {
         const absent = await step.run('find-absent-employees', async () => {
           const today = cairoDay();
+          const settings = await this.settings.get();
+
+          // Nobody is absent on a weekend, or before the workday has started.
+          if (settings.weekendDays.includes(today.getUTCDay())) return [];
+          if (cairoMinutesOfDay() < lateAfterMinutes(settings)) return [];
 
           const [employees, leaves, attendances] = await Promise.all([
             this.employeeModel

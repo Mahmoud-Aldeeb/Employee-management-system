@@ -18,6 +18,7 @@ import { DemoModule } from './demo/demo.module.js';
 import { HealthModule } from './health/health.module.js';
 import { WorkplacesModule } from './workplaces/workplaces.module.js';
 import { AdminAccessModule } from './admin-access/admin-access.module.js';
+import { CompanySettingsModule } from './company-settings/company-settings.module.js';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { AdminAccessModule } from './admin-access/admin-access.module.js';
     NotificationsModule,
     WorkplacesModule,
     AdminAccessModule,
+    CompanySettingsModule,
   ],
 })
 export class AppModule {}

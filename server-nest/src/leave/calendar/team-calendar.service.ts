@@ -1,13 +1,19 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
+import { findDepartment } from '../../company-settings/company-settings.rules.js';
+import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { cairoDay } from '../../common/utils/cairo-time.js';
 import { EmployeesService } from '../../employees/employees.service.js';
 import { TeamCalendarQueryDto } from '../dto/team-calendar-query.dto.js';
-import { LEAVE_POLICY, type LeavePolicy } from '../policy/leave-policy.js';
+import { leavePolicyFrom, type LeavePolicy } from '../policy/leave-policy.js';
 import { LeaveApplication } from '../schemas/leave-application.schema.js';
 import {
   buildTeamCalendar,
@@ -38,12 +44,18 @@ export class TeamCalendarService {
     @InjectModel(LeaveApplication.name)
     private readonly leaveModel: Model<LeaveApplication>,
     private readonly employees: EmployeesService,
-    @Inject(LEAVE_POLICY) private readonly policy: LeavePolicy,
+    private readonly settings: CompanySettingsService,
   ) {}
 
   async getCalendar(user: JwtPayload, query: TeamCalendarQueryDto) {
     const today = cairoDay();
     const month = query.month ?? currentMonthKey(today);
+    const settings = await this.settings.forEmail(user.email);
+    const policy = leavePolicyFrom(settings);
+
+    if (query.department && !findDepartment(settings.departments, query.department)) {
+      throw new BadRequestException('Unknown department');
+    }
 
     if (user.role === Role.ADMIN) {
       const clauses = await this.adminClauses(query.department);
@@ -52,6 +64,7 @@ export class TeamCalendarService {
         today,
         { isAdmin: true, employeeId: null },
         clauses,
+        policy,
       );
     }
 
@@ -67,6 +80,7 @@ export class TeamCalendarService {
       today,
       { isAdmin: false, employeeId: String(employee._id) },
       clauses,
+      policy,
     );
   }
 
@@ -98,6 +112,7 @@ export class TeamCalendarService {
     today: Date,
     viewer: CalendarViewer,
     clauses: VisibilityClause[],
+    policy: LeavePolicy,
   ) {
     const { start, end } = monthRange(month);
 
@@ -137,7 +152,7 @@ export class TeamCalendarService {
       today,
       leaves: calendarLeaves,
       viewer,
-      policy: this.policy,
+      policy,
     });
   }
 }

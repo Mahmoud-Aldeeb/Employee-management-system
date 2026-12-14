@@ -8,12 +8,12 @@ import { LeaveApprovalsService } from './leave-approvals.service.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { LeaveController } from './leave.controller.js';
 import { LeaveService } from './leave.service.js';
-import { EGYPT_LEAVE_POLICY, LEAVE_POLICY } from './policy/leave-policy.js';
 import {
   LeaveApplication,
   LeaveApplicationSchema,
 } from './schemas/leave-application.schema.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
 
 @Module({
   imports: [
@@ -23,6 +23,7 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     EmployeesModule,
     InngestModule,
     NotificationsModule,
+    CompanySettingsModule,
   ],
   controllers: [LeaveController, TeamCalendarController],
   providers: [
@@ -30,7 +31,6 @@ import { NotificationsModule } from '../notifications/notifications.module.js';
     LeaveApprovalsService,
     LeaveBalanceService,
     TeamCalendarService,
-    { provide: LEAVE_POLICY, useValue: EGYPT_LEAVE_POLICY },
   ],
   exports: [LeaveBalanceService],
 })

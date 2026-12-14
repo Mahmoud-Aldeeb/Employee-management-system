@@ -3,10 +3,27 @@ import type { DayType } from '../../common/enums/day-type.enum.js';
 import { CorrectionType } from '../../common/enums/correction-type.enum.js';
 import { cairoDay, cairoDayStart } from '../../common/utils/cairo-time.js';
 import { EGYPT_LEAVE_POLICY } from '../../leave/policy/leave-policy.js';
-import { dayTypeFor, hoursBetween, statusFor } from '../attendance-rules.js';
+import {
+  dayTypeFor,
+  hoursBetween,
+  LATE_AFTER_MINUTES,
+  statusFor,
+} from '../attendance-rules.js';
 
 export const CORRECTION_WINDOW_DAYS = 14;
 export const MAX_SHIFT_HOURS = 16;
+
+/** The company rules a correction is checked against. */
+export interface WorkdayRules {
+  weekendDays: readonly number[];
+  lateAfterMinutes: number;
+}
+
+/** Used when no company settings record can be read. */
+export const DEFAULT_WORKDAY_RULES: WorkdayRules = {
+  weekendDays: EGYPT_LEAVE_POLICY.weekendDays,
+  lateAfterMinutes: LATE_AFTER_MINUTES,
+};
 
 const DAY_MS = 86_400_000;
 
@@ -40,14 +57,14 @@ export function cairoInstant(date: Date, time: string) {
   return new Date(cairoDayStart(date).getTime() + (hours * 60 + minutes) * 60_000);
 }
 
-function findDayProblem(date: Date, today: Date) {
+function findDayProblem(date: Date, today: Date, workday: WorkdayRules) {
   if (date.getTime() > today.getTime()) {
     return 'You cannot correct a day that has not happened yet';
   }
   if ((today.getTime() - date.getTime()) / DAY_MS > CORRECTION_WINDOW_DAYS) {
     return `Corrections are limited to the last ${CORRECTION_WINDOW_DAYS} days`;
   }
-  if (EGYPT_LEAVE_POLICY.weekendDays.includes(date.getUTCDay())) {
+  if (workday.weekendDays.includes(date.getUTCDay())) {
     return 'This day is a weekend';
   }
   return null;
@@ -57,6 +74,7 @@ function finalize(
   checkIn: Date,
   checkOut: Date | null,
   date: Date,
+  workday: WorkdayRules,
 ): CorrectionPlan {
   const onTheDay = (instant: Date) =>
     cairoDay(instant).getTime() === date.getTime();
@@ -70,7 +88,7 @@ function finalize(
       fields: {
         checkIn,
         checkOut: null,
-        status: statusFor(checkIn),
+        status: statusFor(checkIn, workday.lateAfterMinutes),
         workingHours: null,
         dayType: null,
       },
@@ -90,7 +108,7 @@ function finalize(
     fields: {
       checkIn,
       checkOut,
-      status: statusFor(checkIn),
+      status: statusFor(checkIn, workday.lateAfterMinutes),
       workingHours: hours,
       dayType: dayTypeFor(hours),
     },
@@ -101,8 +119,9 @@ export function planCorrection(
   input: CorrectionInput,
   existing: DayRecord | null,
   today: Date,
+  workday: WorkdayRules = DEFAULT_WORKDAY_RULES,
 ): CorrectionPlan {
-  const dayProblem = findDayProblem(input.date, today);
+  const dayProblem = findDayProblem(input.date, today, workday);
   if (dayProblem) return fail(dayProblem);
 
   const isPast = input.date.getTime() < today.getTime();
@@ -117,7 +136,7 @@ export function planCorrection(
         return fail('This day already has a check-out');
       }
       if (!input.checkOut) return fail('Enter the time you left');
-      return finalize(existing.checkIn, input.checkOut, input.date);
+      return finalize(existing.checkIn, input.checkOut, input.date, workday);
     }
     case CorrectionType.MISSING_CHECK_IN:
     case CorrectionType.LOCATION_FAILED: {
@@ -126,7 +145,7 @@ export function planCorrection(
       }
       if (!input.checkIn) return fail('Enter the time you arrived');
       if (!input.checkOut && isPast) return fail('Enter the time you left');
-      return finalize(input.checkIn, input.checkOut, input.date);
+      return finalize(input.checkIn, input.checkOut, input.date, workday);
     }
     case CorrectionType.WRONG_TIME: {
       if (!existing?.checkIn) {
@@ -137,7 +156,12 @@ export function planCorrection(
       }
       const checkOut = input.checkOut ?? existing.checkOut;
       if (!checkOut && isPast) return fail('Enter the time you left');
-      return finalize(input.checkIn ?? existing.checkIn, checkOut, input.date);
+      return finalize(
+        input.checkIn ?? existing.checkIn,
+        checkOut,
+        input.date,
+        workday,
+      );
     }
   }
 }

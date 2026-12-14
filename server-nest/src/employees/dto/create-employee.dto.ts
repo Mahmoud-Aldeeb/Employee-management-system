@@ -4,7 +4,6 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
-  IsIn,
   IsNotEmpty,
   IsNumber,
   IsOptional,
@@ -15,7 +14,6 @@ import {
   IsBoolean,
   IsMongoId,
 } from 'class-validator';
-import { DEPARTMENTS } from '../../common/constants/departments.js';
 import { Role } from '../../common/enums/role.enum.js';
 
 export class CreateEmployeeDto {
@@ -43,9 +41,14 @@ export class CreateEmployeeDto {
   @IsNotEmpty()
   position!: string;
 
-  @ApiPropertyOptional({ enum: [...DEPARTMENTS], default: 'Engineering' })
+  @ApiPropertyOptional({
+    example: 'Engineering',
+    description:
+      'One of the departments in the company settings; the first one by default',
+  })
   @IsOptional()
-  @IsIn(DEPARTMENTS)
+  @IsString()
+  @MaxLength(60)
   department?: string;
 
   @ApiPropertyOptional({ type: Number, minimum: 0, example: 5000, default: 0 })

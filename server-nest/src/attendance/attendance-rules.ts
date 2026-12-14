@@ -2,12 +2,16 @@ import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { DayType } from '../common/enums/day-type.enum.js';
 import { cairoMinutesOfDay } from '../common/utils/cairo-time.js';
 
+/** Fallback for a company with no settings record yet: 9:00, no grace. */
 export const LATE_AFTER_MINUTES = 9 * 60;
 
 const HOUR_MS = 3_600_000;
 
-export function statusFor(checkIn: Date) {
-  return cairoMinutesOfDay(checkIn) > LATE_AFTER_MINUTES
+export function statusFor(
+  checkIn: Date,
+  lateAfterMinutes: number = LATE_AFTER_MINUTES,
+) {
+  return cairoMinutesOfDay(checkIn) > lateAfterMinutes
     ? AttendanceStatus.LATE
     : AttendanceStatus.PRESENT;
 }
