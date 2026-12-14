@@ -4,7 +4,7 @@ export const envValidation = Joi.object({
   NODE_ENV: Joi.string()
     .valid('development', 'production', 'test')
     .default('development'),
-  PORT: Joi.number().default(5050),
+  PORT: Joi.number().default(4000),
   MONGODB_URL: Joi.string().required(),
   JWT_SECRET: Joi.string().min(32).required(),
   CLIENT_URL: Joi.string().uri().required(),

@@ -27,7 +27,7 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 
 ## Features
 
-- **Role-based portals:** admin and employee, enforced in the UI and again by the API
+- **Role-based access:** one sign-in page for everyone; the account's role decides whether the dashboard opens as an admin or an employee, and admin routes are enforced again by the API
 - **Employees:** create, edit and soft-delete with a linked login account, department filter, search, CSV export
 - **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
 - **Leave:** requests with validation, admin approval workflow, history and balances per type
@@ -112,7 +112,7 @@ cd server-nest
 cp .env.example .env        # fill in the values
 npm install
 npm run seed                # creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD
-npm run start:dev
+npm run start:dev           # listens on http://localhost:4000
 
 # Web (second terminal)
 cd web
@@ -121,7 +121,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000.
+Open http://localhost:3000. The API listens on **port 4000** (the `PORT` variable in `server-nest/.env`, defaulting to 4000 when it is not set); the web app runs on 3000 and proxies `/api/*` to the API, so the browser only talks to port 3000.
 
 ## Live demo and API docs
 
@@ -141,6 +141,7 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 
 | App         | Variable                                                           | Purpose                                                                                                                                           |
 | ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| server-nest | `PORT`                                                             | Port the API listens on. Defaults to 4000, which is the port the web app and `docker-compose.yml` expect                                                           |
 | server-nest | `MONGODB_URL`                                                      | MongoDB connection string                                                                                                                         |
 | server-nest | `JWT_SECRET`, `JWT_REFRESH_SECRET`                                 | Token signing secrets (32+ characters)                                                                                                            |
 | server-nest | `CLIENT_URL`                                                       | Frontend origin                                                                                                                                   |
