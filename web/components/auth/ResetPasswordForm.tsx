@@ -63,12 +63,9 @@ export default function ResetPasswordForm({ mode }: { mode: Mode }) {
 
   const onSubmit = handleSubmit(async ({ newPassword }) => {
     try {
-      const portal = await resetPassword.mutateAsync({
-        token: token ?? '',
-        newPassword,
-      });
+      await resetPassword.mutateAsync({ token: token ?? '', newPassword });
       toast.success(copy.done);
-      router.replace(`/login/${portal}`);
+      router.replace('/login');
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 400) {
         setLinkError(getErrorMessage(error));

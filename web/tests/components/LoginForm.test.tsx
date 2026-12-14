@@ -14,11 +14,7 @@ function renderForm() {
 
   return renderWithClient(
     <>
-      <LoginForm
-        portal="admin"
-        title="Admin Portal"
-        subtitle="Sign in to manage the organization"
-      />
+      <LoginForm />
       <Toaster />
     </>,
   );
@@ -31,13 +27,13 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('LoginForm', () => {
-  it('renders the portal text and both fields', () => {
+  it('renders both fields and the sign in button', () => {
     renderForm();
 
-    expect(screen.getByRole('heading', { name: 'Admin Portal' })).toBeInTheDocument();
-    expect(screen.getByText('Sign in to manage the organization')).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toBeInTheDocument();
     expect(screen.getByLabelText('Password')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.queryByText(/portal/i)).not.toBeInTheDocument();
   });
 
   it('shows validation messages without calling the API', async () => {
@@ -63,7 +59,7 @@ describe('LoginForm', () => {
     expect(screen.getByRole('button', { name: 'Hide password' })).toBeInTheDocument();
   });
 
-  it('sends the portal role and redirects to the dashboard on success', async () => {
+  it('sends the credentials only and redirects to the dashboard on success', async () => {
     const user = userEvent.setup();
     let body: unknown;
     server.use(
@@ -80,7 +76,6 @@ describe('LoginForm', () => {
     expect(body).toEqual({
       email: 'admin@test.local',
       password: 'Secret#123',
-      role_type: 'admin',
     });
   });
 

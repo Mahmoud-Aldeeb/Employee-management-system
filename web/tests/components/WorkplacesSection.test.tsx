@@ -69,7 +69,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('adds a location', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let body: unknown;
     server.use(
       serveList([]),
@@ -94,7 +94,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('validates the fields before sending anything', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     server.use(serveList([]));
     renderSection();
     const dialog = await openAddDialog(user);
@@ -115,7 +115,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('fills the position from the device and links to the map', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubPosition({ latitude: 30.0444, longitude: 31.2357, accuracy: 12, timestamp: 1_700_000_000_000 });
     server.use(serveList([]));
     renderSection();
@@ -134,7 +134,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('suggests a phone when the reading is coarse', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubPosition({ latitude: 30.0444, longitude: 31.2357, accuracy: 120, timestamp: 1_700_000_000_000 });
     server.use(serveList([]));
     renderSection();
@@ -146,7 +146,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('explains when the device refuses to share its location', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     stubPositionError(1);
     server.use(serveList([]));
     renderSection();
@@ -159,7 +159,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('switches a location off', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let body: unknown;
     server.use(
       serveList([office]),
@@ -176,7 +176,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('edits a location', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let body: unknown;
     server.use(
       serveList([office]),
@@ -201,7 +201,7 @@ describe('WorkplacesSection', () => {
   });
 
   it('deletes a location only after confirmation', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const deleted: string[] = [];
     server.use(
       serveList([office]),

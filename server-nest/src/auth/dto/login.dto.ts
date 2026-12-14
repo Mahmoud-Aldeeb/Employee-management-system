@@ -19,7 +19,9 @@ export class LoginDto {
 
   @ApiPropertyOptional({
     enum: ['admin', 'employee'],
-    description: 'Rejects the login when the account has a different role',
+    deprecated: true,
+    description:
+      'Ignored. Kept only so clients that still send the old door selector are not rejected; the role comes from the account',
   })
   @IsOptional()
   @IsIn(['admin', 'employee'])

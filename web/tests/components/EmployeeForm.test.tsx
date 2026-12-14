@@ -105,7 +105,7 @@ function serveCreate(
 
 describe('EmployeeForm', () => {
   it('shows every required-field message on an empty submit', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderForm();
     await screen.findByLabelText(INVITE_LABEL);
 
@@ -125,7 +125,7 @@ describe('EmployeeForm', () => {
   });
 
   it('invites the employee by default and sends no password', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const capture: { body?: unknown } = {};
     server.use(serveCreate('QUEUED', capture));
     const onSuccess = renderForm();
@@ -142,7 +142,7 @@ describe('EmployeeForm', () => {
   });
 
   it('creates an employee with a password when the invitation is switched off', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const capture: { body?: unknown } = {};
     server.use(serveCreate('NOT_REQUIRED', capture));
     const onSuccess = renderForm();
@@ -158,7 +158,7 @@ describe('EmployeeForm', () => {
   });
 
   it('requires a password once the invitation is switched off', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderForm();
 
     await user.click(await screen.findByLabelText(INVITE_LABEL));
@@ -168,7 +168,7 @@ describe('EmployeeForm', () => {
   });
 
   it('warns when the invitation could not be sent', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     server.use(serveCreate('FAILED'));
     const onSuccess = renderForm();
     await screen.findByLabelText(INVITE_LABEL);
@@ -181,7 +181,7 @@ describe('EmployeeForm', () => {
   });
 
   it('asks for a password and hides the invitation option in demo mode', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let asked = false;
     server.use(
       http.get('/api/demo/status', () => {
@@ -199,7 +199,7 @@ describe('EmployeeForm', () => {
   });
 
   it('updates an employee without sending an empty password', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let body: unknown;
     server.use(
       http.put('/api/employees/e1', async ({ request }) => {
@@ -235,7 +235,7 @@ describe('EmployeeForm', () => {
   });
 
   it('rejects a new password that is too short when editing', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderForm(existing);
 
     await user.type(screen.getByLabelText('Change Password'), 'short');
@@ -245,7 +245,7 @@ describe('EmployeeForm', () => {
   });
 
   it('sends the exemption when the employee may check in from anywhere', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const capture: { body?: unknown } = {};
     server.use(serveCreate('QUEUED', capture));
     const onSuccess = renderForm();
@@ -266,7 +266,7 @@ describe('EmployeeForm', () => {
   });
 
   it('sends the chosen manager when creating an employee', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const capture: { body?: unknown } = {};
     server.use(serveCreate('QUEUED', capture));
     const onSuccess = renderForm(undefined, [bossEntry]);
@@ -290,7 +290,7 @@ describe('EmployeeForm', () => {
   });
 
   it('clears the manager when none is selected', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     let body: unknown;
     server.use(
       http.put('/api/employees/e1', async ({ request }) => {
@@ -309,7 +309,7 @@ describe('EmployeeForm', () => {
   });
 
   it('hides the manager field for admin accounts', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderForm(existing, [bossEntry]);
 
     await user.selectOptions(screen.getByLabelText('System Role'), 'ADMIN');

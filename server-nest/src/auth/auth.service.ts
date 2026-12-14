@@ -44,14 +44,12 @@ export class AuthService {
     const valid = user
       ? await bcrypt.compare(dto.password, user.password)
       : false;
+    // One answer for a wrong password and for an email that has no account, so
+    // the response never says whether the address exists. The account role is
+    // not checked here either: a mismatch used to answer 403 and confirm a
+    // correct password. What a signed-in account may do is decided per route.
     if (!user || !valid) {
       throw new UnauthorizedException('Invalid email or password');
-    }
-    if (dto.role_type === 'admin' && user.role !== Role.ADMIN) {
-      throw new ForbiddenException('Not authorized as admin');
-    }
-    if (dto.role_type === 'employee' && user.role !== Role.EMPLOYEE) {
-      throw new ForbiddenException('Not authorized as employee');
     }
 
     const identity = { id: user.id, email: user.email, role: user.role };

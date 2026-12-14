@@ -82,11 +82,22 @@ describe('Auth', () => {
     expect(res.body.error).toContain('email must be an email');
   });
 
-  it('rejects an employee trying to log in through the admin portal', async () => {
+  it('signs an employee in through the old admin door without revealing the account role', async () => {
     const res = await loginRaw({ ...EMPLOYEE, role_type: 'admin' });
 
-    expect(res.status).toBe(403);
-    expect(res.body.error).toBe('Not authorized as admin');
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({ email: EMPLOYEE.email, role: 'EMPLOYEE' });
+  });
+
+  it('answers a wrong password for an employee the same way as for an unknown email', async () => {
+    const res = await loginRaw({
+      email: EMPLOYEE.email,
+      password: 'wrong-password',
+      role_type: 'admin',
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Invalid email or password');
   });
 
   it('protects the session endpoint and returns the user after login', async () => {

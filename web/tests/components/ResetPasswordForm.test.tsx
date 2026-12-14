@@ -54,7 +54,7 @@ describe('ResetPasswordForm', () => {
     expect(await screen.findByText('Use at least 8 characters')).toBeInTheDocument();
   });
 
-  it('sets the password with the token and opens the right portal', async () => {
+  it('sets the password with the token and returns to the sign in page', async () => {
     const user = userEvent.setup();
     let body: unknown;
     server.use(
@@ -68,7 +68,7 @@ describe('ResetPasswordForm', () => {
     await user.type(screen.getByLabelText('New password'), 'Chosen#12345');
     await user.click(screen.getByRole('button', { name: 'Set password' }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login/employee'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
     expect(body).toEqual({ token: 'tok-123', newPassword: 'Chosen#12345' });
   });
 

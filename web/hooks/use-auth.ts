@@ -19,7 +19,6 @@ interface SessionResponse {
 interface LoginVariables {
   email: string;
   password: string;
-  portal: PortalRole;
 }
 
 async function fetchSession() {
@@ -57,11 +56,10 @@ export function useLogin() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ email, password, portal }: LoginVariables) => {
+    mutationFn: async ({ email, password }: LoginVariables) => {
       const { data } = await api.post<SessionResponse>("/auth/login", {
         email,
         password,
-        role_type: portal,
       });
       return data.user;
     },

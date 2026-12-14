@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { BASE_URL, ADMIN } from "./constants";
 
 async function signInAsAdmin(page: import("@playwright/test").Page) {
-  await page.goto("/login/admin");
+  await page.goto("/login");
   await page.getByLabel("Email address").fill(ADMIN.email);
   await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByRole("button", { name: "Sign in" }).click();
@@ -21,13 +21,13 @@ test.describe("authentication", () => {
   });
 
   test("shows an error for a wrong password", async ({ page }) => {
-    await page.goto("/login/admin");
+    await page.goto("/login");
     await page.getByLabel("Email address").fill(ADMIN.email);
     await page.getByLabel("Password", { exact: true }).fill("not-the-password");
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await expect(page.getByText("Invalid email or password")).toBeVisible();
-    await expect(page).toHaveURL(/\/login\/admin$/);
+    await expect(page).toHaveURL(/\/login$/);
   });
 
   test("signs the admin in, keeps the session across reloads and signs out", async ({
