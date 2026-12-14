@@ -98,3 +98,35 @@ export function decideApproval(
     currentApproverId: next?.approverId ?? null,
   };
 }
+
+/**
+ * Closes a chain with one decision from someone outside it, such as an admin.
+ * The step that was waiting carries the decision and the name of who made it;
+ * the steps after it are dropped, because the chain never reached them.
+ */
+export function forceApproval(
+  steps: readonly ApprovalStepData[],
+  decision: ApprovalDecision,
+  note: string | null,
+  now: Date,
+  decidedBy: string,
+): ApprovalState {
+  const waitingIndex = steps.findIndex(
+    (step) => step.status === LeaveStatus.PENDING,
+  );
+  if (waitingIndex === -1) throw new Error('No step is waiting for a decision');
+
+  const decided = steps.slice(0, waitingIndex + 1).map((step, index) =>
+    index === waitingIndex
+      ? {
+          ...step,
+          approverName: decidedBy,
+          status: decision,
+          decidedAt: now,
+          note,
+        }
+      : step,
+  );
+
+  return { steps: decided, status: decision, currentApproverId: null };
+}

@@ -21,7 +21,9 @@ import { CreateLeaveDto } from './dto/create-leave.dto.js';
 import { LeaveBalanceQueryDto } from './dto/leave-balance-query.dto.js';
 import { ListLeavesQueryDto } from './dto/list-leaves-query.dto.js';
 import { DecideLeaveDto } from './dto/decide-leave.dto.js';
+import { RequestCancellationDto } from './dto/request-cancellation.dto.js';
 import { LeaveApprovalsService } from './leave-approvals.service.js';
+import { LeaveCancellationsService } from './leave-cancellations.service.js';
 import { LeaveService } from './leave.service.js';
 
 @ApiTags('Leave')
@@ -32,6 +34,7 @@ export class LeaveController {
   constructor(
     private readonly leave: LeaveService,
     private readonly approvals: LeaveApprovalsService,
+    private readonly cancellations: LeaveCancellationsService,
   ) {}
 
   @Post()
@@ -84,6 +87,45 @@ export class LeaveController {
     @Query() query: PageQueryDto,
   ) {
     return this.approvals.list(user, query);
+  }
+
+  @Post(':id/withdraw')
+  @ApiOperation({
+    summary:
+      'Take back a leave request that is still waiting for approval (employee)',
+  })
+  withdraw(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: RequestCancellationDto,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.cancellations.withdraw(id, dto, actor);
+  }
+
+  @Post(':id/cancellation')
+  @ApiOperation({
+    summary:
+      'Ask for an approved leave to be cancelled; the managers who approve leave decide (employee)',
+  })
+  requestCancellation(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: RequestCancellationDto,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.cancellations.request(id, dto, actor);
+  }
+
+  @Patch(':id/cancellation')
+  @ApiOperation({
+    summary:
+      'Approve or reject a leave cancellation: the manager it waits for, or an admin (employee or admin)',
+  })
+  decideCancellation(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @Body() dto: DecideLeaveDto,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.cancellations.decide(id, dto, actor);
   }
 
   @Patch(':id')

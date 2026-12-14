@@ -1,0 +1,306 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
+import type { ReadStream } from 'fs';
+import { AuditService } from '../audit/audit.service.js';
+import { describeValues } from '../audit/audit-diff.js';
+import { AuditAction } from '../audit/audit.types.js';
+import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import { DocumentType } from '../common/enums/document-type.enum.js';
+import { Role } from '../common/enums/role.enum.js';
+import { isDemoEmail } from '../demo/demo.constants.js';
+import { fullName } from '../employees/employee-name.js';
+import { EmployeesService } from '../employees/employees.service.js';
+import type { UploadDocumentDto } from './dto/upload-document.dto.js';
+import {
+  documentProblem,
+  MAX_DOCUMENTS_PER_EMPLOYEE,
+  safeOriginalName,
+  sniffDocumentType,
+  storedNameFor,
+  type UploadedDocument,
+} from './document-rules.js';
+import { DocumentStorageService } from './document-storage.service.js';
+import { EmployeeDocument } from './schemas/employee-document.schema.js';
+
+export interface DocumentView {
+  id: string;
+  employeeId: string;
+  type: DocumentType;
+  title: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: Date;
+  downloadUrl: string;
+}
+
+export interface DocumentFile {
+  stream: ReadStream;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+}
+
+interface StoredDocument {
+  _id: unknown;
+  employeeId: unknown;
+  type: DocumentType;
+  title: string;
+  originalName: string;
+  storedName: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: Date;
+}
+
+/**
+ * Files attached to an employee record: contracts, IDs, certificates. Only the
+ * admins who manage that employee can list, upload or delete them; the
+ * employee sees and downloads their own. Nothing is ever served from a public
+ * URL: every byte goes through a signed-in request that passes these checks.
+ */
+@Injectable()
+export class DocumentsService {
+  private readonly logger = new Logger(DocumentsService.name);
+
+  constructor(
+    @InjectModel(EmployeeDocument.name)
+    private readonly documentModel: Model<EmployeeDocument>,
+    private readonly employees: EmployeesService,
+    private readonly storage: DocumentStorageService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** The documents of one employee, for an admin or for that employee. */
+  async listForEmployee(employeeId: string, actor: JwtPayload) {
+    const employee = await this.employees.findById(employeeId);
+    if (!employee) throw new NotFoundException('Employee not found');
+
+    const isAdmin = actor.role === Role.ADMIN;
+    if (!isAdmin && !(await this.ownsEmployee(employeeId, actor))) {
+      throw new ForbiddenException(
+        'You can only see the documents of your own record',
+      );
+    }
+
+    return this.listOf(employeeId, (documentId) =>
+      `/employees/${employeeId}/documents/${documentId}/file`,
+    );
+  }
+
+  /** The documents of the signed-in employee. */
+  async listMine(actor: JwtPayload) {
+    const employeeId = await this.ownEmployeeId(actor);
+    if (!employeeId) throw new NotFoundException('Employee not found');
+
+    return this.listOf(employeeId, (documentId) =>
+      `/documents/mine/${documentId}/file`,
+    );
+  }
+
+  async upload(
+    employeeId: string,
+    dto: UploadDocumentDto,
+    file: UploadedDocument | undefined,
+    actor: JwtPayload,
+  ) {
+    if (isDemoEmail(actor.email)) {
+      throw new BadRequestException('Documents cannot be uploaded in the demo');
+    }
+    if (!file) throw new BadRequestException('Choose a file to upload');
+
+    const employee = await this.employees.findById(employeeId);
+    if (!employee) throw new NotFoundException('Employee not found');
+    if (employee.isDeleted) {
+      throw new BadRequestException('This employee is deactivated');
+    }
+
+    const problem = documentProblem(file);
+    if (problem) throw new BadRequestException(problem);
+
+    const count = await this.documentModel
+      .countDocuments({ employeeId: employee._id })
+      .exec();
+    if (count >= MAX_DOCUMENTS_PER_EMPLOYEE) {
+      throw new BadRequestException(
+        `An employee can have at most ${MAX_DOCUMENTS_PER_EMPLOYEE} documents. Delete one first.`,
+      );
+    }
+
+    const mimeType = sniffDocumentType(file.buffer)!;
+    const storedName = storedNameFor(mimeType);
+    const originalName = safeOriginalName(file.originalname);
+    await this.storage.save(storedName, file.buffer);
+
+    let created: StoredDocument;
+    try {
+      const [document] = await this.documentModel.create([
+        {
+          employeeId: employee._id,
+          type: dto.type,
+          title: dto.title ?? '',
+          originalName,
+          storedName,
+          mimeType,
+          sizeBytes: file.size,
+          uploadedById: actor.id,
+        },
+      ]);
+      created = document.toObject() as StoredDocument;
+    } catch (error) {
+      await this.storage.remove(storedName).catch(() => undefined);
+      throw error;
+    }
+
+    await this.audit.recordBestEffort({
+      action: AuditAction.DOCUMENT_UPLOADED,
+      actor,
+      targetId: employee._id,
+      targetLabel: fullName(employee),
+      changes: describeValues({
+        document: originalName,
+        type: dto.type,
+        sizeKb: Math.round(file.size / 1024),
+      }),
+    });
+
+    return {
+      success: true,
+      data: this.toView(
+        created,
+        `/employees/${employeeId}/documents/${String(created._id)}/file`,
+      ),
+    };
+  }
+
+  async fileForEmployee(
+    employeeId: string,
+    documentId: string,
+    actor: JwtPayload,
+  ): Promise<DocumentFile> {
+    const isAdmin = actor.role === Role.ADMIN;
+    if (!isAdmin && !(await this.ownsEmployee(employeeId, actor))) {
+      throw new ForbiddenException(
+        'You can only download the documents of your own record',
+      );
+    }
+
+    return this.fileOf(employeeId, documentId);
+  }
+
+  async fileForMine(
+    documentId: string,
+    actor: JwtPayload,
+  ): Promise<DocumentFile> {
+    const employeeId = await this.ownEmployeeId(actor);
+    if (!employeeId) throw new NotFoundException('Employee not found');
+
+    return this.fileOf(employeeId, documentId);
+  }
+
+  async remove(employeeId: string, documentId: string, actor: JwtPayload) {
+    if (isDemoEmail(actor.email)) {
+      throw new BadRequestException('Documents cannot be deleted in the demo');
+    }
+
+    const employee = await this.employees.findById(employeeId);
+    if (!employee) throw new NotFoundException('Employee not found');
+
+    const document = await this.documentModel
+      .findOne({ _id: documentId, employeeId: employee._id })
+      .lean()
+      .exec();
+    if (!document) throw new NotFoundException('Document not found');
+
+    await this.documentModel.deleteOne({ _id: document._id }).exec();
+    try {
+      await this.storage.remove(document.storedName);
+    } catch (error) {
+      this.logger.warn(
+        `Document ${String(document._id)} was removed from the database but its file was not: ${String(error)}`,
+      );
+    }
+
+    await this.audit.recordBestEffort({
+      action: AuditAction.DOCUMENT_DELETED,
+      actor,
+      targetId: employee._id,
+      targetLabel: fullName(employee),
+      changes: describeValues({
+        document: document.originalName,
+        type: document.type,
+      }),
+    });
+
+    return { success: true };
+  }
+
+  private async listOf(
+    employeeId: string,
+    downloadUrl: (documentId: string) => string,
+  ): Promise<{ data: DocumentView[] }> {
+    const documents = await this.documentModel
+      .find({ employeeId })
+      .sort({ createdAt: -1, _id: -1 })
+      .lean()
+      .exec();
+
+    return {
+      data: documents.map((document) =>
+        this.toView(document as StoredDocument, downloadUrl(String(document._id))),
+      ),
+    };
+  }
+
+  private async fileOf(
+    employeeId: string,
+    documentId: string,
+  ): Promise<DocumentFile> {
+    const document = await this.documentModel
+      .findOne({ _id: documentId, employeeId })
+      .lean()
+      .exec();
+    if (!document) throw new NotFoundException('Document not found');
+
+    return {
+      stream: this.storage.open(document.storedName),
+      name: document.originalName,
+      mimeType: document.mimeType,
+      sizeBytes: document.sizeBytes,
+    };
+  }
+
+  private toView(
+    document: StoredDocument,
+    downloadUrl: string,
+  ): DocumentView {
+    return {
+      id: String(document._id),
+      employeeId: String(document.employeeId),
+      type: document.type,
+      title: document.title,
+      name: document.originalName,
+      mimeType: document.mimeType,
+      sizeBytes: document.sizeBytes,
+      createdAt: document.createdAt,
+      downloadUrl,
+    };
+  }
+
+  private async ownEmployeeId(actor: JwtPayload): Promise<string | null> {
+    const employee = await this.employees.findByUserId(actor.id);
+    return employee ? String(employee._id) : null;
+  }
+
+  private async ownsEmployee(employeeId: string, actor: JwtPayload) {
+    const own = await this.ownEmployeeId(actor);
+    return own !== null && own === employeeId;
+  }
+}

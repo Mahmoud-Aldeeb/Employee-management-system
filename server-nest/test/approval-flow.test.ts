@@ -5,6 +5,7 @@ import {
   AUTOMATIC_APPROVER,
   currentStepOf,
   decideApproval,
+  forceApproval,
   openApprovals,
 } from '../src/leave/approval-flow.js';
 
@@ -118,6 +119,64 @@ describe('decideApproval', () => {
 
     expect(() =>
       decideApproval(steps, LeaveStatus.APPROVED, null, LATER),
+    ).toThrow('No step is waiting for a decision');
+  });
+});
+
+describe('forceApproval', () => {
+  const opened = openApprovals(chain, NOW);
+
+  it('closes the chain with the decision of whoever stepped in', () => {
+    const forced = forceApproval(
+      opened.steps,
+      LeaveStatus.APPROVED,
+      'Confirmed by HR',
+      LATER,
+      'admin@ems.test',
+    );
+
+    expect(forced.status).toBe(LeaveStatus.APPROVED);
+    expect(forced.currentApproverId).toBeNull();
+    expect(forced.steps).toHaveLength(1);
+    expect(forced.steps[0]).toMatchObject({
+      level: 1,
+      approverName: 'admin@ems.test',
+      status: LeaveStatus.APPROVED,
+      note: 'Confirmed by HR',
+      decidedAt: LATER,
+    });
+  });
+
+  it('keeps the steps that were already decided', () => {
+    const first = decideApproval(
+      opened.steps,
+      LeaveStatus.APPROVED,
+      null,
+      NOW,
+    );
+    const forced = forceApproval(
+      first.steps,
+      LeaveStatus.REJECTED,
+      null,
+      LATER,
+      'admin@ems.test',
+    );
+
+    expect(forced.status).toBe(LeaveStatus.REJECTED);
+    expect(forced.steps.map((step) => [step.approverName, step.status])).toEqual(
+      [
+        ['Mona', LeaveStatus.APPROVED],
+        ['admin@ems.test', LeaveStatus.REJECTED],
+      ],
+    );
+  });
+
+  it('needs a step that is still waiting', () => {
+    const first = decideApproval(opened.steps, LeaveStatus.APPROVED, null, NOW);
+    const done = decideApproval(first.steps, LeaveStatus.APPROVED, null, LATER);
+
+    expect(() =>
+      forceApproval(done.steps, LeaveStatus.APPROVED, null, LATER, 'admin'),
     ).toThrow('No step is waiting for a decision');
   });
 });

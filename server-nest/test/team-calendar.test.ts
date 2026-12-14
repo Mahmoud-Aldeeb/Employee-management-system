@@ -19,6 +19,7 @@ const leave = (
   department: 'Design',
   type: LeaveType.ANNUAL,
   status: LeaveStatus.APPROVED,
+  cancellationPending: false,
   startDate: day('2026-11-22'),
   endDate: day('2026-11-24'),
   ...overrides,

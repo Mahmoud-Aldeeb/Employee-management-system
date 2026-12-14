@@ -9,6 +9,8 @@ export interface TeamCalendarEntry {
   status: LeaveStatus;
   type: LeaveType | null;
   isMine: boolean;
+  /** A cancellation of this leave is waiting for a manager. */
+  cancellationPending: boolean;
 }
 
 export interface TeamCalendarDay {

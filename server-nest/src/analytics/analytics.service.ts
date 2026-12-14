@@ -147,6 +147,7 @@ export class AnalyticsService {
       [LeaveStatus.PENDING]: 0,
       [LeaveStatus.APPROVED]: 0,
       [LeaveStatus.REJECTED]: 0,
+      [LeaveStatus.CANCELLED]: 0,
     };
     for (const row of leaveBreakdown) {
       if (row._id in leaveStats) leaveStats[row._id as LeaveStatus] = row.count;

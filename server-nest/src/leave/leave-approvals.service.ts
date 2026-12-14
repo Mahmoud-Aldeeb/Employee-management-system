@@ -28,6 +28,7 @@ import { NotificationPublisher } from '../notifications/notification-publisher.s
 import { decideApproval, type ApprovalStepData } from './approval-flow.js';
 import type { DecideLeaveDto } from './dto/decide-leave.dto.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
+import { cancellationView } from './leave-view.js';
 import { formatLeavePeriod } from './leave-period.js';
 import type { ApprovalStep } from './schemas/approval-step.schema.js';
 import { LeaveApplication } from './schemas/leave-application.schema.js';
@@ -149,21 +150,30 @@ export class LeaveApprovalsService {
     if (!me) throw new NotFoundException('Employee not found');
 
     const policy = await this.balances.policyFor(actor.email);
+    const decidedSteps = {
+      $elemMatch: {
+        approverId: me._id,
+        status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
+      },
+    };
     const mine = {
       $or: [
         { status: LeaveStatus.PENDING, currentApproverId: me._id },
         {
-          approvals: {
-            $elemMatch: {
-              approverId: me._id,
-              status: { $in: [LeaveStatus.APPROVED, LeaveStatus.REJECTED] },
-            },
-          },
+          'cancellation.status': LeaveStatus.PENDING,
+          'cancellation.currentApproverId': me._id,
         },
+        { approvals: decidedSteps },
+        { 'cancellation.approvals': decidedSteps },
       ],
     };
+    const waitingOnMe = { currentApproverId: me._id };
+    const waitingCancellation = {
+      'cancellation.status': LeaveStatus.PENDING,
+      'cancellation.currentApproverId': me._id,
+    };
 
-    const [found, waiting] = await Promise.all([
+    const [found, waitingLeaves, waitingCancellations] = await Promise.all([
       this.leaveModel
         .find(allOf(mine, cursorClause('createdAt', query.cursor)))
         .populate<{ employeeId: RequesterRef | null }>(
@@ -174,9 +184,8 @@ export class LeaveApprovalsService {
         .limit(query.limit + 1)
         .lean()
         .exec(),
-      this.leaveModel
-        .countDocuments({ status: LeaveStatus.PENDING, currentApproverId: me._id })
-        .exec(),
+      this.leaveModel.countDocuments(waitingOnMe).exec(),
+      this.leaveModel.countDocuments(waitingCancellation).exec(),
     ]);
     const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
@@ -191,6 +200,7 @@ export class LeaveApprovalsService {
         createdAt: leave.createdAt,
         days: this.balances.workingDays(leave, policy),
         approvals: leave.approvals,
+        cancellation: cancellationView(leave),
         employee: leave.employeeId
           ? {
               id: String(leave.employeeId._id),
@@ -202,9 +212,13 @@ export class LeaveApprovalsService {
         waitingForMe:
           leave.status === LeaveStatus.PENDING &&
           leave.currentApproverId?.equals(me._id) === true,
+        waitingForCancellation:
+          leave.status === LeaveStatus.APPROVED &&
+          leave.cancellation?.status === LeaveStatus.PENDING &&
+          leave.cancellation.currentApproverId?.equals(me._id) === true,
       })),
       nextCursor,
-      waiting,
+      waiting: waitingLeaves + waitingCancellations,
     };
   }
 }

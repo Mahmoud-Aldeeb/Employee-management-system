@@ -19,6 +19,8 @@ export interface CalendarLeave {
   department: string | null;
   type: LeaveType;
   status: LeaveStatus;
+  /** The employee asked to cancel this leave and a manager has not decided. */
+  cancellationPending: boolean;
   startDate: Date;
   endDate: Date;
 }
@@ -63,7 +65,12 @@ export function shiftMonth(month: string, delta: number) {
 }
 
 function canSee(leave: CalendarLeave, viewer: CalendarViewer) {
-  if (leave.status === LeaveStatus.REJECTED) return false;
+  if (
+    leave.status === LeaveStatus.REJECTED ||
+    leave.status === LeaveStatus.CANCELLED
+  ) {
+    return false;
+  }
   if (viewer.isAdmin) return true;
 
   return (
@@ -87,6 +94,7 @@ function toEntry(
     status: leave.status,
     type: viewer.isAdmin || isMine ? leave.type : null,
     isMine,
+    cancellationPending: leave.cancellationPending,
   };
 }
 

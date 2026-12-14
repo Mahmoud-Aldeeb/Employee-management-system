@@ -20,6 +20,7 @@ import { WorkplacesModule } from './workplaces/workplaces.module.js';
 import { AdminAccessModule } from './admin-access/admin-access.module.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
 import { CompanySettingsModule } from './company-settings/company-settings.module.js';
+import { DocumentsModule } from './documents/documents.module.js';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { CompanySettingsModule } from './company-settings/company-settings.modul
     AdminAccessModule,
     CompanySettingsModule,
     HolidaysModule,
+    DocumentsModule,
   ],
 })
 export class AppModule {}

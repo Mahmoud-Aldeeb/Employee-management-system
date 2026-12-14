@@ -30,6 +30,11 @@ import { CreateLeaveDto } from './dto/create-leave.dto.js';
 import { ListLeavesQueryDto } from './dto/list-leaves-query.dto.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { formatLeavePeriod } from './leave-period.js';
+import {
+  canRequestCancellation,
+  canWithdraw,
+  cancellationView,
+} from './leave-view.js';
 import { startOfUtcDay } from './policy/leave-calendar.js';
 import { LeaveApplication } from './schemas/leave-application.schema.js';
 
@@ -154,12 +159,22 @@ export class LeaveService {
       ]);
       const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
+      const today = cairoDay();
       const data = rows.map((leave) => ({
         ...leave,
         id: String(leave._id),
         employee: leave.employeeId,
         employeeId: leave.employeeId ? String(leave.employeeId._id) : undefined,
         days: this.balances.workingDays(leave, policy),
+        cancellation: cancellationView(leave),
+        canDecideCancellation:
+          leave.cancellation?.status === LeaveStatus.PENDING,
+        canWithdraw: canWithdraw(leave, user.employeeId),
+        canRequestCancellation: canRequestCancellation(
+          leave,
+          user.employeeId,
+          today,
+        ),
       }));
       return { data, nextCursor, ...(total === undefined ? {} : { total }) };
     }
@@ -181,11 +196,18 @@ export class LeaveService {
     ]);
     const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
+    const today = cairoDay();
+    const ownId = String(employee._id);
+
     return {
       data: rows.map((leave) => ({
         ...leave,
         id: String(leave._id),
         days: this.balances.workingDays(leave, policy),
+        cancellation: cancellationView(leave),
+        canWithdraw: canWithdraw(leave, ownId),
+        canRequestCancellation: canRequestCancellation(leave, ownId, today),
+        canDecideCancellation: false,
       })),
       nextCursor,
       ...(total === undefined ? {} : { total }),

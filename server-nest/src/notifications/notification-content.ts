@@ -16,6 +16,10 @@ const DECISIONS: Record<LeaveStatus, { title: string; outcome: string }> = {
     title: 'Leave reopened',
     outcome: 'is pending again',
   },
+  [LeaveStatus.CANCELLED]: {
+    title: 'Leave cancelled',
+    outcome: 'was cancelled',
+  },
 };
 
 export function leaveRequestedContent({
@@ -53,6 +57,49 @@ export function leaveReminderContent(
     type: NotificationType.LEAVE_REMINDER,
     title: 'Leave request waiting',
     message: `${employeeName}'s request has been pending for 24 hours.`,
+    link: '/leave',
+  };
+}
+
+export function leaveWithdrawnContent({
+  employeeName,
+  leaveType,
+  period,
+}: LeaveSummary & { employeeName: string }): NotificationContent {
+  return {
+    type: NotificationType.LEAVE_WITHDRAWN,
+    title: 'Leave request withdrawn',
+    message: `${employeeName} withdrew their ${leaveType.toLowerCase()} leave (${period}).`,
+    link: '/leave',
+  };
+}
+
+export function leaveCancellationRequestedContent({
+  employeeName,
+  leaveType,
+  period,
+}: LeaveSummary & { employeeName: string }): NotificationContent {
+  return {
+    type: NotificationType.LEAVE_CANCELLATION_REQUESTED,
+    title: 'Leave cancellation request',
+    message: `${employeeName} asked to cancel ${leaveType.toLowerCase()} leave (${period}).`,
+    link: '/leave',
+  };
+}
+
+export function leaveCancellationDecidedContent({
+  status,
+  leaveType,
+  period,
+}: LeaveSummary & { status: LeaveStatus }): NotificationContent {
+  const approved = status === LeaveStatus.APPROVED;
+
+  return {
+    type: NotificationType.LEAVE_CANCELLATION_DECIDED,
+    title: approved ? 'Cancellation approved' : 'Cancellation rejected',
+    message: approved
+      ? `Your ${leaveType.toLowerCase()} leave (${period}) was cancelled, and the days are back in your balance.`
+      : `Your request to cancel ${leaveType.toLowerCase()} leave (${period}) was rejected. The leave still stands.`,
     link: '/leave',
   };
 }

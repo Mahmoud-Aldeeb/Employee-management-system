@@ -146,6 +146,8 @@ export class TeamCalendarService {
           department: employee.department ?? null,
           type: leave.type,
           status: leave.status,
+          cancellationPending:
+            leave.cancellation?.status === LeaveStatus.PENDING,
           startDate: leave.startDate,
           endDate: leave.endDate,
         },
