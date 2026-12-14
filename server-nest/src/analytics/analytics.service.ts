@@ -63,7 +63,12 @@ export class AnalyticsService {
     ] = await Promise.all([
       this.attendanceModel
         .aggregate<DailyRow>([
-          { $match: { date: { $gte: thirtyDaysAgo } } },
+          {
+            $match: {
+              date: { $gte: thirtyDaysAgo },
+              status: { $ne: AttendanceStatus.ABSENT },
+            },
+          },
           {
             $group: {
               _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
@@ -103,7 +108,12 @@ export class AnalyticsService {
         .exec(),
       this.attendanceModel
         .aggregate<DepartmentRow>([
-          { $match: { date: { $gte: monthStart } } },
+          {
+            $match: {
+              date: { $gte: monthStart },
+              status: { $ne: AttendanceStatus.ABSENT },
+            },
+          },
           {
             $lookup: {
               from: 'employees',
@@ -127,7 +137,10 @@ export class AnalyticsService {
         .aggregate<CountRow>([{ $group: { _id: '$type', count: { $sum: 1 } } }])
         .exec(),
       this.employeeModel.countDocuments({ isDeleted: false }),
-      this.attendanceModel.countDocuments({ date: today }),
+      this.attendanceModel.countDocuments({
+        date: today,
+        status: { $ne: AttendanceStatus.ABSENT },
+      }),
     ]);
 
     const leaveStats: Record<LeaveStatus, number> = {

@@ -1,3 +1,4 @@
+import { isHolidayDay } from '../../holidays/holidays.rules.js';
 import type { LeavePolicy } from './leave-policy.js';
 
 const DAY_MS = 86_400_000;
@@ -13,8 +14,12 @@ export function startOfUtcDay(date: Date) {
   );
 }
 
+/** A day people are expected to work: neither a weekend nor a holiday. */
 export function isWorkday(day: Date, policy: LeavePolicy) {
-  return !policy.weekendDays.includes(day.getUTCDay());
+  return (
+    !policy.weekendDays.includes(day.getUTCDay()) &&
+    !isHolidayDay(policy.holidays, day)
+  );
 }
 
 export function workingDaysByYear(range: DateRange, policy: LeavePolicy) {

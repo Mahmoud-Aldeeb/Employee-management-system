@@ -2,6 +2,11 @@ import type { AttendanceStatus } from '../../common/enums/attendance-status.enum
 import type { DayType } from '../../common/enums/day-type.enum.js';
 import { CorrectionType } from '../../common/enums/correction-type.enum.js';
 import { cairoDay, cairoDayStart } from '../../common/utils/cairo-time.js';
+import {
+  isHolidayDay,
+  NO_HOLIDAYS,
+  type HolidayCalendar,
+} from '../../holidays/holidays.rules.js';
 import { EGYPT_LEAVE_POLICY } from '../../leave/policy/leave-policy.js';
 import {
   dayTypeFor,
@@ -17,12 +22,14 @@ export const MAX_SHIFT_HOURS = 16;
 export interface WorkdayRules {
   weekendDays: readonly number[];
   lateAfterMinutes: number;
+  holidays: HolidayCalendar;
 }
 
 /** Used when no company settings record can be read. */
 export const DEFAULT_WORKDAY_RULES: WorkdayRules = {
   weekendDays: EGYPT_LEAVE_POLICY.weekendDays,
   lateAfterMinutes: LATE_AFTER_MINUTES,
+  holidays: NO_HOLIDAYS,
 };
 
 const DAY_MS = 86_400_000;
@@ -66,6 +73,9 @@ function findDayProblem(date: Date, today: Date, workday: WorkdayRules) {
   }
   if (workday.weekendDays.includes(date.getUTCDay())) {
     return 'This day is a weekend';
+  }
+  if (isHolidayDay(workday.holidays, date)) {
+    return 'This day is a public holiday';
   }
   return null;
 }

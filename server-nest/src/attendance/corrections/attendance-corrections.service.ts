@@ -10,6 +10,7 @@ import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { lateAfterMinutes } from '../../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
+import { HolidaysService } from '../../holidays/holidays.service.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { cairoDay, formatCairoDate } from '../../common/utils/cairo-time.js';
 import {
@@ -123,6 +124,7 @@ export class AttendanceCorrectionsService {
     private readonly employees: EmployeesService,
     private readonly notifications: NotificationPublisher,
     private readonly settings: CompanySettingsService,
+    private readonly holidays: HolidaysService,
   ) {}
 
   async create(userId: string, dto: CreateCorrectionDto) {
@@ -420,11 +422,15 @@ export class AttendanceCorrectionsService {
   }
 
   private async workdayRules(employee: { email: string }) {
-    const settings = await this.settings.forEmail(employee.email);
+    const [settings, holidays] = await Promise.all([
+      this.settings.forEmail(employee.email),
+      this.holidays.calendarFor(employee.email),
+    ]);
 
     return {
       weekendDays: settings.weekendDays,
       lateAfterMinutes: lateAfterMinutes(settings),
+      holidays,
     } satisfies WorkdayRules;
   }
 

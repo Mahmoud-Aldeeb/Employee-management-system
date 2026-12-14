@@ -14,6 +14,7 @@ import {
 } from './schemas/leave-application.schema.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
+import { HolidaysModule } from '../holidays/holidays.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { CompanySettingsModule } from '../company-settings/company-settings.modu
     InngestModule,
     NotificationsModule,
     CompanySettingsModule,
+    HolidaysModule,
   ],
   controllers: [LeaveController, TeamCalendarController],
   providers: [

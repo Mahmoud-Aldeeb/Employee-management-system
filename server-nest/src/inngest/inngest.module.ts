@@ -17,6 +17,7 @@ import {
 import { MailModule } from '../mail/mail.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
+import { AbsenceModule } from '../attendance/absence/absence.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
 import { AccountFunctions } from './account-functions.service.js';
 import { InngestClientModule } from './inngest-client.module.js';
@@ -36,6 +37,7 @@ import { InngestFunctionsService } from './inngest-functions.service.js';
     PasswordTokensModule,
     UsersModule,
     CompanySettingsModule,
+    AbsenceModule,
   ],
   providers: [InngestFunctionsService, AccountFunctions],
   exports: [InngestClientModule, InngestFunctionsService],

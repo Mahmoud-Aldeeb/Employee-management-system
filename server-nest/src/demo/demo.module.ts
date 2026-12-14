@@ -43,6 +43,7 @@ import {
   CompanySettings,
   CompanySettingsSchema,
 } from '../company-settings/schemas/company-settings.schema.js';
+import { Holiday, HolidaySchema } from '../holidays/schemas/holiday.schema.js';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import {
       { name: Notification.name, schema: NotificationSchema },
       { name: Workplace.name, schema: WorkplaceSchema },
       { name: CompanySettings.name, schema: CompanySettingsSchema },
+      { name: Holiday.name, schema: HolidaySchema },
     ]),
     UsersModule,
     AuthModule,

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
+import { HolidaysService } from '../holidays/holidays.service.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { cairoDay } from '../common/utils/cairo-time.js';
 import { LeaveApplication } from './schemas/leave-application.schema.js';
@@ -25,11 +26,20 @@ export class LeaveBalanceService {
     @InjectModel(LeaveApplication.name)
     private readonly leaveModel: Model<LeaveApplication>,
     private readonly settings: CompanySettingsService,
+    private readonly holidays: HolidaysService,
   ) {}
 
-  /** The statutory policy with the weekend days of the account's company. */
+  /**
+   * The statutory policy with the weekend days and public holidays of the
+   * account's company.
+   */
   async policyFor(email: string): Promise<LeavePolicy> {
-    return leavePolicyFrom(await this.settings.forEmail(email));
+    const [company, holidays] = await Promise.all([
+      this.settings.forEmail(email),
+      this.holidays.calendarFor(email),
+    ]);
+
+    return leavePolicyFrom(company, holidays);
   }
 
   async getBalance(

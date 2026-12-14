@@ -15,6 +15,7 @@ import { AuditLog } from '../audit/schemas/audit-log.schema.js';
 import { Notification } from '../notifications/schemas/notification.schema.js';
 import { Workplace } from '../workplaces/schemas/workplace.schema.js';
 import { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
+import { Holiday } from '../holidays/schemas/holiday.schema.js';
 
 @Injectable()
 export class DemoDataStore {
@@ -38,6 +39,8 @@ export class DemoDataStore {
     private readonly workplaces: Model<Workplace>,
     @InjectModel(CompanySettings.name)
     private readonly companySettings: Model<CompanySettings>,
+    @InjectModel(Holiday.name)
+    private readonly holidays: Model<Holiday>,
   ) {}
 
   async clear(session: ClientSession) {
@@ -76,6 +79,7 @@ export class DemoDataStore {
 
     await this.workplaces.deleteMany({ isDemo: true }, { session });
     await this.companySettings.deleteMany({ isDemo: true }, { session });
+    await this.holidays.deleteMany({ isDemo: true }, { session });
 
     await this.users.deleteMany({ _id: { $in: userIds } }, { session });
   }
@@ -92,5 +96,6 @@ export class DemoDataStore {
     await this.notifications.insertMany(dataset.notifications, { session });
     await this.workplaces.insertMany(dataset.workplaces, { session });
     await this.companySettings.insertMany(dataset.companySettings, { session });
+    await this.holidays.insertMany(dataset.holidays, { session });
   }
 }

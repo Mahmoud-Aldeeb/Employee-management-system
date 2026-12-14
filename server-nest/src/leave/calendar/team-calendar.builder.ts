@@ -1,4 +1,5 @@
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
+import { isHolidayDay } from '../../holidays/holidays.rules.js';
 import type { LeaveType } from '../../common/enums/leave-type.enum.js';
 import type { LeavePolicy } from '../policy/leave-policy.js';
 import type {
@@ -134,6 +135,7 @@ export function buildTeamCalendar({
       return {
         date: day.toISOString().slice(0, 10),
         isWeekend: policy.weekendDays.includes(day.getUTCDay()),
+        isHoliday: isHolidayDay(policy.holidays, day),
         isToday: day.getTime() === today.getTime(),
         entries: visible
           .filter((leave) => covers(leave, day))

@@ -81,7 +81,12 @@ export class EmployeeDashboardService {
       employee: { ...employee, id: String(employee._id) },
       salary,
       latestPayslip: payslip ? { ...payslip, id: String(payslip._id) } : null,
-      currentMonthAttendance: monthRecords.length,
+      currentMonthAttendance: monthRecords.filter(
+        (record) => record.status !== AttendanceStatus.ABSENT,
+      ).length,
+      absentThisMonth: monthRecords.filter(
+        (record) => record.status === AttendanceStatus.ABSENT,
+      ).length,
       lateThisMonth: monthRecords.filter(
         (record) => record.status === AttendanceStatus.LATE,
       ).length,

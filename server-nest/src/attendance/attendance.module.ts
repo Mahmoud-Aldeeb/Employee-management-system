@@ -5,6 +5,8 @@ import { InngestModule } from '../inngest/inngest.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { WorkplacesModule } from '../workplaces/workplaces.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
+import { HolidaysModule } from '../holidays/holidays.module.js';
+import { AbsenceModule } from './absence/absence.module.js';
 import { AttendanceController } from './attendance.controller.js';
 import { AttendanceService } from './attendance.service.js';
 import { AttendanceCorrectionsController } from './corrections/attendance-corrections.controller.js';
@@ -27,6 +29,8 @@ import { Attendance, AttendanceSchema } from './schemas/attendance.schema.js';
     WorkplacesModule,
     NotificationsModule,
     CompanySettingsModule,
+    HolidaysModule,
+    AbsenceModule,
   ],
   controllers: [AttendanceController, AttendanceCorrectionsController],
   providers: [

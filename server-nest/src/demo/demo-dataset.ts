@@ -39,13 +39,17 @@ import type { NotificationContent } from '../notifications/notification.types.js
 import type { Notification } from '../notifications/schemas/notification.schema.js';
 import type { Workplace } from '../workplaces/schemas/workplace.schema.js';
 import { DEFAULT_COMPANY_SETTINGS } from '../company-settings/company-settings.defaults.js';
+import { calendarFrom, isHolidayDay } from '../holidays/holidays.rules.js';
+import type { Holiday } from '../holidays/schemas/holiday.schema.js';
 import type { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 
 type WithId<T> = T & { _id: Types.ObjectId };
 
 export interface DemoDataset {
   users: Array<
-    WithId<Pick<User, 'email' | 'password' | 'role'> & { isOwnerAdmin?: boolean }>
+    WithId<
+      Pick<User, 'email' | 'password' | 'role'> & { isOwnerAdmin?: boolean }
+    >
   >;
   employees: Array<
     WithId<
@@ -149,6 +153,8 @@ export interface DemoDataset {
       'name' | 'latitude' | 'longitude' | 'radiusMeters' | 'isActive' | 'isDemo'
     >
   >;
+
+  holidays: Array<Pick<Holiday, 'name' | 'date' | 'repeatsYearly' | 'isDemo'>>;
 
   companySettings: Array<
     Pick<
@@ -527,7 +533,8 @@ const CORRECTION_TEMPLATES: CorrectionTemplate[] = [
     checkOut: '17:00',
     status: LeaveStatus.REJECTED,
     reason: 'I forgot to clock in on a client visit day',
-    rejectionNote: 'Please ask the sales lead to confirm that you were on site.',
+    rejectionNote:
+      'Please ask the sales lead to confirm that you were on site.',
   },
   {
     person: 10,
@@ -616,6 +623,40 @@ function daysFrom(base: Date, offset: number) {
 function isWorkday(day: Date) {
   const weekday = day.getUTCDay();
   return weekday !== 5 && weekday !== 6;
+}
+
+/** The public holidays the demo company keeps, one of them a recent day off. */
+function buildDemoHolidays(today: Date): DemoDataset['holidays'] {
+  const year = today.getUTCFullYear();
+  let offsite = daysFrom(today, -6);
+  while (!isWorkday(offsite)) offsite = daysFrom(offsite, -1);
+
+  return [
+    {
+      name: 'Coptic Christmas',
+      date: new Date(Date.UTC(year, 0, 7)),
+      repeatsYearly: true,
+      isDemo: true,
+    },
+    {
+      name: 'Labour Day',
+      date: new Date(Date.UTC(year, 4, 1)),
+      repeatsYearly: true,
+      isDemo: true,
+    },
+    {
+      name: 'Revolution Day',
+      date: new Date(Date.UTC(year, 6, 23)),
+      repeatsYearly: true,
+      isDemo: true,
+    },
+    {
+      name: 'Company offsite',
+      date: offsite,
+      repeatsYearly: false,
+      isDemo: true,
+    },
+  ];
 }
 
 function dayTypeFor(hours: number) {
@@ -764,7 +805,10 @@ function replaceDay(
 ) {
   for (let index = attendance.length - 1; index >= 0; index -= 1) {
     const item = attendance[index];
-    if (item.employeeId.equals(employeeId) && item.date.getTime() === day.getTime()) {
+    if (
+      item.employeeId.equals(employeeId) &&
+      item.date.getTime() === day.getTime()
+    ) {
       attendance.splice(index, 1);
     }
   }
@@ -804,10 +848,16 @@ function buildCorrections({
     const day = workdays[workdays.length - template.workdaysBack];
     const employeeId = staff[template.person].employeeId;
     const createdAt = new Date(
-      Math.min(now.getTime(), day.getTime() + CORRECTION_FILED_AFTER_HOURS * HOUR_MS),
+      Math.min(
+        now.getTime(),
+        day.getTime() + CORRECTION_FILED_AFTER_HOURS * HOUR_MS,
+      ),
     );
     const decidedAt = new Date(
-      Math.min(now.getTime(), createdAt.getTime() + CORRECTION_DECIDED_AFTER_HOURS * HOUR_MS),
+      Math.min(
+        now.getTime(),
+        createdAt.getTime() + CORRECTION_DECIDED_AFTER_HOURS * HOUR_MS,
+      ),
     );
     const input: CorrectionInput = {
       type: template.type,
@@ -819,7 +869,10 @@ function buildCorrections({
     const before = preStateFor(template.type, day);
     replaceDay(attendance, employeeId, day, before);
 
-    let flow = openApprovals(approverChain(template.person, staff).slice(0, 1), createdAt);
+    let flow = openApprovals(
+      approverChain(template.person, staff).slice(0, 1),
+      createdAt,
+    );
     if (template.status === LeaveStatus.REJECTED) {
       flow = decideApproval(
         flow.steps,
@@ -1160,10 +1213,14 @@ export function buildDemoDataset({
 
   const leaves: DemoDataset['leaves'] = LEAVE_TEMPLATES.map((template) => {
     const createdAt = new Date(now.getTime() - template.filedDaysAgo * DAY_MS);
-    const flow = settleApprovals(template, approverChain(template.person, staff), {
-      now,
-      createdAt,
-    });
+    const flow = settleApprovals(
+      template,
+      approverChain(template.person, staff),
+      {
+        now,
+        createdAt,
+      },
+    );
 
     return {
       employeeId: staff[template.person].employeeId,
@@ -1185,15 +1242,36 @@ export function buildDemoDataset({
     };
   });
 
+  const holidays = buildDemoHolidays(today);
+  const holidayCalendar = calendarFrom(holidays);
+
   const attendance: DemoDataset['attendance'] = [];
   const pastWorkdays = Array.from({ length: HISTORY_DAYS }, (_, index) =>
     daysFrom(today, index - HISTORY_DAYS),
-  ).filter(isWorkday);
+  ).filter((day) => isWorkday(day) && !isHolidayDay(holidayCalendar, day));
+
+  // The last few days are recent enough that a missed one shows as an absence.
+  const recent = new Set(pastWorkdays.slice(-3).map((day) => day.getTime()));
 
   for (const { employeeId } of staff) {
     for (const day of pastWorkdays) {
-      if (isOnApprovedLeave(leaves, employeeId, day) || random() < ABSENCE_RATE)
+      if (isOnApprovedLeave(leaves, employeeId, day)) continue;
+
+      if (random() < ABSENCE_RATE) {
+        if (recent.has(day.getTime())) {
+          attendance.push({
+            employeeId,
+            date: day,
+            checkIn: null,
+            checkOut: null,
+            status: AttendanceStatus.ABSENT,
+            workingHours: null,
+            dayType: null,
+          });
+        }
         continue;
+      }
+
       attendance.push(buildShift(employeeId, day, random));
     }
   }
@@ -1223,6 +1301,34 @@ export function buildDemoDataset({
     attendance,
     workdays: pastWorkdays,
   });
+
+  // A demo that never shows an absence cannot show the absence feature, so the
+  // last working day gets two of them whatever the random draw did.
+  const lastWorkday = pastWorkdays[pastWorkdays.length - 1];
+  const recorded = new Set(
+    attendance
+      .filter((record) => record.date.getTime() === lastWorkday.getTime())
+      .map((record) => String(record.employeeId)),
+  );
+  const missing = staff
+    .filter(
+      ({ employeeId }) =>
+        !recorded.has(String(employeeId)) &&
+        !isOnApprovedLeave(leaves, employeeId, lastWorkday),
+    )
+    .slice(0, 2);
+
+  for (const { employeeId } of missing) {
+    attendance.push({
+      employeeId,
+      date: lastWorkday,
+      checkIn: null,
+      checkOut: null,
+      status: AttendanceStatus.ABSENT,
+      workingHours: null,
+      dayType: null,
+    });
+  }
 
   const payslips: DemoDataset['payslips'] = [];
 
@@ -1277,6 +1383,7 @@ export function buildDemoDataset({
     auditLogs,
     notifications,
     workplaces: DEMO_WORKPLACES,
+    holidays,
     companySettings: [{ ...DEFAULT_COMPANY_SETTINGS, isDemo: true }],
   };
 }

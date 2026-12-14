@@ -67,7 +67,12 @@ export class AdminDashboardService {
           {
             $group: {
               _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-              checkedIn: { $sum: 1 },
+              // An absence is not a day someone came in.
+              checkedIn: {
+                $sum: {
+                  $cond: [{ $ne: ['$status', AttendanceStatus.ABSENT] }, 1, 0],
+                },
+              },
               late: {
                 $sum: {
                   $cond: [{ $eq: ['$status', AttendanceStatus.LATE] }, 1, 0],
@@ -112,6 +117,11 @@ export class AdminDashboardService {
           .exec()
       : null;
 
+    const presentToday = todayRecords.filter(
+      (record) => record.status !== AttendanceStatus.ABSENT,
+    );
+    const absentToday = todayRecords.length - presentToday.length;
+
     const totalEmployees = employees.length;
     const departments = countByDepartment(employees);
     const newHires = employees.filter(
@@ -125,15 +135,16 @@ export class AdminDashboardService {
       totalEmployees,
       totalDepartments: departments.length,
       newHiresThisMonth: newHires.length,
-      todayAttendance: todayRecords.length,
-      lateToday: todayRecords.filter(
+      todayAttendance: presentToday.length,
+      absentToday,
+      lateToday: presentToday.filter(
         (record) => record.status === AttendanceStatus.LATE,
       ).length,
       attendanceRate:
         totalEmployees > 0
           ? Math.min(
               100,
-              Math.round((todayRecords.length / totalEmployees) * 100),
+              Math.round((presentToday.length / totalEmployees) * 100),
             )
           : 0,
       pendingLeaves,

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { AbsenceService } from '../attendance/absence/absence.service.js';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
 import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
@@ -32,6 +33,7 @@ import { InngestService } from './inngest.service.js';
 import { AccountFunctions } from './account-functions.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 
 @Injectable()
 export class InngestFunctionsService {
@@ -47,6 +49,7 @@ export class InngestFunctionsService {
     private readonly notifications: NotificationPublisher,
     private readonly account: AccountFunctions,
     private readonly settings: CompanySettingsService,
+    private readonly absence: AbsenceService,
   ) {}
 
   getFunctions() {
@@ -54,6 +57,7 @@ export class InngestFunctionsService {
       this.autoCheckOut(),
       this.leaveApplicationReminder(),
       this.attendanceReminderCron(),
+      this.absenceMarkingCron(),
       this.demoReset(),
       ...this.account.getFunctions(),
     ];
@@ -229,7 +233,10 @@ export class InngestFunctionsService {
               })
               .lean()
               .exec(),
-            this.attendanceModel.find({ date: today }).lean().exec(),
+            this.attendanceModel
+              .find({ date: today, checkIn: { $ne: null } })
+              .lean()
+              .exec(),
           ]);
 
           const unavailable = new Set([
@@ -274,6 +281,25 @@ export class InngestFunctionsService {
         }
 
         return { absent: absent.length };
+      },
+    );
+  }
+
+  /**
+   * Writes yesterday's absences once the day is over. A weekend, a public
+   * holiday or a day someone worked or took off writes nothing.
+   */
+  private absenceMarkingCron() {
+    return this.inngest.client.createFunction(
+      {
+        id: 'absence-marking-cron',
+        triggers: [{ cron: 'TZ=Africa/Cairo 10 0 * * *' }],
+      },
+      async ({ step }) => {
+        const yesterday = new Date(cairoDay().getTime() - DAY_MS);
+        return step.run('mark-yesterday-absent', () =>
+          this.absence.markDay(yesterday),
+        );
       },
     );
   }

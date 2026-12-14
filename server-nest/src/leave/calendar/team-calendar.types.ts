@@ -14,6 +14,8 @@ export interface TeamCalendarEntry {
 export interface TeamCalendarDay {
   date: string;
   isWeekend: boolean;
+  /** A public holiday, which is not a working day either. */
+  isHoliday: boolean;
   isToday: boolean;
   entries: TeamCalendarEntry[];
 }

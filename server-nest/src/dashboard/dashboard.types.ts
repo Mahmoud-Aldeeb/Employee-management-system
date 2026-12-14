@@ -38,6 +38,7 @@ export interface AdminDashboard {
   totalDepartments: number;
   newHiresThisMonth: number;
   todayAttendance: number;
+  absentToday: number;
   lateToday: number;
   attendanceRate: number;
   pendingLeaves: number;

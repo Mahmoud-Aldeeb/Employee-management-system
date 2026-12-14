@@ -8,6 +8,7 @@ import type { Model, Types } from 'mongoose';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { findDepartment } from '../../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
+import { HolidaysService } from '../../holidays/holidays.service.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { cairoDay } from '../../common/utils/cairo-time.js';
@@ -45,13 +46,17 @@ export class TeamCalendarService {
     private readonly leaveModel: Model<LeaveApplication>,
     private readonly employees: EmployeesService,
     private readonly settings: CompanySettingsService,
+    private readonly holidays: HolidaysService,
   ) {}
 
   async getCalendar(user: JwtPayload, query: TeamCalendarQueryDto) {
     const today = cairoDay();
     const month = query.month ?? currentMonthKey(today);
     const settings = await this.settings.forEmail(user.email);
-    const policy = leavePolicyFrom(settings);
+    const policy = leavePolicyFrom(
+      settings,
+      await this.holidays.calendarFor(user.email),
+    );
 
     if (query.department && !findDepartment(settings.departments, query.department)) {
       throw new BadRequestException('Unknown department');

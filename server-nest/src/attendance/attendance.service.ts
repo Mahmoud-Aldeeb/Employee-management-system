@@ -8,9 +8,12 @@ import {
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { cairoDay } from '../common/utils/cairo-time.js';
+import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
+import { isHolidayDay } from '../holidays/holidays.rules.js';
+import { HolidaysService } from '../holidays/holidays.service.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import { InngestService } from '../inngest/inngest.service.js';
 import type { LocationSampleDto } from './dto/clock.dto.js';
@@ -28,6 +31,7 @@ export class AttendanceService {
     private readonly inngest: InngestService,
     private readonly location: AttendanceLocationService,
     private readonly settings: CompanySettingsService,
+    private readonly holidays: HolidaysService,
   ) {}
 
   async clockInOut(userId: string, sample?: LocationSampleDto) {
@@ -41,7 +45,10 @@ export class AttendanceService {
 
     const now = new Date();
     const date = cairoDay(now);
-    const company = await this.settings.forEmail(employee.email);
+    const [company, holidays] = await Promise.all([
+      this.settings.forEmail(employee.email),
+      this.holidays.calendarFor(employee.email),
+    ]);
     const existing = await this.attendanceModel
       .findOne({ employeeId: employee._id, date })
       .exec();
@@ -54,6 +61,7 @@ export class AttendanceService {
         now,
         proof,
         lateAfterMinutes(company),
+        isHolidayDay(holidays, date),
       );
       await this.scheduleAutoCheckOut(
         String(employee._id),
@@ -111,13 +119,15 @@ export class AttendanceService {
     now: Date,
     proof: LocationProof | null,
     lateAfter: number,
+    holiday: boolean,
   ) {
     try {
       return await this.attendanceModel.create({
         employeeId,
         date,
         checkIn: now,
-        status: statusFor(now, lateAfter),
+        // Nobody is late for a day the company does not work.
+        status: holiday ? AttendanceStatus.PRESENT : statusFor(now, lateAfter),
         checkInLocation: proof,
       });
     } catch (error) {
