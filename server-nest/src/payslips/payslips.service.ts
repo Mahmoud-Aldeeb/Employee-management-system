@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,7 +9,9 @@ import type { Connection, Model } from 'mongoose';
 import { describeValues } from '../audit/audit-diff.js';
 import { AuditAction } from '../audit/audit.types.js';
 import { AuditService } from '../audit/audit.service.js';
+import { hasPermission } from '../auth/admin-access.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import {
   createdAtOf,
@@ -111,7 +114,7 @@ export class PayslipsService {
   }
 
   async findAll(user: JwtPayload, query: SearchablePageQueryDto) {
-    if (user.role === Role.ADMIN) {
+    if (this.seesEveryPayslip(user)) {
       const term = query.search?.trim();
       const matches = term ? await this.employees.findIdsByName(term) : null;
 
@@ -122,9 +125,23 @@ export class PayslipsService {
     }
 
     const employee = await this.employees.findByUserId(user.id);
-    if (!employee) throw new NotFoundException('Employee not found');
+    if (!employee) {
+      if (user.role === Role.ADMIN) {
+        throw new ForbiddenException(
+          'Your admin account does not have permission to view payslips.',
+        );
+      }
+      throw new NotFoundException('Employee not found');
+    }
 
     return this.page({ employeeId: employee._id }, query);
+  }
+
+  private seesEveryPayslip(user: JwtPayload) {
+    return (
+      user.role === Role.ADMIN &&
+      hasPermission(user, AdminPermission.VIEW_SALARIES)
+    );
   }
 
   async findOne(id: string, user: JwtPayload) {
@@ -135,7 +152,7 @@ export class PayslipsService {
       .exec();
     if (!payslip) throw new NotFoundException('Payslip not found');
 
-    if (user.role !== Role.ADMIN) {
+    if (!this.seesEveryPayslip(user)) {
       const employee = await this.employees.findByUserId(user.id);
       const isOwner =
         !!employee &&

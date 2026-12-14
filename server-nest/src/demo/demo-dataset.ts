@@ -42,7 +42,9 @@ import type { Workplace } from '../workplaces/schemas/workplace.schema.js';
 type WithId<T> = T & { _id: Types.ObjectId };
 
 export interface DemoDataset {
-  users: Array<WithId<Pick<User, 'email' | 'password' | 'role'>>>;
+  users: Array<
+    WithId<Pick<User, 'email' | 'password' | 'role'> & { isOwnerAdmin?: boolean }>
+  >;
   employees: Array<
     WithId<
       Pick<
@@ -1103,6 +1105,7 @@ export function buildDemoDataset({
       email: DEMO_ADMIN_EMAIL,
       password: passwordHash,
       role: Role.ADMIN,
+      isOwnerAdmin: true,
     },
     ...staff.map(({ userId, email }) => ({
       _id: userId,

@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto';
 import type { Connection } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { UsersService } from '../users/users.service.js';
+import { identityOf } from '../auth/admin-access.js';
 import { buildDemoDataset } from './demo-dataset.js';
 import { DemoDataStore } from './demo-data.store.js';
 import {
@@ -62,6 +63,6 @@ export class DemoService {
     if (!user)
       throw new ServiceUnavailableException('Demo data is not available');
 
-    return { id: user.id, email: user.email, role: user.role };
+    return identityOf(user);
   }
 }

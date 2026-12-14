@@ -7,6 +7,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import Field from '@/components/ui/Field';
+import { useSession } from '@/hooks/use-auth';
 import { useDemoStatus } from '@/hooks/use-demo';
 import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
 import { DEPARTMENTS } from '@/lib/constants';
@@ -56,6 +57,7 @@ type EmployeeFormValues = z.infer<typeof editSchema>;
 interface EmployeeFormProps {
   initialData?: Employee;
   directory?: readonly DirectoryEntry[];
+  canViewSalaries?: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -102,10 +104,16 @@ const sectionGrid = 'grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-
 export default function EmployeeForm({
   initialData,
   directory = NO_ENTRIES,
+  canViewSalaries = true,
   onSuccess,
   onCancel,
 }: EmployeeFormProps) {
   const isEdit = Boolean(initialData);
+  const { data: session } = useSession();
+  // Only the owner admin decides who gets admin access. Until the session is
+  // known the field stays, so the form never flickers; a non-owner admin never
+  // sees it once the session is loaded.
+  const canManageRoles = session?.isOwnerAdmin !== false;
   const managerOptions = useMemo(
     () => buildManagerOptions(directory, initialData),
     [directory, initialData],
@@ -139,9 +147,20 @@ export default function EmployeeForm({
       department,
       employmentStatus,
       managerId,
+      role: wantedRole,
+      basicSalary,
+      allowances,
+      deductions,
       ...rest
     } = values;
-    const common = { ...rest, ...(department ? { department } : {}) };
+    const salary = canViewSalaries ? { basicSalary, allowances, deductions } : {};
+    const roleField = canManageRoles ? { role: wantedRole } : {};
+    const common = {
+      ...rest,
+      ...salary,
+      ...roleField,
+      ...(department ? { department } : {}),
+    };
     const wantedManager = values.role === 'ADMIN' ? '' : managerId;
     const managerChange =
       wantedManager === (initialData?.managerId ?? '')
@@ -223,33 +242,49 @@ export default function EmployeeForm({
           <Field label="Position" htmlFor="position" error={errors.position?.message}>
             <input id="position" type="text" {...register('position')} />
           </Field>
-          <Field label="Basic Salary" htmlFor="basicSalary" error={errors.basicSalary?.message}>
-            <input
-              id="basicSalary"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...register('basicSalary', { valueAsNumber: true })}
-            />
-          </Field>
-          <Field label="Allowances" htmlFor="allowances" error={errors.allowances?.message}>
-            <input
-              id="allowances"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...register('allowances', { valueAsNumber: true })}
-            />
-          </Field>
-          <Field label="Deductions" htmlFor="deductions" error={errors.deductions?.message}>
-            <input
-              id="deductions"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...register('deductions', { valueAsNumber: true })}
-            />
-          </Field>
+          {canViewSalaries && (
+            <>
+              <Field
+                label="Basic Salary"
+                htmlFor="basicSalary"
+                error={errors.basicSalary?.message}
+              >
+                <input
+                  id="basicSalary"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  {...register('basicSalary', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label="Allowances"
+                htmlFor="allowances"
+                error={errors.allowances?.message}
+              >
+                <input
+                  id="allowances"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  {...register('allowances', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label="Deductions"
+                htmlFor="deductions"
+                error={errors.deductions?.message}
+              >
+                <input
+                  id="deductions"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  {...register('deductions', { valueAsNumber: true })}
+                />
+              </Field>
+            </>
+          )}
           {isEdit && (
             <Field
               label="State"
@@ -348,12 +383,23 @@ export default function EmployeeForm({
               />
             </Field>
           )}
-          <Field label="System Role" htmlFor="role" error={errors.role?.message}>
-            <select id="role" {...register('role')}>
-              <option value="EMPLOYEE">Employee</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </Field>
+          {canManageRoles && (
+            <Field
+              label="System Role"
+              htmlFor="role"
+              error={errors.role?.message}
+              className="sm:col-span-2"
+            >
+              <select id="role" aria-describedby="role-hint" {...register('role')}>
+                <option value="EMPLOYEE">Employee</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+              <p id="role-hint" className="mt-1.5 text-xs text-slate-500">
+                A new admin starts with no permissions. Tick them in Settings, Team
+                access.
+              </p>
+            </Field>
+          )}
         </div>
       </div>
 

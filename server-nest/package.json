@@ -23,6 +23,7 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "seed": "nest build && node dist/seed.js",
     "seed:reset": "nest build && node dist/seed.js --reset",
+    "migrate:admin-access": "nest build && node dist/backfill-admin-access.js",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "check": "npm run lint && npm run typecheck && npm run test:e2e && npm run build"
   },

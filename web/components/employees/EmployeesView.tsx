@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import Modal from '@/components/ui/Modal';
+import { useSession } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useDemoStatus } from '@/hooks/use-demo';
 import {
@@ -17,6 +18,7 @@ import {
 } from '@/hooks/use-employees';
 import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
+import { hasPermission } from '@/lib/permissions';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
 import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Employee } from '@/types';
@@ -41,6 +43,9 @@ export default function EmployeesView() {
   const [creating, setCreating] = useState(false);
   const [exporting, setExporting] = useState(false);
 
+  const { data: session } = useSession();
+  const canViewSalaries = hasPermission(session, 'VIEW_SALARIES');
+
   const debouncedSearch = useDebounce(search, 400);
   const filters = { department, search: debouncedSearch };
   const list = useEmployeeList(filters);
@@ -60,7 +65,10 @@ export default function EmployeesView() {
     setExporting(true);
     try {
       const rows = await fetchAllPages<Employee>('/employees', employeeListParams(filters));
-      if (!exportToCSV(rows, 'employees_report', EXPORT_COLUMNS)) {
+      const columns = canViewSalaries
+        ? EXPORT_COLUMNS
+        : EXPORT_COLUMNS.filter((column) => column.key !== 'basicSalary');
+      if (!exportToCSV(rows, 'employees_report', columns)) {
         toast.error('No employees to export');
       }
     } catch (error) {
@@ -204,6 +212,7 @@ export default function EmployeesView() {
       >
         <EmployeeForm
           directory={directory}
+          canViewSalaries={canViewSalaries}
           onSuccess={() => setCreating(false)}
           onCancel={() => setCreating(false)}
         />
@@ -219,6 +228,7 @@ export default function EmployeesView() {
           <EmployeeForm
             initialData={editing}
             directory={directory}
+            canViewSalaries={canViewSalaries}
             onSuccess={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />

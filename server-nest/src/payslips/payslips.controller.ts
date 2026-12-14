@@ -9,10 +9,13 @@ import {
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import { SearchablePageQueryDto } from '../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
@@ -22,7 +25,7 @@ import { PayslipsService } from './payslips.service.js';
 @ApiTags('Payslips')
 @ApiCookieAuth()
 @Controller('payslips')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 export class PayslipsController {
   constructor(private readonly payslips: PayslipsService) {}
 
@@ -49,9 +52,10 @@ export class PayslipsController {
 
   @Post()
   @Roles(Role.ADMIN)
+  @RequirePermissions(AdminPermission.RUN_PAYROLL)
   @ApiOperation({
     summary:
-      'Generate a monthly payslip; amounts default to the current salary (admin)',
+      'Generate a monthly payslip; amounts default to the current salary (admin with the run payroll permission)',
   })
   create(@Body() dto: CreatePayslipDto, @CurrentUser() actor: JwtPayload) {
     return this.payslips.create(dto, actor);

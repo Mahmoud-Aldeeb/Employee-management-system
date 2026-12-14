@@ -4,9 +4,12 @@ import { LockIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import PermissionNotice from '@/components/PermissionNotice';
 import { useSession } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { getErrorMessage } from '@/lib/errors';
+import { hasPermission } from '@/lib/permissions';
+import AdminAccessSection from './AdminAccessSection';
 import ChangePasswordModal from './ChangePasswordModal';
 import ProfileForm from './ProfileForm';
 import WorkplacesSection from './workplaces/WorkplacesSection';
@@ -16,6 +19,8 @@ export default function SettingsView() {
   const { data: session } = useSession();
   const { data: profile, isPending, isError, error } = useProfile();
   const isAdmin = session?.role === 'ADMIN';
+  const canEditSettings = hasPermission(session, 'EDIT_SETTINGS');
+  const isOwnerAdmin = session?.isOwnerAdmin === true;
 
   useEffect(() => {
     if (isError) toast.error(getErrorMessage(error, 'Failed to load profile'));
@@ -32,7 +37,16 @@ export default function SettingsView() {
 
       {profile && <ProfileForm profile={profile} />}
 
-      {isAdmin && <WorkplacesSection />}
+      {isAdmin && canEditSettings && <WorkplacesSection />}
+
+      {isAdmin && !canEditSettings && (
+        <PermissionNotice title="Company settings are locked">
+          This admin account cannot change the company settings. Ask the owner admin
+          for the edit company settings permission.
+        </PermissionNotice>
+      )}
+
+      {isAdmin && isOwnerAdmin && <AdminAccessSection />}
 
       <div className="card flex max-w-md flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
         <div className="flex items-center gap-3">

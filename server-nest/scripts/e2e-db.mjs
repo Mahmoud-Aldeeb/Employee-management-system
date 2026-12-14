@@ -26,6 +26,8 @@ await mongoose.connection.collection('users').insertOne({
   email: adminEmail,
   password: await bcrypt.hash(adminPassword, 10),
   role: 'ADMIN',
+  isOwnerAdmin: true,
+  permissions: [],
   createdAt: now,
   updatedAt: now,
 });

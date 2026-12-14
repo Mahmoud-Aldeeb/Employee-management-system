@@ -19,6 +19,7 @@ import { ChangePasswordDto } from './dto/change-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import type { JwtPayload } from './strategies/jwt.strategy.js';
 import { AuditAction } from '../audit/audit.types.js';
+import { identityOf } from './admin-access.js';
 import { AuditService } from '../audit/audit.service.js';
 
 interface RefreshPayload extends JwtPayload {
@@ -52,7 +53,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const identity = { id: user.id, email: user.email, role: user.role };
+    const identity = identityOf(user);
     const tokens = await this.openSession(identity, userAgent);
     if (user.role === Role.ADMIN) {
       await this.audit.recordBestEffort({
@@ -94,7 +95,7 @@ export class AuthService {
     const user = await this.users.findById(payload.id);
     if (!user) throw new UnauthorizedException();
 
-    const identity = { id: user.id, email: user.email, role: user.role };
+    const identity = identityOf(user);
     const tokens = await this.signTokens(identity, payload.sid);
     const rotated = await this.sessions.rotate(
       payload.sid,
@@ -143,7 +144,7 @@ export class AuthService {
     );
     await this.sessions.revokeAllForUser(userId);
 
-    const identity = { id: user.id, email: user.email, role: user.role };
+    const identity = identityOf(user);
     const tokens = await this.openSession(identity, userAgent);
     if (user.role === Role.ADMIN) {
       await this.audit.recordBestEffort({

@@ -38,7 +38,7 @@ export class AdminDashboardService {
     private readonly leaveBalances: LeaveBalanceService,
   ) {}
 
-  async getDashboard(): Promise<AdminDashboard> {
+  async getDashboard(canViewSalaries: boolean): Promise<AdminDashboard> {
     const today = cairoDay();
     const { start: monthStart, end: monthEnd } = cairoMonthRange();
     const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY_MS);
@@ -99,10 +99,14 @@ export class AdminDashboardService {
         .exec(),
     ]);
 
-    const salaries = await this.salaryModel
-      .find({ employeeId: { $in: employees.map((employee) => employee._id) } })
-      .lean()
-      .exec();
+    const salaries = canViewSalaries
+      ? await this.salaryModel
+          .find({
+            employeeId: { $in: employees.map((employee) => employee._id) },
+          })
+          .lean()
+          .exec()
+      : null;
 
     const totalEmployees = employees.length;
     const departments = countByDepartment(employees);
@@ -129,7 +133,7 @@ export class AdminDashboardService {
             )
           : 0,
       pendingLeaves,
-      monthlyPayroll: sumNetSalaries(salaries),
+      monthlyPayroll: salaries ? sumNetSalaries(salaries) : null,
       attendanceTrend: buildAttendanceTrend(trendRows, today, TREND_DAYS),
       departments,
       pendingRequests: pending.map((leave) =>

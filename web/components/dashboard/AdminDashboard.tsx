@@ -39,13 +39,15 @@ export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
           hint="Waiting for managers"
           color={COLORS.amber}
         />
-        <StatCard
-          icon={WalletIcon}
-          label="Monthly Payroll"
-          value={formatMoney(data.monthlyPayroll)}
-          hint="Net, active employees"
-          color={COLORS.violet}
-        />
+        {data.monthlyPayroll !== null && (
+          <StatCard
+            icon={WalletIcon}
+            label="Monthly Payroll"
+            value={formatMoney(data.monthlyPayroll)}
+            hint="Net, active employees"
+            color={COLORS.violet}
+          />
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">

@@ -41,7 +41,7 @@ export interface AdminDashboard {
   lateToday: number;
   attendanceRate: number;
   pendingLeaves: number;
-  monthlyPayroll: number;
+  monthlyPayroll: number | null;
   attendanceTrend: AttendanceTrendDay[];
   departments: DepartmentCount[];
   pendingRequests: PendingLeaveItem[];

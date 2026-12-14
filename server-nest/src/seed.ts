@@ -24,18 +24,34 @@ async function seed() {
 
   const hashed = await bcrypt.hash(password, 10);
   const existing = await users.findByEmailWithPassword(email);
+  const owner = await users.findOwnerAdmin();
 
   if (!existing) {
-    await users.create({ email, password: hashed, role: Role.ADMIN });
-    console.log(`Admin created: ${email}`);
-  } else if (process.argv.includes('--reset')) {
-    await users.updatePassword(existing.id, hashed);
-    await app.get(SessionsService).revokeAllForUser(existing.id);
-    console.log(`Password reset for: ${email}`);
-  } else {
+    await users.create({
+      email,
+      password: hashed,
+      role: Role.ADMIN,
+      isOwnerAdmin: !owner,
+    });
     console.log(
-      `User already exists with role ${existing.role}. Use --reset to change the password.`,
+      owner
+        ? `Admin created: ${email}`
+        : `Admin created: ${email} (owner admin, all three permissions)`,
     );
+  } else {
+    if (process.argv.includes('--reset')) {
+      await users.updatePassword(existing.id, hashed);
+      await app.get(SessionsService).revokeAllForUser(existing.id);
+      console.log(`Password reset for: ${email}`);
+    } else {
+      console.log(
+        `User already exists with role ${existing.role}. Use --reset to change the password.`,
+      );
+    }
+    if (existing.role === Role.ADMIN && !owner) {
+      await users.setOwner(existing.id);
+      console.log(`Owner admin set: ${email} (all three permissions)`);
+    }
   }
 
   await app.close();

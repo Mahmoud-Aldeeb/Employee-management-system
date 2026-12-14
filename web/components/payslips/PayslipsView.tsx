@@ -4,12 +4,14 @@ import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import PermissionNotice from '@/components/PermissionNotice';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useSession } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useEmployeeDirectory } from '@/hooks/use-employees';
 import { usePayslipList } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
+import { hasPermission } from '@/lib/permissions';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
 import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Payslip } from '@/types';
@@ -36,22 +38,34 @@ export default function PayslipsView() {
   const debouncedSearch = useDebounce(search, 400);
   const { data: session } = useSession();
   const isAdmin = session?.role === 'ADMIN';
+  const seesEveryPayslip = isAdmin && hasPermission(session, 'VIEW_SALARIES');
+  const canRunPayroll = isAdmin && hasPermission(session, 'RUN_PAYROLL');
+  // An admin linked to an employee record still sees that employee's payslips.
+  const blocked = isAdmin && !seesEveryPayslip && !session?.employeeId;
 
-  const isEmployee = session?.role === 'EMPLOYEE';
-  const { data: mySalary } = useMySalary(isEmployee);
+  const { data: mySalary } = useMySalary(!seesEveryPayslip);
 
-  const term = isAdmin ? debouncedSearch : '';
+  const term = seesEveryPayslip ? debouncedSearch : '';
   const list = usePayslipList(term);
-  const { data: directory } = useEmployeeDirectory(isAdmin);
+  const { data: directory } = useEmployeeDirectory(seesEveryPayslip);
   const employees = useMemo(
     () => (directory ?? []).filter((employee) => !employee.isDeleted),
     [directory],
   );
-  const failed = list.isError && !list.data;
+  const failed = list.isError && !list.data && !blocked;
 
   useEffect(() => {
     if (failed) toast.error(getErrorMessage(list.error, 'Failed to load payslips'));
   }, [failed, list.error]);
+
+  if (blocked) {
+    return (
+      <PermissionNotice title="Payslips are not available to this admin account">
+        This account cannot view payslips. Ask the owner admin for the view salaries
+        permission, or link the account to an employee record in Settings.
+      </PermissionNotice>
+    );
+  }
 
   if (list.isPending) return <Loading fullScreen={false} />;
 
@@ -79,7 +93,9 @@ export default function PayslipsView() {
         <div>
           <h1 className="page-title">Payslips</h1>
           <p className="page-subtitle">
-            {isAdmin ? 'Generate and manage employee payslips' : 'Your payslip history'}
+            {seesEveryPayslip
+              ? 'Generate and manage employee payslips'
+              : 'Your payslip history'}
           </p>
         </div>
         <div className="flex w-full gap-3 sm:w-auto">
@@ -96,7 +112,7 @@ export default function PayslipsView() {
             )}{' '}
             Export CSV
           </button>
-          {isAdmin && (
+          {canRunPayroll && (
             <button
               type="button"
               onClick={() => setModalOpen(true)}
@@ -108,8 +124,10 @@ export default function PayslipsView() {
         </div>
       </div>
 
-      {isEmployee && mySalary && <SalaryBreakdown salary={mySalary} className="mb-6 max-w-xl" />}
-      {isAdmin && (
+      {!seesEveryPayslip && mySalary && (
+        <SalaryBreakdown salary={mySalary} className="mb-6 max-w-xl" />
+      )}
+      {seesEveryPayslip && (
         <div className="relative mb-4 max-w-md">
           <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -126,7 +144,7 @@ export default function PayslipsView() {
         aria-busy={list.isPlaceholderData}
         className={list.isPlaceholderData ? 'opacity-60' : ''}
       >
-        <PayslipList payslips={list.items} isAdmin={isAdmin} />
+        <PayslipList payslips={list.items} isAdmin={seesEveryPayslip} />
       </div>
       <InfiniteScrollFooter
         itemCount={list.items.length}
@@ -139,7 +157,7 @@ export default function PayslipsView() {
         }}
       />
 
-      {isAdmin && (
+      {canRunPayroll && (
         <GeneratePayslipModal
           open={modalOpen}
           onClose={() => setModalOpen(false)}

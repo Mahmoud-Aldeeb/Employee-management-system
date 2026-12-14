@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { hasPermission } from '../auth/admin-access.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import { AdminDashboardService } from './admin-dashboard.service.js';
 import { EmployeeDashboardService } from './employee-dashboard.service.js';
@@ -13,7 +15,9 @@ export class DashboardService {
 
   getDashboard(user: JwtPayload) {
     return user.role === Role.ADMIN
-      ? this.admin.getDashboard()
+      ? this.admin.getDashboard(
+          hasPermission(user, AdminPermission.VIEW_SALARIES),
+        )
       : this.employee.getDashboard(user.id);
   }
 }

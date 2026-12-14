@@ -12,6 +12,8 @@ import { randomBytes } from 'crypto';
 import type { Connection, Model, Types } from 'mongoose';
 import { describeValues, diffFields } from '../audit/audit-diff.js';
 import { AuditService } from '../audit/audit.service.js';
+import { hasPermission } from '../auth/admin-access.js';
+import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import {
   AuditAction,
   type AuditChange,
@@ -113,7 +115,8 @@ export class EmployeesService {
     private readonly inngest: InngestService,
   ) {}
 
-  async findPage(query: ListEmployeesQueryDto) {
+  async findPage(query: ListEmployeesQueryDto, actor: JwtPayload) {
+    const canViewSalaries = hasPermission(actor, AdminPermission.VIEW_SALARIES);
     const scope = allOf(
       query.department ? { department: query.department } : null,
       searchClause(query.search, EMPLOYEE_SEARCH_FIELDS),
@@ -136,15 +139,17 @@ export class EmployeesService {
     ]);
     const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
-    const salaries = await this.salaries.mapForEmployees(
-      rows.map((employee) => employee._id),
-    );
+    const salaries = canViewSalaries
+      ? await this.salaries.mapForEmployees(
+          rows.map((employee) => employee._id),
+        )
+      : null;
     const managerNames = await this.managerNames(
       rows.map((employee) => employee.managerId),
     );
 
     const data = rows.map((employee) => {
-      const salary = salaries.get(String(employee._id)) ?? toSalaryView(null);
+      const salary = salaries?.get(String(employee._id)) ?? toSalaryView(null);
       const managerId = employee.managerId ? String(employee.managerId) : null;
 
       return {
@@ -152,9 +157,13 @@ export class EmployeesService {
         id: String(employee._id),
         managerId,
         managerName: managerId ? (managerNames.get(managerId) ?? null) : null,
-        basicSalary: salary.basicSalary,
-        allowances: salary.allowances,
-        deductions: salary.deductions,
+        ...(canViewSalaries
+          ? {
+              basicSalary: salary.basicSalary,
+              allowances: salary.allowances,
+              deductions: salary.deductions,
+            }
+          : {}),
         user: employee.userId
           ? {
               email: employee.userId.email,
@@ -220,8 +229,29 @@ export class EmployeesService {
     return matches.map((employee) => employee._id);
   }
 
-  findByUserId(userId: string) {
-    return this.employeeModel.findOne({ userId }).exec();
+  async findByUserId(userId: string) {
+    const own = await this.employeeModel.findOne({ userId }).exec();
+    if (own) return own;
+
+    // An admin account can be linked to an employee record that keeps its own
+    // login, so an HR staff member is also a normal employee.
+    const user = await this.users.findById(userId);
+    if (!user?.employeeId) return null;
+
+    return this.employeeModel.findOne({ _id: user.employeeId }).exec();
+  }
+
+  accessSummaries(userIds: string[], employeeIds: string[]) {
+    const clauses = [];
+    if (userIds.length > 0) clauses.push({ userId: { $in: userIds } });
+    if (employeeIds.length > 0) clauses.push({ _id: { $in: employeeIds } });
+    if (clauses.length === 0) return Promise.resolve([]);
+
+    return this.employeeModel
+      .find({ $or: clauses })
+      .select('userId firstName lastName position department isDeleted')
+      .lean()
+      .exec();
   }
 
   findById(id: string) {
@@ -251,11 +281,15 @@ export class EmployeesService {
       10,
     );
     const role = dto.role ?? Role.EMPLOYEE;
+    if (role === Role.ADMIN) this.assertCanManageAdminAccess(actor);
     const salary = {
       basicSalary: dto.basicSalary ?? 0,
       allowances: dto.allowances ?? 0,
       deductions: dto.deductions ?? 0,
     };
+    if (Object.values(salary).some((amount) => amount !== 0)) {
+      this.assertCanEditSalaries(actor);
+    }
 
     const managerId = dto.managerId ?? null;
     if (managerId) await this.assertValidManager(null, managerId);
@@ -375,6 +409,9 @@ export class EmployeesService {
       ...(allowances !== undefined ? { allowances } : {}),
       ...(deductions !== undefined ? { deductions } : {}),
     };
+    if (Object.keys(salaryChanges).length > 0) {
+      this.assertCanEditSalaries(actor);
+    }
 
     const currentManagerId = employee.managerId
       ? String(employee.managerId)
@@ -382,6 +419,7 @@ export class EmployeesService {
     if (managerId && managerId !== currentManagerId) {
       await this.assertValidManager(id, managerId);
     }
+    if (role) this.assertCanManageAdminAccess(actor);
     if (role === Role.ADMIN) {
       await this.assertHasNoActiveReports(
         employee._id,
@@ -487,6 +525,22 @@ export class EmployeesService {
     }
     await this.employeeModel.updateOne({ _id: employee._id }, { bio }).exec();
     return { success: true };
+  }
+
+  private assertCanManageAdminAccess(actor: JwtPayload) {
+    if (!actor.isOwnerAdmin) {
+      throw new ForbiddenException(
+        'Only the owner admin can change who has admin access.',
+      );
+    }
+  }
+
+  private assertCanEditSalaries(actor: JwtPayload) {
+    if (!hasPermission(actor, AdminPermission.VIEW_SALARIES)) {
+      throw new ForbiddenException(
+        'Your admin account does not have permission to change salaries.',
+      );
+    }
   }
 
   private async queueInvite(userId: string): Promise<InviteStatus> {

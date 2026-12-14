@@ -19,12 +19,12 @@ export interface EmployeePayload {
   phone: string;
   position: string;
   department?: string;
-  basicSalary: number;
-  allowances: number;
-  deductions: number;
+  basicSalary?: number;
+  allowances?: number;
+  deductions?: number;
   joinDate: string;
   password?: string;
-  role: Role;
+  role?: Role;
   bio: string;
   canCheckInAnywhere?: boolean;
   managerId?: string | null;

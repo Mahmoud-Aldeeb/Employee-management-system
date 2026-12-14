@@ -11,9 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { AdminPermission } from '../common/enums/admin-permission.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
@@ -26,7 +29,7 @@ import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 @ApiTags('Employees')
 @ApiCookieAuth()
 @Controller('employees')
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Roles(Role.ADMIN)
 export class EmployeesController {
   constructor(private readonly employees: EmployeesService) {}
@@ -34,10 +37,13 @@ export class EmployeesController {
   @Get()
   @ApiOperation({
     summary:
-      'A page of employees with their salary, newest first; search by name, email, position or department (admin)',
+      'A page of employees, newest first; the salary fields are included only for admins allowed to view salaries (admin)',
   })
-  findPage(@Query() query: ListEmployeesQueryDto): Promise<object> {
-    return this.employees.findPage(query);
+  findPage(
+    @Query() query: ListEmployeesQueryDto,
+    @CurrentUser() actor: JwtPayload,
+  ): Promise<object> {
+    return this.employees.findPage(query, actor);
   }
 
   @Get('directory')
@@ -50,7 +56,11 @@ export class EmployeesController {
   }
 
   @Get(':id/salary')
-  @ApiOperation({ summary: 'The current salary of one employee (admin)' })
+  @RequirePermissions(AdminPermission.VIEW_SALARIES)
+  @ApiOperation({
+    summary:
+      'The current salary of one employee (admin with the view salaries permission)',
+  })
   salary(@Param('id', ParseObjectIdPipe) id: string) {
     return this.employees.salaryOf(id);
   }

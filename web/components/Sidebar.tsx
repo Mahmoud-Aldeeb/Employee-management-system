@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useLogout } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
+import { hasPermission } from '@/lib/permissions';
 import type { SessionUser } from '@/types';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import NotificationBell from '@/components/notifications/NotificationBell';
@@ -29,20 +30,31 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-function getNavItems(role: SessionUser['role']): NavItem[] {
+function getNavItems(user: SessionUser): NavItem[] {
+  const isAdmin = user.role === 'ADMIN';
+  // An admin linked to an employee record also works as a normal employee.
+  const alsoEmployee = isAdmin && Boolean(user.employeeId);
+  const showsPayslips =
+    !isAdmin || hasPermission(user, 'VIEW_SALARIES') || alsoEmployee;
+
   return [
     { name: 'Dashboard', href: '/dashboard', icon: LayoutGridIcon },
-    ...(role === 'ADMIN'
+    ...(isAdmin
       ? [
         { name: 'Employees', href: '/employees', icon: UserIcon },
         { name: 'Analytics', href: '/analytics', icon: FileSignalIcon },
         { name: 'Audit Log', href: '/audit-log', icon: ScrollTextIcon },
         { name: 'Corrections', href: '/corrections', icon: ClockIcon },
+        ...(alsoEmployee
+          ? [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]
+          : []),
       ]
       : [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]),
     { name: 'Leave', href: '/leave', icon: FileSignalIcon },
     { name: 'Team Calendar', href: '/team-calendar', icon: CalendarDaysIcon },
-    { name: 'Payslips', href: '/payslips', icon: DollarSignIcon },
+    ...(showsPayslips
+      ? [{ name: 'Payslips', href: '/payslips', icon: DollarSignIcon }]
+      : []),
     { name: 'Settings', href: '/settings', icon: SettingsIcon },
   ];
 }
@@ -62,7 +74,7 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
   const userName = profile.data
     ? `${profile.data.firstName} ${profile.data.lastName}`.trim()
     : '';
-  const navItems = getNavItems(user.role);
+  const navItems = getNavItems(user);
 
   const handleLogout = async () => {
     await logout.mutateAsync().catch(() => null);

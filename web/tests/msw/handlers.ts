@@ -5,11 +5,17 @@ export const admin: SessionUser = {
   id: "u1",
   email: "admin@test.local",
   role: "ADMIN",
+  permissions: ["VIEW_SALARIES", "RUN_PAYROLL", "EDIT_SETTINGS"],
+  isOwnerAdmin: true,
+  employeeId: null,
 };
 export const employee: SessionUser = {
   id: "u2",
   email: "sara@test.local",
   role: "EMPLOYEE",
+  permissions: [],
+  isOwnerAdmin: false,
+  employeeId: null,
 };
 
 export const signedIn = (user: SessionUser) =>

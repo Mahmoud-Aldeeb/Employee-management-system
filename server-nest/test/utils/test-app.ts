@@ -6,6 +6,7 @@ import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import type { Connection } from 'mongoose';
 import request from 'supertest';
 import { configureApp } from '../../src/app.setup.js';
+import type { AdminPermission } from '../../src/common/enums/admin-permission.enum.js';
 import { Role } from '../../src/common/enums/role.enum.js';
 import { InngestService } from '../../src/inngest/inngest.service.js';
 import { UsersService } from '../../src/users/users.service.js';
@@ -76,9 +77,22 @@ export async function createTestContext(options: TestContextOptions = {}) {
 
   const server = app.getHttpServer();
 
-  async function createUser(email: string, password: string, role: Role) {
+  async function createUser(
+    email: string,
+    password: string,
+    role: Role,
+    access: { permissions?: AdminPermission[]; isOwnerAdmin?: boolean } = {},
+  ) {
     const hashed = await bcrypt.hash(password, 4);
-    await app.get(UsersService).create({ email, password: hashed, role });
+    await app.get(UsersService).create({
+      email,
+      password: hashed,
+      role,
+      // The first admin of a company owns the account and keeps every
+      // permission; a second admin gets only what it is granted.
+      isOwnerAdmin: access.isOwnerAdmin ?? role === Role.ADMIN,
+      permissions: access.permissions ?? [],
+    });
   }
 
   async function login(

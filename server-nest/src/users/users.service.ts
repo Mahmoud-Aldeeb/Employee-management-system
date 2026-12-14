@@ -1,13 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { ClientSession, Model } from 'mongoose';
+import type { ClientSession, Model, Types } from 'mongoose';
 import { User } from './schemas/user.schema.js';
 import { Role } from '../common/enums/role.enum.js';
+import type { AdminPermission } from '../common/enums/admin-permission.enum.js';
 
 type NewUser = Pick<User, 'email' | 'password' | 'role'> &
-  Partial<Pick<User, 'invitedAt'>>;
+  Partial<
+    Pick<User, 'invitedAt' | 'permissions' | 'isOwnerAdmin' | 'employeeId'>
+  >;
 type UserChanges = Partial<
-  Pick<User, 'email' | 'password' | 'role' | 'invitedAt'>
+  Pick<
+    User,
+    | 'email'
+    | 'password'
+    | 'role'
+    | 'invitedAt'
+    | 'permissions'
+    | 'isOwnerAdmin'
+    | 'employeeId'
+  >
 >;
 
 @Injectable()
@@ -45,6 +57,43 @@ export class UsersService {
       .find({ role: Role.ADMIN })
       .select('email')
       .lean()
+      .exec();
+  }
+
+  findOwnerAdmin() {
+    return this.userModel.findOne({ role: Role.ADMIN, isOwnerAdmin: true }).exec();
+  }
+
+  findOldestAdmin() {
+    return this.userModel
+      .findOne({ role: Role.ADMIN })
+      .sort({ createdAt: 1, _id: 1 })
+      .exec();
+  }
+
+  listAdmins() {
+    return this.userModel
+      .find({ role: Role.ADMIN })
+      .sort({ createdAt: 1, _id: 1 })
+      .lean()
+      .exec();
+  }
+
+  findByEmployeeId(employeeId: string | Types.ObjectId) {
+    return this.userModel.findOne({ employeeId }).exec();
+  }
+
+  setPermissions(id: string, permissions: AdminPermission[]) {
+    return this.userModel.updateOne({ _id: id }, { permissions }).exec();
+  }
+
+  setOwner(id: string) {
+    return this.userModel.updateOne({ _id: id }, { isOwnerAdmin: true }).exec();
+  }
+
+  setEmployee(id: string, employeeId: string | null) {
+    return this.userModel
+      .updateOne({ _id: id }, { employeeId: employeeId ?? null })
       .exec();
   }
 

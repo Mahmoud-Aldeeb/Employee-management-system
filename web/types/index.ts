@@ -12,10 +12,26 @@ export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
 
 export type InviteStatus = "NOT_REQUIRED" | "QUEUED" | "FAILED";
 
+export type AdminPermission =
+  | "VIEW_SALARIES"
+  | "RUN_PAYROLL"
+  | "EDIT_SETTINGS";
+
 export interface SessionUser {
   id: string;
   email: string;
   role: Role;
+  permissions: AdminPermission[];
+  isOwnerAdmin: boolean;
+  employeeId: string | null;
+}
+
+export interface AdminAccount {
+  id: string;
+  email: string;
+  isOwnerAdmin: boolean;
+  permissions: AdminPermission[];
+  employee: { id: string; name: string; position: string } | null;
 }
 
 export interface Employee {
@@ -226,7 +242,7 @@ export interface AdminDashboardData {
   lateToday: number;
   attendanceRate: number;
   pendingLeaves: number;
-  monthlyPayroll: number;
+  monthlyPayroll: number | null;
   attendanceTrend: AttendanceTrendDay[];
   departments: DepartmentCount[];
   pendingRequests: PendingLeaveItem[];
