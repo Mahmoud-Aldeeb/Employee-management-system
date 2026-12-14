@@ -1,6 +1,12 @@
 'use client';
 
-import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react';
+import {
+  DownloadIcon,
+  Loader2Icon,
+  PlayIcon,
+  PlusIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
@@ -16,6 +22,7 @@ import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
 import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Payslip } from '@/types';
 import GeneratePayslipModal from './GeneratePayslipModal';
+import PayrollRunModal from './PayrollRunModal';
 import PayslipList from './PayslipList';
 import { useMySalary } from '@/hooks/use-salary';
 import SalaryBreakdown from '../salary/SalaryBreakdown';
@@ -33,6 +40,7 @@ const EXPORT_COLUMNS: CsvColumn[] = [
 
 export default function PayslipsView() {
   const [modalOpen, setModalOpen] = useState(false);
+  const [payrollOpen, setPayrollOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [exporting, setExporting] = useState(false);
   const debouncedSearch = useDebounce(search, 400);
@@ -115,8 +123,17 @@ export default function PayslipsView() {
           {canRunPayroll && (
             <button
               type="button"
-              onClick={() => setModalOpen(true)}
+              onClick={() => setPayrollOpen(true)}
               className="btn-primary flex flex-1 items-center justify-center gap-2 sm:flex-none"
+            >
+              <PlayIcon className="size-4" /> Run payroll
+            </button>
+          )}
+          {canRunPayroll && (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="btn-secondary flex flex-1 items-center justify-center gap-2 sm:flex-none"
             >
               <PlusIcon className="size-4" /> Generate Payslip
             </button>
@@ -156,6 +173,13 @@ export default function PayslipsView() {
           void list.fetchNextPage();
         }}
       />
+
+      {canRunPayroll && (
+        <PayrollRunModal
+          open={payrollOpen}
+          onClose={() => setPayrollOpen(false)}
+        />
+      )}
 
       {canRunPayroll && (
         <GeneratePayslipModal

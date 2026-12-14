@@ -32,6 +32,20 @@ const schema = z.object({
     .min(0, 'The grace cannot be negative')
     .max(120, 'Keep the grace at 120 minutes or less'),
   weekendDays: z.array(z.number().int().min(0).max(6)),
+  absencePayDays: z
+    .number({ error: 'Enter the days of pay an absence costs' })
+    .min(0, 'It cannot be negative')
+    .max(31, 'Keep it at 31 days or less'),
+  latenessPolicy: z.enum(['NONE', 'PER_LATE_DAY', 'PRORATED']),
+  latenessPayDays: z
+    .number({ error: 'Enter the days of pay a late day costs' })
+    .min(0, 'It cannot be negative')
+    .max(31, 'Keep it at 31 days or less'),
+  payrollDaysPerMonth: z
+    .number({ error: 'Enter the days a month is divided by' })
+    .int('Use whole days')
+    .min(1, 'A month has at least one day')
+    .max(31, 'Keep it at 31 days or less'),
   departments: z.array(
     z.object({
       name: z
@@ -53,6 +67,10 @@ function toValues(settings: CompanySettings): FormValues {
     lateGraceMinutes: settings.lateGraceMinutes,
     weekendDays: [...settings.weekendDays],
     departments: settings.departments.map((name) => ({ name })),
+    absencePayDays: settings.absencePayDays,
+    latenessPolicy: settings.latenessPolicy,
+    latenessPayDays: settings.latenessPayDays,
+    payrollDaysPerMonth: settings.payrollDaysPerMonth,
   };
 }
 
@@ -96,6 +114,10 @@ export default function CompanySettingsSection() {
       lateGraceMinutes: 0,
       weekendDays: [5, 6],
       departments: [],
+      absencePayDays: 0,
+      latenessPolicy: 'NONE',
+      latenessPayDays: 0,
+      payrollDaysPerMonth: 30,
     },
   });
   const { fields, append, remove } = useFieldArray({
@@ -103,6 +125,7 @@ export default function CompanySettingsSection() {
     name: 'departments',
   });
   const weekendDays = useWatch({ control, name: 'weekendDays' }) ?? [];
+  const latenessPolicy = useWatch({ control, name: 'latenessPolicy' });
 
   useEffect(() => {
     if (data) reset(toValues(data));
@@ -143,6 +166,10 @@ export default function CompanySettingsSection() {
         departments: values.departments.map((department) =>
           department.name.trim(),
         ),
+        absencePayDays: values.absencePayDays,
+        latenessPolicy: values.latenessPolicy,
+        latenessPayDays: values.latenessPayDays,
+        payrollDaysPerMonth: values.payrollDaysPerMonth,
       });
       toast.success('Company settings saved');
     } catch (submitError) {
@@ -239,6 +266,82 @@ export default function CompanySettingsSection() {
               Nobody is expected to work on these days, and leave does not count
               them.
             </p>
+          </fieldset>
+
+          <fieldset className="border-t border-slate-100 pt-5">
+            <legend className="mb-2 block text-sm text-slate-700">Payroll</legend>
+            <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
+              <Field
+                label="Payroll days a month"
+                htmlFor="payrollDaysPerMonth"
+                error={errors.payrollDaysPerMonth?.message}
+              >
+                <input
+                  id="payrollDaysPerMonth"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={31}
+                  step={1}
+                  {...register('payrollDaysPerMonth', { valueAsNumber: true })}
+                />
+              </Field>
+              <p className="self-end text-xs text-slate-500">
+                A monthly salary is divided by this to get a day of pay.
+              </p>
+              <Field
+                label="Days of pay an absence costs"
+                htmlFor="absencePayDays"
+                error={errors.absencePayDays?.message}
+              >
+                <input
+                  id="absencePayDays"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={31}
+                  step={0.5}
+                  {...register('absencePayDays', { valueAsNumber: true })}
+                />
+              </Field>
+              <p className="self-end text-xs text-slate-500">
+                One means an absent day costs a full day of pay. Zero charges
+                nothing.
+              </p>
+              <Field
+                label="Lateness"
+                htmlFor="latenessPolicy"
+                error={errors.latenessPolicy?.message}
+              >
+                <select id="latenessPolicy" {...register('latenessPolicy')}>
+                  <option value="NONE">Not charged</option>
+                  <option value="PER_LATE_DAY">A share of a day per late day</option>
+                  <option value="PRORATED">The minutes late, pro rata</option>
+                </select>
+              </Field>
+              {latenessPolicy === 'PER_LATE_DAY' ? (
+                <Field
+                  label="Days of pay a late day costs"
+                  htmlFor="latenessPayDays"
+                  error={errors.latenessPayDays?.message}
+                >
+                  <input
+                    id="latenessPayDays"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={31}
+                    step={0.5}
+                    {...register('latenessPayDays', { valueAsNumber: true })}
+                  />
+                </Field>
+              ) : (
+                <p className="self-end text-xs text-slate-500">
+                  Pro rata charges the minutes someone was late against the length
+                  of the workday.
+                </p>
+              )}
+            </div>
           </fieldset>
 
           <fieldset>

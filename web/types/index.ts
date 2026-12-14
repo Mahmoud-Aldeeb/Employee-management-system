@@ -26,6 +26,8 @@ export interface SessionUser {
   employeeId: string | null;
 }
 
+export type LatenessPolicy = "NONE" | "PER_LATE_DAY" | "PRORATED";
+
 export interface CompanySettings {
   companyName: string;
   workdayStart: string;
@@ -33,6 +35,13 @@ export interface CompanySettings {
   lateGraceMinutes: number;
   weekendDays: number[];
   departments: string[];
+  /** Days of pay one absent day costs in a payroll run. */
+  absencePayDays: number;
+  latenessPolicy: LatenessPolicy;
+  /** Days of pay one late day costs, for the per late day policy. */
+  latenessPayDays: number;
+  /** The days a monthly salary is divided by for the daily rate. */
+  payrollDaysPerMonth: number;
 }
 
 export type CompanySettingsInput = CompanySettings;
@@ -226,6 +235,13 @@ export interface ApproverPreview {
   automatic: boolean;
 }
 
+/** One reason on a payslip, with the amount it took off. */
+export interface PayslipDeductionLine {
+  label: string;
+  detail: string;
+  amount: number;
+}
+
 export interface Payslip {
   _id: string;
   id?: string;
@@ -234,10 +250,83 @@ export interface Payslip {
   year: number;
   basicSalary: number;
   allowances: number;
+  /** Every deduction, the reasons below included. */
   deductions: number;
   netSalary: number;
+  absenceDeduction?: number;
+  latenessDeduction?: number;
+  absentDays?: number;
+  lateDays?: number;
+  lateMinutes?: number;
+  deductionLines?: PayslipDeductionLine[];
+  source?: string;
   employee?: Employee | null;
   createdAt: string;
+}
+
+export type PayrollLineStatus = "ready" | "issued" | "skipped";
+
+/** One employee's row in a payroll preview. */
+export interface PayrollLine {
+  employeeId: string;
+  firstName: string;
+  lastName: string;
+  position: string;
+  department: string | null;
+  status: PayrollLineStatus;
+  skipReason: string | null;
+  payslipId: string | null;
+  basicSalary: number;
+  allowances: number;
+  salaryDeductions: number;
+  absentDays: number;
+  lateDays: number;
+  lateMinutes: number;
+  absenceDeduction: number;
+  latenessDeduction: number;
+  deductions: number;
+  netSalary: number;
+  deductionLines: PayslipDeductionLine[];
+}
+
+export interface PayrollRules {
+  absencePayDays: number;
+  latenessPolicy: LatenessPolicy;
+  latenessPayDays: number;
+  payrollDaysPerMonth: number;
+  workdayMinutes: number;
+  lateAfterMinutes: number;
+}
+
+export interface PayrollTotals {
+  employees: number;
+  ready: number;
+  issued: number;
+  skipped: number;
+  deductions: number;
+  netSalary: number;
+}
+
+export interface PayrollPreview {
+  month: number;
+  year: number;
+  /** `11/2026`. */
+  period: string;
+  /** `November 2026`. */
+  name: string;
+  companyName: string;
+  rules: PayrollRules;
+  lines: PayrollLine[];
+  totals: PayrollTotals;
+}
+
+export interface PayrollRunResult {
+  success: boolean;
+  period: string;
+  name: string;
+  created: number;
+  alreadyIssued: number;
+  skipped: number;
 }
 
 export interface PendingLeaveItem {
@@ -426,6 +515,7 @@ export type AuditAction =
   | "DOCUMENT_UPLOADED"
   | "DOCUMENT_DELETED"
   | "PAYSLIP_CREATED"
+  | "PAYROLL_RUN"
   | "ADMIN_LOGIN"
   | "PASSWORD_CHANGED"
   | "WORKPLACE_CREATED"

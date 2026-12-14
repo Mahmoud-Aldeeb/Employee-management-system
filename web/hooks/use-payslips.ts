@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
+import { saveBlob } from "@/lib/download";
+import { payslipFileName } from "@/lib/payroll";
 import type { Employee, Payslip } from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
 
@@ -58,5 +60,17 @@ export function useCreatePayslip() {
       await api.post("/payslips", input);
     },
     onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
+/** The payslip as the PDF the employee keeps. */
+export function useDownloadPayslipPdf() {
+  return useMutation({
+    mutationFn: async (payslip: Payslip) => {
+      const { data } = await api.get<Blob>(`/payslips/${payslip._id}/pdf`, {
+        responseType: "blob",
+      });
+      saveBlob(data, payslipFileName(payslip));
+    },
   });
 }

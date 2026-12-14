@@ -1,9 +1,12 @@
 'use client';
 
 import { format } from 'date-fns';
+import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import { useParams } from 'next/navigation';
+import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
-import { usePayslip } from '@/hooks/use-payslips';
+import { useDownloadPayslipPdf, usePayslip } from '@/hooks/use-payslips';
+import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
 
 const labelClass = 'mb-1 text-xs uppercase tracking-wider text-slate-400';
@@ -13,6 +16,7 @@ const headClass = 'px-4 py-3 text-xs uppercase tracking-wider text-slate-500';
 export default function PrintPayslipView() {
   const { id } = useParams<{ id: string }>();
   const { data: payslip, isPending } = usePayslip(id);
+  const downloadPdf = useDownloadPayslipPdf();
 
   if (isPending) return <Loading />;
 
@@ -21,6 +25,15 @@ export default function PrintPayslipView() {
   }
 
   const period = new Date(payslip.year, payslip.month - 1);
+  const reasons = payslip.deductionLines ?? [];
+
+  const handleDownload = async () => {
+    try {
+      await downloadPdf.mutateAsync(payslip);
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Could not download the payslip'));
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-white">
@@ -72,8 +85,23 @@ export default function PrintPayslipView() {
                   + {formatMoney(payslip.allowances)}
                 </td>
               </tr>
+              {reasons.map((reason) => (
+                <tr key={reason.label} className="border-t border-slate-100">
+                  <td className="px-4 py-3 text-slate-700">
+                    {reason.label}
+                    {reason.detail && (
+                      <span className="block text-xs text-slate-400">
+                        {reason.detail}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium text-slate-900">
+                    - {formatMoney(reason.amount)}
+                  </td>
+                </tr>
+              ))}
               <tr className="border-t border-slate-100">
-                <td className="px-4 py-3 text-slate-700">Deductions</td>
+                <td className="px-4 py-3 text-slate-700">Total deductions</td>
                 <td className="px-4 py-3 text-right font-medium text-slate-900">
                   - {formatMoney(payslip.deductions)}
                 </td>
@@ -88,8 +116,21 @@ export default function PrintPayslipView() {
           </table>
         </div>
 
-        <div className="text-center">
-          <button type="button" className="btn-primary print:hidden" onClick={() => window.print()}>
+        <div className="flex flex-col items-center justify-center gap-3 print:hidden sm:flex-row">
+          <button
+            type="button"
+            onClick={() => void handleDownload()}
+            disabled={downloadPdf.isPending}
+            className="btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {downloadPdf.isPending ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <DownloadIcon className="size-4" />
+            )}
+            Download PDF
+          </button>
+          <button type="button" className="btn-primary" onClick={() => window.print()}>
             Print Payslip
           </button>
         </div>

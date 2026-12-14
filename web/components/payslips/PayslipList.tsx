@@ -1,6 +1,11 @@
+'use client';
+
 import { format } from 'date-fns';
-import { DownloadIcon } from 'lucide-react';
+import { DownloadIcon, Loader2Icon, PrinterIcon } from 'lucide-react';
 import Link from 'next/link';
+import { toast } from 'react-hot-toast';
+import { useDownloadPayslipPdf } from '@/hooks/use-payslips';
+import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
 import type { Payslip } from '@/types';
 
@@ -9,7 +14,20 @@ interface PayslipListProps {
   isAdmin: boolean;
 }
 
+const actionClass =
+  'inline-flex items-center rounded bg-blue-50 px-3 py-2 text-xs font-medium text-blue-600 ring-1 ring-blue-600/10 transition-colors hover:bg-blue-100';
+
 export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
+  const downloadPdf = useDownloadPayslipPdf();
+
+  const handleDownload = async (payslip: Payslip) => {
+    try {
+      await downloadPdf.mutateAsync(payslip);
+    } catch (error) {
+      toast.error(getErrorMessage(error, 'Could not download the payslip'));
+    }
+  };
+
   return (
     <div className="card overflow-hidden">
       <div className="overflow-x-auto">
@@ -47,14 +65,33 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                     {formatMoney(payslip.basicSalary)}
                   </td>
                   <td className="font-medium text-slate-800">{formatMoney(payslip.netSalary)}</td>
-                  <td className="text-center">
-                    <Link
-                      href={`/print/payslips/${payslip._id}`}
-                      target="_blank"
-                      className="inline-flex items-center rounded bg-blue-50 px-3 py-2 text-xs font-medium text-blue-600 ring-1 ring-blue-600/10 transition-colors hover:bg-blue-100"
-                    >
-                      <DownloadIcon className="mr-1.5 size-3" /> Download
-                    </Link>
+                  <td>
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleDownload(payslip)}
+                        disabled={downloadPdf.isPending}
+                        aria-label={`Download the PDF of the payslip for ${format(
+                          new Date(payslip.year, payslip.month - 1),
+                          'MMMM yyyy',
+                        )}`}
+                        className={`${actionClass} disabled:opacity-50`}
+                      >
+                        {downloadPdf.isPending ? (
+                          <Loader2Icon className="mr-1.5 size-3 animate-spin" />
+                        ) : (
+                          <DownloadIcon className="mr-1.5 size-3" />
+                        )}
+                        PDF
+                      </button>
+                      <Link
+                        href={`/print/payslips/${payslip._id}`}
+                        target="_blank"
+                        className={actionClass}
+                      >
+                        <PrinterIcon className="mr-1.5 size-3" /> Print
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))
