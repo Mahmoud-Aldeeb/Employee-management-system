@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
 import type { Employee, Payslip } from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
@@ -28,13 +29,13 @@ function normalize(payslip: RawPayslip): Payslip {
   };
 }
 
-export function usePayslips() {
-  return useQuery({
+export function usePayslipList(search: string) {
+  const term = search.trim();
+
+  return useInfiniteList<Payslip>({
     queryKey: PAYSLIPS_KEY,
-    queryFn: async () => {
-      const { data } = await api.get<{ data: RawPayslip[] }>("/payslips");
-      return data.data.map(normalize);
-    },
+    path: "/payslips",
+    params: term ? { search: term } : undefined,
   });
 }
 

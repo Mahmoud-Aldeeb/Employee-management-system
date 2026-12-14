@@ -1,11 +1,7 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
-import type { NotificationPage } from "@/types";
+import type { NotificationEntry } from "@/types";
 
 export const NOTIFICATIONS_KEY = ["notifications"] as const;
 export const NOTIFICATION_PANEL_SIZE = 10;
@@ -15,7 +11,6 @@ const POLL_INTERVAL_MS = 60_000;
 const POLL_JITTER_MS = 10_000;
 
 export interface NotificationQuery {
-  page: number;
   limit: number;
   unreadOnly: boolean;
 }
@@ -40,20 +35,12 @@ export function useUnreadCount() {
   });
 }
 
-export function useNotifications({
-  page,
-  limit,
-  unreadOnly,
-}: NotificationQuery) {
-  return useQuery({
-    queryKey: [...NOTIFICATIONS_KEY, "list", { page, limit, unreadOnly }],
-    queryFn: async () => {
-      const { data } = await api.get<NotificationPage>("/notifications", {
-        params: { page, limit, ...(unreadOnly ? { unread: true } : {}) },
-      });
-      return data;
-    },
-    placeholderData: keepPreviousData,
+export function useNotifications({ limit, unreadOnly }: NotificationQuery) {
+  return useInfiniteList<NotificationEntry, { unreadCount: number }>({
+    queryKey: [...NOTIFICATIONS_KEY, "list"],
+    path: "/notifications",
+    pageSize: limit,
+    params: unreadOnly ? { unread: true } : undefined,
   });
 }
 

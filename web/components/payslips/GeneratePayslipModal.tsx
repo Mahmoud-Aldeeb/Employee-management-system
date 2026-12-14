@@ -8,9 +8,10 @@ import { z } from 'zod';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useCreatePayslip } from '@/hooks/use-payslips';
+import { api } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
-import type { Employee } from '@/types';
+import type { DirectoryEntry } from '@/types';
 
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
 
@@ -42,7 +43,7 @@ const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
 interface GeneratePayslipModalProps {
   open: boolean;
   onClose: () => void;
-  employees: Employee[];
+  employees: DirectoryEntry[];
 }
 
 export default function GeneratePayslipModal({
@@ -58,6 +59,7 @@ export default function GeneratePayslipModal({
     reset,
     control,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<PayslipValues>({
     resolver: zodResolver(payslipSchema),
@@ -72,13 +74,23 @@ export default function GeneratePayslipModal({
   const netSalary = safe(basicSalary) + safe(allowances) - safe(deductions);
 
 
-  const fillFromEmployee = (employeeId: string) => {
-    const employee = employees.find((item) => item._id === employeeId);
-    if (!employee) return;
+  const fillFromEmployee = async (employeeId: string) => {
+    if (!employeeId) return;
 
-    setValue('basicSalary', employee.basicSalary, { shouldValidate: true });
-    setValue('allowances', employee.allowances, { shouldValidate: true });
-    setValue('deductions', employee.deductions, { shouldValidate: true });
+    try {
+      const { data: salary } = await api.get<{
+        basicSalary: number;
+        allowances: number;
+        deductions: number;
+      }>(`/employees/${employeeId}/salary`);
+      if (getValues('employeeId') !== employeeId) return;
+
+      setValue('basicSalary', salary.basicSalary, { shouldValidate: true });
+      setValue('allowances', salary.allowances, { shouldValidate: true });
+      setValue('deductions', salary.deductions, { shouldValidate: true });
+    } catch {
+      toast.error('Could not load the current salary. Enter the amounts manually.');
+    }
   };
 
 
@@ -104,12 +116,14 @@ export default function GeneratePayslipModal({
           <select
             id="employeeId"
             {...register('employeeId', {
-              onChange: (event: { target: { value: string } }) => fillFromEmployee(event.target.value),
+              onChange: (event: { target: { value: string } }) => {
+                void fillFromEmployee(event.target.value);
+              },
             })}
           >
             <option value="">Select employee</option>
             {employees.map((employee) => (
-              <option key={employee._id} value={employee._id}>
+              <option key={employee.id} value={employee.id}>
                 {employee.firstName} {employee.lastName} ({employee.position})
               </option>
             ))}

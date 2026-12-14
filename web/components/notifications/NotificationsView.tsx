@@ -4,7 +4,7 @@ import { CheckCheckIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
-import Pagination from '@/components/ui/Pagination';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
   NOTIFICATIONS_PAGE_SIZE,
   useMarkAllNotificationsRead,
@@ -21,20 +21,19 @@ const TABS = [
 
 export default function NotificationsView() {
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [pageState, setPageState] = useState({ unreadOnly: false, page: 1 });
-  const page = pageState.unreadOnly === unreadOnly ? pageState.page : 1;
 
-  const { data, isPending, isError, error, isPlaceholderData } = useNotifications({
-    page,
+  const list = useNotifications({
     limit: NOTIFICATIONS_PAGE_SIZE,
     unreadOnly,
   });
+  const failed = list.isError && !list.data;
+  const total = list.firstPage?.total;
   const markAllRead = useMarkAllNotificationsRead();
   const open = useOpenNotification();
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load notifications'));
-  }, [isError, error]);
+    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load notifications'));
+  }, [failed, list.error]);
 
   const handleMarkAll = () =>
     markAllRead.mutate(undefined, {
@@ -42,11 +41,11 @@ export default function NotificationsView() {
     });
 
   const renderBody = () => {
-    if (isPending) return <Loading fullScreen={false} />;
-    if (!data) {
+    if (list.isPending) return <Loading fullScreen={false} />;
+    if (!list.data) {
       return <p className="py-12 text-center text-slate-500">Failed to load notifications</p>;
     }
-    if (data.data.length === 0) {
+    if (list.items.length === 0) {
       return (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-slate-400">
           {unreadOnly ? 'You are all caught up' : 'No notifications yet'}
@@ -56,11 +55,11 @@ export default function NotificationsView() {
     return (
       <section
         aria-label="Notification list"
-        aria-busy={isPlaceholderData}
-        className={`card overflow-hidden transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}
+        aria-busy={list.isPlaceholderData}
+        className={`card overflow-hidden transition-opacity ${list.isPlaceholderData ? 'opacity-60' : ''}`}
       >
         <ul className="divide-y divide-slate-100">
-          {data.data.map((entry) => (
+          {list.items.map((entry) => (
             <NotificationItem key={entry.id} entry={entry} onSelect={open} />
           ))}
         </ul>
@@ -78,7 +77,7 @@ export default function NotificationsView() {
         <button
           type="button"
           onClick={handleMarkAll}
-          disabled={(data?.unreadCount ?? 0) === 0 || markAllRead.isPending}
+          disabled={(list.firstPage?.unreadCount ?? 0) === 0 || markAllRead.isPending}
           className="btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <CheckCheckIcon className="size-4" /> Mark all as read
@@ -104,14 +103,24 @@ export default function NotificationsView() {
 
       {renderBody()}
 
-      {data && (
-        <Pagination
-          page={page}
-          totalPages={data.totalPages}
-          total={data.total}
-          noun="notification"
-          onChange={(next) => setPageState({ unreadOnly, page: next })}
-        />
+      {list.data && (
+        <>
+          {total !== undefined && total > 0 && (
+            <p className="mt-3 text-sm text-slate-500">
+              {`${total} ${total === 1 ? 'notification' : 'notifications'}`}
+            </p>
+          )}
+          <InfiniteScrollFooter
+            itemCount={list.items.length}
+            pageCount={list.data.pages.length}
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            isError={list.isFetchNextPageError}
+            onLoadMore={() => {
+              void list.fetchNextPage();
+            }}
+          />
+        </>
       )}
     </div>
   );

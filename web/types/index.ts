@@ -103,9 +103,9 @@ export interface ApprovalRequest {
   waitingForMe: boolean;
 }
 
-export interface ApprovalsResponse {
-  data: ApprovalRequest[];
-}
+export type ApprovalsPage = CursorPage<ApprovalRequest> & {
+  waiting?: number;
+};
 
 export type CorrectionType =
   | "MISSING_CHECK_OUT"
@@ -259,10 +259,27 @@ export interface AttendanceResponse {
   employee: { isDeleted: boolean };
 }
 
-export interface LeavesResponse {
-  data: LeaveApplication[];
-  employee?: Employee;
+export interface CursorPage<T> {
+  data: T[];
+  nextCursor: string | null;
+  total?: number;
 }
+
+export interface DirectoryEntry {
+  id: string;
+  firstName: string;
+  lastName: string;
+  position: string;
+  department: string | null;
+  managerId: string | null;
+  employmentStatus: EmploymentStatus;
+  isDeleted: boolean;
+  role: Role | null;
+}
+
+export type LeavesPage = CursorPage<LeaveApplication> & {
+  employee?: Employee;
+};
 
 export interface AnalyticsData {
   monthlyAttendance: {
@@ -369,13 +386,7 @@ export interface AuditLogEntry {
   createdAt: string;
 }
 
-export interface AuditLogPage {
-  data: AuditLogEntry[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-}
+export type AuditLogPage = CursorPage<AuditLogEntry>;
 
 export type NotificationType =
   | "LEAVE_REQUESTED"
@@ -397,14 +408,9 @@ export interface NotificationEntry {
   createdAt: string;
 }
 
-export interface NotificationPage {
-  data: NotificationEntry[];
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
+export type NotificationPage = CursorPage<NotificationEntry> & {
   unreadCount: number;
-}
+};
 
 export type LocationStatus = "INSIDE" | "OUTSIDE" | "UNVERIFIED";
 

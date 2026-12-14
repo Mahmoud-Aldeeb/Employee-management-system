@@ -1,19 +1,27 @@
 'use client';
 
-import { DownloadIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import Modal from '@/components/ui/Modal';
+import { useDebounce } from '@/hooks/use-debounce';
 import { useDemoStatus } from '@/hooks/use-demo';
-import { useDeleteEmployee, useEmployees, useResendInvite } from '@/hooks/use-employees';
+import {
+  employeeListParams,
+  useDeleteEmployee,
+  useEmployeeDirectory,
+  useEmployeeList,
+  useResendInvite,
+} from '@/hooks/use-employees';
 import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
+import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Employee } from '@/types';
 import EmployeeCard from './EmployeeCard';
 import EmployeeForm from './EmployeeForm';
-import { useDebounce } from '@/hooks/use-debounce';
 
 const EXPORT_COLUMNS: CsvColumn[] = [
   { label: 'First Name', key: 'firstName' },
@@ -31,30 +39,34 @@ export default function EmployeesView() {
   const [department, setDepartment] = useState('');
   const [editing, setEditing] = useState<Employee | null>(null);
   const [creating, setCreating] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const debouncedSearch = useDebounce(search, 400);
-  const { data: employees, isPending, isError, error } = useEmployees(department);
-  const { data: directory } = useEmployees('');
+  const filters = { department, search: debouncedSearch };
+  const list = useEmployeeList(filters);
+  const { data: directory } = useEmployeeDirectory();
   const deleteEmployee = useDeleteEmployee();
   const resendInvite = useResendInvite();
   useDemoStatus();
 
+  const failed = list.isError && !list.data;
+  const total = list.firstPage?.total;
+
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load employees'));
-  }, [isError, error]);
+    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load employees'));
+  }, [failed, list.error]);
 
-  const filtered = useMemo(() => {
-    const term = debouncedSearch.trim().toLowerCase();
-    return (employees ?? []).filter((employee) =>
-      `${employee.firstName} ${employee.lastName} ${employee.position}`
-        .toLowerCase()
-        .includes(term),
-    );
-  }, [employees, debouncedSearch]);
-
-  const handleExport = () => {
-    if (!exportToCSV(filtered, 'employees_report', EXPORT_COLUMNS)) {
-      toast.error('No employees to export');
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const rows = await fetchAllPages<Employee>('/employees', employeeListParams(filters));
+      if (!exportToCSV(rows, 'employees_report', EXPORT_COLUMNS)) {
+        toast.error('No employees to export');
+      }
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -93,9 +105,15 @@ export default function EmployeesView() {
           <button
             type="button"
             onClick={handleExport}
-            className="btn-secondary flex flex-1 items-center justify-center gap-2 sm:flex-none"
+            disabled={exporting}
+            className="btn-secondary flex flex-1 items-center justify-center gap-2 disabled:opacity-50 sm:flex-none"
           >
-            <DownloadIcon size={16} /> Export CSV
+            {exporting ? (
+              <Loader2Icon className="size-4 animate-spin" />
+            ) : (
+              <DownloadIcon size={16} />
+            )}{' '}
+            Export CSV
           </button>
           <button
             type="button"
@@ -134,26 +152,48 @@ export default function EmployeesView() {
         </select>
       </div>
 
-      {isPending ? (
+      {list.isPending ? (
         <Loading fullScreen={false} />
+      ) : failed ? (
+        <p className="py-12 text-center text-slate-500">Failed to load employees</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-          {filtered.length === 0 ? (
-            <p className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-slate-400">
-              No employees found
+        <>
+          {total !== undefined && (
+            <p className="mb-4 text-sm text-slate-500">
+              {`${total} ${total === 1 ? 'employee' : 'employees'}`}
             </p>
-          ) : (
-            filtered.map((employee) => (
-              <EmployeeCard
-                key={employee._id}
-                employee={employee}
-                onEdit={setEditing}
-                onDelete={handleDelete}
-                onResendInvite={handleResendInvite}
-              />
-            ))
           )}
-        </div>
+          <div
+            aria-busy={list.isPlaceholderData}
+            className={`grid grid-cols-1 gap-4 transition-opacity sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 ${list.isPlaceholderData ? 'opacity-60' : ''}`}
+          >
+            {list.items.length === 0 ? (
+              <p className="col-span-full rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-slate-400">
+                No employees found
+              </p>
+            ) : (
+              list.items.map((employee) => (
+                <EmployeeCard
+                  key={employee._id}
+                  employee={employee}
+                  onEdit={setEditing}
+                  onDelete={handleDelete}
+                  onResendInvite={handleResendInvite}
+                />
+              ))
+            )}
+          </div>
+          <InfiniteScrollFooter
+            itemCount={list.items.length}
+            pageCount={list.data?.pages.length ?? 0}
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            isError={list.isFetchNextPageError}
+            onLoadMore={() => {
+              void list.fetchNextPage();
+            }}
+          />
+        </>
       )}
 
       <Modal
@@ -163,7 +203,7 @@ export default function EmployeesView() {
         subtitle="Create a user account and employee profile"
       >
         <EmployeeForm
-          employees={directory}
+          directory={directory}
           onSuccess={() => setCreating(false)}
           onCancel={() => setCreating(false)}
         />
@@ -178,7 +218,7 @@ export default function EmployeesView() {
         {editing && (
           <EmployeeForm
             initialData={editing}
-            employees={directory}
+            directory={directory}
             onSuccess={() => setEditing(null)}
             onCancel={() => setEditing(null)}
           />

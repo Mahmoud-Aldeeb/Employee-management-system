@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
 import { invalidateAppData } from "@/lib/invalidate";
 import type {
@@ -18,40 +19,35 @@ export interface CorrectionDecision {
 }
 
 export function useMyCorrections(enabled = true) {
-  return useQuery({
-    queryKey: CORRECTIONS_KEY,
-    queryFn: async () => {
-      const { data } = await api.get<{ data: AttendanceCorrection[] }>(
-        "/attendance/corrections",
-      );
-      return data;
-    },
+  return useInfiniteList<AttendanceCorrection>({
+    queryKey: [...CORRECTIONS_KEY, "mine"],
+    path: "/attendance/corrections",
     enabled,
   });
 }
 
 export function useCorrectionApprovals(enabled = true) {
-  return useQuery({
+  return useInfiniteList<CorrectionApproval, { waiting?: number }>({
     queryKey: [...CORRECTIONS_KEY, "approvals"],
-    queryFn: async () => {
-      const { data } = await api.get<{ data: CorrectionApproval[] }>(
-        "/attendance/corrections/approvals",
-      );
-      return data;
-    },
+    path: "/attendance/corrections/approvals",
     enabled,
   });
 }
 
-export function useAllCorrections(status: LeaveStatus | "") {
-  return useQuery({
-    queryKey: [...CORRECTIONS_KEY, "all", { status }],
-    queryFn: async () => {
-      const { data } = await api.get<{ data: CorrectionOverview[] }>(
-        "/attendance/corrections/all",
-        { params: status ? { status } : undefined },
-      );
-      return data;
+export interface CorrectionFilters {
+  status: LeaveStatus | "";
+  search: string;
+}
+
+export function useAllCorrections({ status, search }: CorrectionFilters) {
+  const term = search.trim();
+
+  return useInfiniteList<CorrectionOverview>({
+    queryKey: [...CORRECTIONS_KEY, "all"],
+    path: "/attendance/corrections/all",
+    params: {
+      ...(status ? { status } : {}),
+      ...(term ? { search: term } : {}),
     },
   });
 }

@@ -4,6 +4,7 @@ import { CalendarIcon, DownloadIcon, ListIcon, PlusIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useAttendance } from '@/hooks/use-attendance';
 import { useCorrectionApprovals, useMyCorrections } from '@/hooks/use-corrections';
 import { canCorrectDay, pendingDayKeys, suggestedType } from '@/lib/corrections';
@@ -45,14 +46,38 @@ const tabClass = (active: boolean) =>
   `flex items-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-colors ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
   }`;
 
+interface FooterList {
+  items: unknown[];
+  data?: { pages: unknown[] };
+  hasNextPage: boolean;
+  isFetchingNextPage: boolean;
+  isFetchNextPageError: boolean;
+  fetchNextPage: () => Promise<unknown>;
+}
+
+function ListFooter({ list }: { list: FooterList }) {
+  return (
+    <InfiniteScrollFooter
+      itemCount={list.items.length}
+      pageCount={list.data?.pages.length ?? 0}
+      hasNextPage={list.hasNextPage}
+      isFetchingNextPage={list.isFetchingNextPage}
+      isError={list.isFetchNextPageError}
+      onLoadMore={() => {
+        void list.fetchNextPage();
+      }}
+    />
+  );
+}
+
 export default function AttendanceView() {
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [chosenSection, setChosenSection] = useState<Section>('attendance');
   const [correcting, setCorrecting] = useState<CorrectionRequest | null>(null);
   const [tracking, setTracking] = useState<TrackedCorrection | null>(null);
   const { data, isPending, isError, error } = useAttendance();
-  const { data: mine } = useMyCorrections();
-  const { data: approvals } = useCorrectionApprovals();
+  const mine = useMyCorrections();
+  const approvals = useCorrectionApprovals();
 
   useEffect(() => {
     if (isError) toast.error(getErrorMessage(error, 'Failed to load attendance'));
@@ -67,9 +92,10 @@ export default function AttendanceView() {
   const today = cairoDateKey();
   const history = data.data;
   const todayRecord = history.find((record) => dayKey(record.date) === today);
-  const corrections = mine?.data ?? [];
-  const inbox = approvals?.data ?? [];
-  const waiting = inbox.filter((request) => request.waitingForMe).length;
+  const corrections = mine.items;
+  const inbox = approvals.items;
+  const waiting =
+    approvals.firstPage?.waiting ?? inbox.filter((request) => request.waitingForMe).length;
   const pendingCount = corrections.filter((correction) => correction.status === 'PENDING').length;
   const section: Section =
     chosenSection === 'approvals' && inbox.length === 0 ? 'attendance' : chosenSection;
@@ -213,8 +239,18 @@ export default function AttendanceView() {
           )}
         </>
       )}
-      {section === 'corrections' && <CorrectionsList corrections={corrections} onTrack={setTracking} />}
-      {section === 'approvals' && <CorrectionApprovalsList requests={inbox} onTrack={setTracking} />}
+      {section === 'corrections' && (
+        <>
+          <CorrectionsList corrections={corrections} onTrack={setTracking} />
+          <ListFooter list={mine} />
+        </>
+      )}
+      {section === 'approvals' && (
+        <>
+          <CorrectionApprovalsList requests={inbox} onTrack={setTracking} />
+          <ListFooter list={approvals} />
+        </>
+      )}
 
       <CorrectionModal
         open={correcting !== null}

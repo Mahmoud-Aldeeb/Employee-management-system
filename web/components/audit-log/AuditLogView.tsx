@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
-import Pagination from '@/components/ui/Pagination';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
   EMPTY_AUDIT_FILTERS,
   useAuditLogs,
@@ -16,21 +16,14 @@ import AuditLogList from './AuditLogList';
 
 export default function AuditLogView() {
   const [filters, setFilters] = useState<AuditFilterValues>(EMPTY_AUDIT_FILTERS);
-  const [pageState, setPageState] = useState({ key: '', page: 1 });
   const search = useDebounce(filters.search);
-
-  const appliedFilters = { ...filters, search };
-  const filterKey = JSON.stringify(appliedFilters);
-  const page = pageState.key === filterKey ? pageState.page : 1;
-
-  const { data, isPending, isError, error, isPlaceholderData } = useAuditLogs({
-    ...appliedFilters,
-    page,
-  });
+  const list = useAuditLogs({ ...filters, search });
+  const failed = list.isError && !list.data;
+  const total = list.firstPage?.total;
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load the audit log'));
-  }, [isError, error]);
+    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load the audit log'));
+  }, [failed, list.error]);
 
   return (
     <div className="animate-fade-in">
@@ -41,19 +34,27 @@ export default function AuditLogView() {
 
       <AuditLogFilters values={filters} onChange={setFilters} />
 
-      {isPending ? (
+      {list.isPending ? (
         <Loading fullScreen={false} />
-      ) : !data ? (
+      ) : !list.data ? (
         <p className="py-12 text-center text-slate-500">Failed to load the audit log</p>
       ) : (
         <>
-          <AuditLogList entries={data.data} dimmed={isPlaceholderData} />
-          <Pagination
-            page={page}
-            totalPages={data.totalPages}
-            total={data.total}
-            noun="event"
-            onChange={(next) => setPageState({ key: filterKey, page: next })}
+          {total !== undefined && total > 0 && (
+            <p className="mb-3 text-sm text-slate-500">
+              {`${total} ${total === 1 ? 'event' : 'events'}`}
+            </p>
+          )}
+          <AuditLogList entries={list.items} dimmed={list.isPlaceholderData} />
+          <InfiniteScrollFooter
+            itemCount={list.items.length}
+            pageCount={list.data.pages.length}
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            isError={list.isFetchNextPageError}
+            onLoadMore={() => {
+              void list.fetchNextPage();
+            }}
           />
         </>
       )}

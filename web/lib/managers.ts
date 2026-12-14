@@ -1,21 +1,19 @@
-import type { Employee } from "@/types";
+import type { DirectoryEntry, Employee } from "@/types";
 
 export interface ManagerOption {
   id: string;
   label: string;
 }
 
-function idOf(employee: Employee) {
-  return employee.id ?? employee._id;
-}
+type EditedEmployee = Pick<Employee, "id" | "_id" | "managerId" | "managerName">;
 
-function reportsOf(employees: readonly Employee[], rootId: string) {
+function reportsOf(entries: readonly DirectoryEntry[], rootId: string) {
   const directReports = new Map<string, string[]>();
-  for (const employee of employees) {
-    if (!employee.managerId) continue;
-    directReports.set(employee.managerId, [
-      ...(directReports.get(employee.managerId) ?? []),
-      idOf(employee),
+  for (const entry of entries) {
+    if (!entry.managerId) continue;
+    directReports.set(entry.managerId, [
+      ...(directReports.get(entry.managerId) ?? []),
+      entry.id,
     ]);
   }
 
@@ -35,25 +33,25 @@ function reportsOf(employees: readonly Employee[], rootId: string) {
 }
 
 export function buildManagerOptions(
-  employees: readonly Employee[],
-  editing?: Employee,
+  entries: readonly DirectoryEntry[],
+  editing?: EditedEmployee,
 ): ManagerOption[] {
-  const editingId = editing ? idOf(editing) : null;
+  const editingId = editing ? (editing.id ?? editing._id) : null;
   const excluded = editingId
-    ? new Set([editingId, ...reportsOf(employees, editingId)])
+    ? new Set([editingId, ...reportsOf(entries, editingId)])
     : new Set<string>();
 
-  const options = employees
+  const options = entries
     .filter(
-      (employee) =>
-        !employee.isDeleted &&
-        employee.employmentStatus === "ACTIVE" &&
-        employee.user?.role === "EMPLOYEE" &&
-        !excluded.has(idOf(employee)),
+      (entry) =>
+        !entry.isDeleted &&
+        entry.employmentStatus === "ACTIVE" &&
+        entry.role === "EMPLOYEE" &&
+        !excluded.has(entry.id),
     )
-    .map((employee) => ({
-      id: idOf(employee),
-      label: `${employee.firstName} ${employee.lastName} · ${employee.position}`,
+    .map((entry) => ({
+      id: entry.id,
+      label: `${entry.firstName} ${entry.lastName} · ${entry.position}`,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 

@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
 import type {
-  ApprovalsResponse,
+  ApprovalRequest,
   ApproverPreview,
+  Employee,
+  LeaveApplication,
   LeaveBalance,
   LeaveType,
-  LeavesResponse,
 } from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
 
@@ -24,13 +26,13 @@ export interface LeaveDecision {
   note?: string;
 }
 
-export function useLeaves() {
-  return useQuery({
+export function useLeaveList(search: string) {
+  const term = search.trim();
+
+  return useInfiniteList<LeaveApplication, { employee?: Employee }>({
     queryKey: LEAVES_KEY,
-    queryFn: async () => {
-      const { data } = await api.get<LeavesResponse>("/leave");
-      return data;
-    },
+    path: "/leave",
+    params: term ? { search: term } : undefined,
   });
 }
 
@@ -57,12 +59,9 @@ export function useDecideLeave() {
 }
 
 export function useApprovals(enabled = true) {
-  return useQuery({
+  return useInfiniteList<ApprovalRequest, { waiting?: number }>({
     queryKey: ["leave", "approvals"],
-    queryFn: async () => {
-      const { data } = await api.get<ApprovalsResponse>("/leave/approvals");
-      return data;
-    },
+    path: "/leave/approvals",
     enabled,
   });
 }

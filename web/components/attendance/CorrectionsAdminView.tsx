@@ -1,10 +1,13 @@
 'use client';
 
 import { format } from 'date-fns';
+import { SearchIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useAllCorrections } from '@/hooks/use-corrections';
+import { useDebounce } from '@/hooks/use-debounce';
 import { LEAVE_STATUS_BADGE, statusDetail } from '@/lib/approvals';
 import { CORRECTION_TYPE_LABELS, describeProposal } from '@/lib/corrections';
 import { dayFromKey } from '@/lib/dates';
@@ -14,12 +17,15 @@ import CorrectionTrackingModal, { type TrackedCorrection } from './CorrectionTra
 
 export default function CorrectionsAdminView() {
   const [status, setStatus] = useState<LeaveStatus | ''>('');
+  const [search, setSearch] = useState('');
   const [tracking, setTracking] = useState<TrackedCorrection | null>(null);
-  const { data, isPending, isError, error } = useAllCorrections(status);
+  const debouncedSearch = useDebounce(search, 400);
+  const list = useAllCorrections({ status, search: debouncedSearch });
+  const failed = list.isError && !list.data;
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load corrections'));
-  }, [isError, error]);
+    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load corrections'));
+  }, [failed, list.error]);
 
   return (
     <div className="animate-fade-in">
@@ -29,6 +35,20 @@ export default function CorrectionsAdminView() {
           <p className="page-subtitle">
             Every correction request and where it stands. Managers make the decisions.
           </p>
+        </div>
+      </div>
+
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row">
+        <div className="relative flex-1">
+          <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            aria-label="Search corrections"
+            placeholder="Search by employee name..."
+            className="pl-10"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </div>
         <select
           aria-label="Filter by status"
@@ -43,12 +63,15 @@ export default function CorrectionsAdminView() {
         </select>
       </div>
 
-      {isPending ? (
+      {list.isPending ? (
         <Loading fullScreen={false} />
-      ) : !data ? (
+      ) : failed ? (
         <p className="py-12 text-center text-slate-500">Failed to load corrections</p>
       ) : (
-        <div className="card overflow-hidden">
+        <div
+          aria-busy={list.isPlaceholderData}
+          className={`card overflow-hidden transition-opacity ${list.isPlaceholderData ? 'opacity-60' : ''}`}
+        >
           <div className="overflow-x-auto">
             <table className="table-modern">
               <thead>
@@ -64,14 +87,14 @@ export default function CorrectionsAdminView() {
                 </tr>
               </thead>
               <tbody>
-                {data.data.length === 0 ? (
+                {list.items.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
                       No correction requests found
                     </td>
                   </tr>
                 ) : (
-                  data.data.map((correction) => {
+                  list.items.map((correction) => {
                     const name = correction.employee?.name ?? 'Unknown employee';
                     const detail = statusDetail(correction);
 
@@ -116,6 +139,17 @@ export default function CorrectionsAdminView() {
           </div>
         </div>
       )}
+
+      <InfiniteScrollFooter
+        itemCount={list.items.length}
+        pageCount={list.data?.pages.length ?? 0}
+        hasNextPage={list.hasNextPage}
+        isFetchingNextPage={list.isFetchingNextPage}
+        isError={list.isFetchNextPageError}
+        onLoadMore={() => {
+          void list.fetchNextPage();
+        }}
+      />
 
       <CorrectionTrackingModal tracked={tracking} onClose={() => setTracking(null)} />
     </div>

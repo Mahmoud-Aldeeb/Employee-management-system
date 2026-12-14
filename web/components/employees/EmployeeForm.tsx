@@ -12,7 +12,7 @@ import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
 import { DEPARTMENTS } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import { buildManagerOptions } from '@/lib/managers';
-import type { Employee, InviteStatus } from '@/types';
+import type { DirectoryEntry, Employee, InviteStatus } from '@/types';
 
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
 const PASSWORD_RULE = 'Use at least 8 characters';
@@ -55,7 +55,7 @@ type EmployeeFormValues = z.infer<typeof editSchema>;
 
 interface EmployeeFormProps {
   initialData?: Employee;
-  employees?: readonly Employee[];
+  directory?: readonly DirectoryEntry[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -95,20 +95,20 @@ function announceCreated(invite: InviteStatus | undefined) {
 }
 
 const sectionTitle = 'mb-5 border-b border-slate-100 pb-4 text-base font-medium text-slate-900 sm:mb-6';
-const NO_EMPLOYEES: readonly Employee[] = [];
+const NO_ENTRIES: readonly DirectoryEntry[] = [];
 
 const sectionGrid = 'grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5';
 
 export default function EmployeeForm({
   initialData,
-  employees = NO_EMPLOYEES,
+  directory = NO_ENTRIES,
   onSuccess,
   onCancel,
 }: EmployeeFormProps) {
   const isEdit = Boolean(initialData);
   const managerOptions = useMemo(
-    () => buildManagerOptions(employees, initialData),
-    [employees, initialData],
+    () => buildManagerOptions(directory, initialData),
+    [directory, initialData],
   );
   const demoStatus = useDemoStatus();
   const inviteAvailable = !isEdit && demoStatus.data === false;

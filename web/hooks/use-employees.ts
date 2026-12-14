@@ -1,11 +1,13 @@
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
-import type { Employee, EmploymentStatus, InviteStatus, Role } from "@/types";
+import type {
+  DirectoryEntry,
+  Employee,
+  EmploymentStatus,
+  InviteStatus,
+  Role,
+} from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
 
 export const EMPLOYEES_KEY = ["employees"] as const;
@@ -38,20 +40,38 @@ export interface CreateEmployeeResult {
   invite: InviteStatus;
 }
 
-export function useEmployees(
-  department = "",
-  options: { enabled?: boolean } = {},
-) {
+export interface EmployeeListFilters {
+  department: string;
+  search: string;
+}
+
+export function employeeListParams({ department, search }: EmployeeListFilters) {
+  const term = search.trim();
+
+  return {
+    ...(department ? { department } : {}),
+    ...(term ? { search: term } : {}),
+  };
+}
+
+export function useEmployeeList(filters: EmployeeListFilters) {
+  return useInfiniteList<Employee>({
+    queryKey: EMPLOYEES_KEY,
+    path: "/employees",
+    params: employeeListParams(filters),
+  });
+}
+
+export function useEmployeeDirectory(enabled = true) {
   return useQuery({
-    queryKey: [...EMPLOYEES_KEY, { department }],
+    queryKey: [...EMPLOYEES_KEY, "directory"],
     queryFn: async () => {
-      const { data } = await api.get<Employee[]>("/employees", {
-        params: department ? { department } : undefined,
-      });
-      return data;
+      const { data } = await api.get<{ data: DirectoryEntry[] }>(
+        "/employees/directory",
+      );
+      return data.data;
     },
-    placeholderData: keepPreviousData,
-    enabled: options.enabled ?? true,
+    enabled,
   });
 }
 

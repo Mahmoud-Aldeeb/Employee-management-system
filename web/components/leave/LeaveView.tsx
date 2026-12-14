@@ -1,11 +1,13 @@
 'use client';
 
-import { PlusIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useSession } from '@/hooks/use-auth';
-import { useApprovals, useLeaveBalance, useLeaves } from '@/hooks/use-leaves';
+import { useDebounce } from '@/hooks/use-debounce';
+import { useApprovals, useLeaveBalance, useLeaveList } from '@/hooks/use-leaves';
 import type { TrackableLeave } from '@/lib/approvals';
 import { getErrorMessage } from '@/lib/errors';
 import ApplyLeaveModal from './ApplyLeaveModal';
@@ -22,28 +24,34 @@ export default function LeaveView() {
   const [modalOpen, setModalOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<LeaveTab | null>(null);
   const [tracking, setTracking] = useState<TrackableLeave | null>(null);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 400);
   const { data: session } = useSession();
-  const { data, isPending, isError, error } = useLeaves();
   const isAdmin = session?.role === 'ADMIN';
   const isEmployee = session?.role === 'EMPLOYEE';
+  const leaves = useLeaveList(isAdmin ? debouncedSearch : '');
   const { data: balance } = useLeaveBalance(isEmployee);
-  const { data: approvals } = useApprovals(isEmployee);
+  const approvals = useApprovals(isEmployee);
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load leaves'));
-  }, [isError, error]);
+    if (leaves.isError && !leaves.data) {
+      toast.error(getErrorMessage(leaves.error, 'Failed to load leaves'));
+    }
+  }, [leaves.isError, leaves.data, leaves.error]);
 
-  if (isPending) return <Loading fullScreen={false} />;
+  if (leaves.isPending) return <Loading fullScreen={false} />;
 
-  if (!data) {
+  if (!leaves.data) {
     return <p className="py-12 text-center text-slate-500">Failed to load leaves</p>;
   }
 
-  const isDeleted = data.employee?.isDeleted ?? false;
-  const requests = approvals?.data ?? [];
-  const waiting = requests.filter((request) => request.waitingForMe).length;
+  const isDeleted = leaves.firstPage?.employee?.isDeleted ?? false;
+  const requests = approvals.items;
+  const waiting =
+    approvals.firstPage?.waiting ?? requests.filter((request) => request.waitingForMe).length;
   const tab: LeaveTab =
     requests.length === 0 ? 'mine' : (chosenTab ?? (waiting > 0 ? 'approvals' : 'mine'));
+  const active = tab === 'approvals' ? approvals : leaves;
 
   return (
     <div className="animate-fade-in">
@@ -97,6 +105,20 @@ export default function LeaveView() {
         </div>
       )}
 
+      {isAdmin && (
+        <div className="relative mb-4 max-w-md">
+          <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="search"
+            aria-label="Search leave requests"
+            placeholder="Search by employee name..."
+            className="pl-10"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
+      )}
+
       {tab === 'approvals' ? (
         <ApprovalsList
           requests={requests}
@@ -104,8 +126,23 @@ export default function LeaveView() {
           onAct={() => setChosenTab('approvals')}
         />
       ) : (
-        <LeaveHistory leaves={data.data} isAdmin={isAdmin} onTrack={setTracking} />
+        <div
+          aria-busy={leaves.isPlaceholderData}
+          className={leaves.isPlaceholderData ? 'opacity-60' : ''}
+        >
+          <LeaveHistory leaves={leaves.items} isAdmin={isAdmin} onTrack={setTracking} />
+        </div>
       )}
+      <InfiniteScrollFooter
+        itemCount={active.items.length}
+        pageCount={active.data?.pages.length ?? 0}
+        hasNextPage={active.hasNextPage}
+        isFetchingNextPage={active.isFetchingNextPage}
+        isError={active.isFetchNextPageError}
+        onLoadMore={() => {
+          void active.fetchNextPage();
+        }}
+      />
 
       <ApplyLeaveModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <LeaveTrackingModal leave={tracking} onClose={() => setTracking(null)} />

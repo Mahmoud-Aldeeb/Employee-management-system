@@ -3,6 +3,7 @@
 import { CheckCheckIcon } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
+import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
   NOTIFICATION_PANEL_SIZE,
   useMarkAllNotificationsRead,
@@ -17,14 +18,13 @@ interface NotificationPanelProps {
 }
 
 export default function NotificationPanel({ onClose }: NotificationPanelProps) {
-  const { data, isPending } = useNotifications({
-    page: 1,
+  const list = useNotifications({
     limit: NOTIFICATION_PANEL_SIZE,
     unreadOnly: false,
   });
   const markAllRead = useMarkAllNotificationsRead();
   const open = useOpenNotification(onClose);
-  const hasUnread = (data?.unreadCount ?? 0) > 0;
+  const hasUnread = (list.firstPage?.unreadCount ?? 0) > 0;
 
   const handleMarkAll = () =>
     markAllRead.mutate(undefined, {
@@ -32,7 +32,7 @@ export default function NotificationPanel({ onClose }: NotificationPanelProps) {
     });
 
   const renderBody = () => {
-    if (isPending) {
+    if (list.isPending) {
       return (
         <div
           role="status"
@@ -41,15 +41,15 @@ export default function NotificationPanel({ onClose }: NotificationPanelProps) {
         />
       );
     }
-    if (!data) {
+    if (!list.data) {
       return <p className="px-4 py-8 text-center text-sm text-slate-500">Could not load notifications</p>;
     }
-    if (data.data.length === 0) {
+    if (list.items.length === 0) {
       return <p className="px-4 py-8 text-center text-sm text-slate-500">No notifications yet</p>;
     }
     return (
       <ul className="divide-y divide-slate-100">
-        {data.data.map((entry) => (
+        {list.items.map((entry) => (
           <NotificationItem key={entry.id} entry={entry} onSelect={open} />
         ))}
       </ul>
@@ -69,7 +69,22 @@ export default function NotificationPanel({ onClose }: NotificationPanelProps) {
           <CheckCheckIcon className="size-3.5" /> Mark all as read
         </button>
       </div>
-      <div className="max-h-[60vh] overflow-y-auto">{renderBody()}</div>
+      <div className="max-h-[60vh] overflow-y-auto">
+        {renderBody()}
+        {list.data && (
+          <InfiniteScrollFooter
+            compact
+            itemCount={list.items.length}
+            pageCount={list.data.pages.length}
+            hasNextPage={list.hasNextPage}
+            isFetchingNextPage={list.isFetchingNextPage}
+            isError={list.isFetchNextPageError}
+            onLoadMore={() => {
+              void list.fetchNextPage();
+            }}
+          />
+        )}
+      </div>
       <div className="border-t border-slate-100 px-4 py-2.5 text-center">
         <Link
           href="/notifications"
