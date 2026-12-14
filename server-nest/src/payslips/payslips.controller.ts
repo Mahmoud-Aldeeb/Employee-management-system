@@ -22,6 +22,7 @@ import { Role } from '../common/enums/role.enum.js';
 import { SearchablePageQueryDto } from '../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
 import { CreatePayslipDto } from './dto/create-payslip.dto.js';
+import { buildPayslipsSheet, payslipsFileName } from './payslips-sheet.js';
 import { PayslipsService } from './payslips.service.js';
 
 @ApiTags('Payslips')
@@ -41,6 +42,26 @@ export class PayslipsController {
     @Query() query: SearchablePageQueryDto,
   ) {
     return this.payslips.findAll(user, query);
+  }
+
+  @Get('export')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary:
+      'The payslip list as one Excel sheet: a header row and a row per payslip, under the same scope and search as the list',
+  })
+  async export(
+    @Query() query: SearchablePageQueryDto,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const rows = await this.payslips.exportRows(user, query);
+    const sheet = buildPayslipsSheet(rows);
+
+    return new StreamableFile(sheet, {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="${payslipsFileName()}"`,
+      length: sheet.length,
+    });
   }
 
   @Get(':id')

@@ -144,14 +144,46 @@ export class PayslipsService {
   }
 
   async findAll(user: JwtPayload, query: SearchablePageQueryDto) {
+    return this.page(await this.scopeFor(user, query.search), query);
+  }
+
+  /**
+   * Every payslip the list would show, for the spreadsheet export: the same
+   * scope and the same search, newest first, without paging. The sheet holds
+   * all of them, the way the payroll export holds every employee of a month.
+   */
+  async exportRows(user: JwtPayload, query: SearchablePageQueryDto) {
+    const found = await this.payslipModel
+      .find(await this.scopeFor(user, query.search))
+      .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
+      .sort(pageSort('createdAt'))
+      .lean()
+      .exec();
+
+    return found.map((payslip) => ({
+      employee: payslip.employeeId,
+      month: payslip.month,
+      year: payslip.year,
+      basicSalary: payslip.basicSalary,
+      allowances: payslip.allowances,
+      deductions: payslip.deductions,
+      netSalary: payslip.netSalary,
+    }));
+  }
+
+  /**
+   * What the list may show: every payslip for an admin who may see salaries,
+   * otherwise the signed-in employee's own.
+   */
+  private async scopeFor(
+    user: JwtPayload,
+    search: string | undefined,
+  ): Promise<MongoFilter> {
     if (this.seesEveryPayslip(user)) {
-      const term = query.search?.trim();
+      const term = search?.trim();
       const matches = term ? await this.employees.findIdsByName(term) : null;
 
-      return this.page(
-        allOf(matches ? { employeeId: { $in: matches } } : null),
-        query,
-      );
+      return allOf(matches ? { employeeId: { $in: matches } } : null);
     }
 
     const employee = await this.employees.findByUserId(user.id);
@@ -164,7 +196,7 @@ export class PayslipsService {
       throw new NotFoundException('Employee not found');
     }
 
-    return this.page({ employeeId: employee._id }, query);
+    return { employeeId: employee._id };
   }
 
   private seesEveryPayslip(user: JwtPayload) {
