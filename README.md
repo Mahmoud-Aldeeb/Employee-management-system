@@ -30,14 +30,14 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 - **Role-based access:** one sign-in page for everyone; the account's role decides whether the dashboard opens as an admin or an employee, and admin routes are enforced again by the API
 - **Employees:** create, edit and soft-delete with a linked login account, department filter, search, CSV export
 - **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
-- **Leave:** requests with validation, admin approval workflow, history and balances per type
+- **Leave:** requests with validation, an approval chain that follows the reporting line where the current approver decides, history and balances per type
 - **Payslips:** generated per month with the net salary calculated on the server, printable view, owner-only access
 - **Analytics:** attendance trend, leave breakdown, working hours and department activity
 - **Background jobs (Inngest):** automatic check-out, pending-leave reminders, daily attendance reminders by email
 - **Responsive:** tested on desktop and mobile viewports
 - **Team calendar:** a month view of who is out, with department filter for admins; employees see their own requests and the approved leave of their department without its type
 
-- **Dashboard:** one page that adapts to the role. Admins get KPIs, pending leave requests they can approve or reject in place, who is out today, a 7-day attendance trend and a department breakdown; employees get clock in/out, their current salary, leave balance and latest payslip
+- **Dashboard:** one page that adapts to the role. Admins get KPIs, the pending leave requests across the company, who is out today, a 7-day attendance trend and a department breakdown; employees get clock in/out, their current salary, leave balance and latest payslip
 - **Audit log:** every administrative action (employee and salary changes, leave decisions, payslips, admin sign-ins, password changes) is recorded with the values before and after, saved in the same transaction as the change and never containing a password or secret; searchable, filterable and paginated, and kept for 180 days
 - **Demo mode:** one-click "Explore as Admin / Employee" with realistic data that resets every night
 - **Work locations:** admins define one or more places (name, position and radius, with a "use my current location" helper). Employees can clock in only when their device is inside an active place; field and remote staff can be exempted one by one. The check runs on the server (haversine distance, with a capped tolerance for the reported GPS accuracy and a freshness check on the reading), clocking out is never blocked but its location is recorded, and only a summary is stored, never raw coordinates. A browser location can be spoofed, so this is a strong deterrent and an audit trail rather than a guarantee
@@ -170,7 +170,7 @@ Admins open `/audit-log` to see who did what, to whom and when (Cairo time), wit
 | Working days | Sunday to Thursday; Friday and Saturday never consume leave                                                                                                                 |
 | Booking      | Requests are refused when they overlap another request, exceed the balance or break a rule above; pending requests reserve days; reopening a rejected request is re-checked |
 
-Simplifications: balances are calculated per calendar year without carry-over, public holidays are not excluded, and the age-50 and disability tiers are not modeled. All numbers live in `server-nest/src/leave/policy/leave-policy.ts`.
+Simplifications: balances are calculated per calendar year without carry-over, and the age-50 and disability tiers are not modeled. All numbers live in `server-nest/src/leave/policy/leave-policy.ts`.
 
 ## Repository structure
 
@@ -184,7 +184,25 @@ See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/R
 
 ## Roadmap
 
-- In-app notifications
-- Password reset and first-login password change
-- Attendance correction requests
-- Arabic / RTL interface
+### Done
+
+- Manager-chain leave approval: a request moves through the approvers in order and the current approver decides, not an admin for every request
+- Attendance correction requests with manager approval
+- Bulk monthly payroll run
+- Public holidays excluded from leave: a company holiday is never a working day and never consumes leave
+- Company settings: work start time, late grace, weekend days and departments
+- Employee document upload by admins
+- Payslip PDF download and print
+- Excel export for payroll and payslips
+- Admin permissions, and the link between an admin account and an employee record
+- Admin access removal, with guards for the owner and the last admin
+- Audit log
+
+### Next
+
+- Employee self-service document upload
+- Arabic UI with RTL
+- Excel employee import
+- Finer roles (HR, department manager, accountant)
+- Permanent audit log instead of the 180-day TTL
+- Admin two-factor authentication
