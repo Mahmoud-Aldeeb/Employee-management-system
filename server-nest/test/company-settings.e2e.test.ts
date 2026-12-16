@@ -18,6 +18,7 @@ const DAY_MS = 86_400_000;
 
 interface SettingsBody {
   companyName: string;
+  currency: string;
   workdayStart: string;
   workdayEnd: string;
   lateGraceMinutes: number;
@@ -27,6 +28,7 @@ interface SettingsBody {
 
 const body = (overrides: Partial<SettingsBody> = {}): SettingsBody => ({
   companyName: 'Northwind Trading',
+  currency: 'EGP',
   workdayStart: '09:00',
   workdayEnd: '17:00',
   lateGraceMinutes: 0,
@@ -95,6 +97,7 @@ describe('Company settings', () => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({
       companyName: 'My Company',
+      currency: 'EGP',
       workdayStart: '09:00',
       workdayEnd: '17:00',
       lateGraceMinutes: 0,
@@ -122,6 +125,7 @@ describe('Company settings', () => {
   it('saves what an admin with the permission sends and audits it', async () => {
     const res = await save(settingsAdmin, {
       companyName: '  Northwind   Trading ',
+      currency: ' usd ',
       workdayStart: '08:30',
       workdayEnd: '16:30',
       lateGraceMinutes: 10,
@@ -131,6 +135,7 @@ describe('Company settings', () => {
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
       companyName: 'Northwind Trading',
+      currency: 'USD',
       workdayStart: '08:30',
       workdayEnd: '16:30',
       lateGraceMinutes: 10,
@@ -160,6 +165,7 @@ describe('Company settings', () => {
       [{ departments: ['Design', '  '] }, 'cannot be empty'],
       [{ departments: [] }, 'Add at least one department'],
       [{ companyName: '   ' }, 'Enter the company name'],
+      [{ currency: 'Euros' }, 'three-letter code like EGP'],
     ];
 
     for (const [overrides, message] of cases) {

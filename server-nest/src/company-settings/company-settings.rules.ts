@@ -7,6 +7,7 @@ import {
 } from './company-settings.defaults.js';
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const CURRENCY_PATTERN = /^[A-Za-z]{3}$/;
 export const MAX_COMPANY_NAME_LENGTH = 120;
 export const MAX_DEPARTMENT_LENGTH = 60;
 export const MAX_LATE_GRACE_MINUTES = 120;
@@ -83,6 +84,7 @@ export function normalizeSettings(
 ): CompanySettingsValues {
   return {
     companyName: tidy(input.companyName),
+    currency: tidy(input.currency).toUpperCase(),
     workdayStart: input.workdayStart.trim(),
     workdayEnd: input.workdayEnd.trim(),
     lateGraceMinutes: input.lateGraceMinutes,
@@ -100,6 +102,10 @@ export function settingsProblem(input: CompanySettingsValues): string | null {
   if (!tidy(input.companyName)) return 'Enter the company name';
   if (tidy(input.companyName).length > MAX_COMPANY_NAME_LENGTH) {
     return `The company name cannot be longer than ${MAX_COMPANY_NAME_LENGTH} characters`;
+  }
+
+  if (!CURRENCY_PATTERN.test(tidy(input.currency))) {
+    return 'Enter the currency as a three-letter code like EGP';
   }
 
   if (!TIME_PATTERN.test(input.workdayStart)) {
@@ -194,6 +200,9 @@ export function withDefaults(
 ): CompanySettingsValues {
   return {
     companyName: values?.companyName ?? DEFAULT_COMPANY_SETTINGS.companyName,
+    currency: tidy(
+      values?.currency ?? DEFAULT_COMPANY_SETTINGS.currency,
+    ).toUpperCase(),
     workdayStart: values?.workdayStart ?? DEFAULT_COMPANY_SETTINGS.workdayStart,
     workdayEnd: values?.workdayEnd ?? DEFAULT_COMPANY_SETTINGS.workdayEnd,
     lateGraceMinutes:

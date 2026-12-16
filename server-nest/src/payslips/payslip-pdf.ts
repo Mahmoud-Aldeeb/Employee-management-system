@@ -12,6 +12,8 @@ import { formatMoney, type DeductionLine } from '../payroll/payroll-rules.js';
 
 export interface PayslipPdfInput {
   companyName: string;
+  /** The ISO 4217 code every amount on the page is written in. */
+  currency: string;
   periodName: string;
   employee: {
     firstName: string;
@@ -170,8 +172,11 @@ function detailPair(
 }
 
 /** Money as the page prints it, with a figure even when a stored value is not a number. */
-function money(value: number | null | undefined) {
-  return formatMoney(typeof value === 'number' && Number.isFinite(value) ? value : 0);
+function money(value: number | null | undefined, currency: string) {
+  return formatMoney(
+    typeof value === 'number' && Number.isFinite(value) ? value : 0,
+    currency,
+  );
 }
 
 interface TableRow {
@@ -233,14 +238,26 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
   const name = `${employee.firstName} ${employee.lastName}`;
 
   const rows: TableRow[] = [
-    { label: 'Basic salary', detail: '', amount: money(pay.basicSalary) },
-    { label: 'Allowances', detail: '', amount: `+ ${money(pay.allowances)}` },
+    {
+      label: 'Basic salary',
+      detail: '',
+      amount: money(pay.basicSalary, input.currency),
+    },
+    {
+      label: 'Allowances',
+      detail: '',
+      amount: `+ ${money(pay.allowances, input.currency)}`,
+    },
     ...pay.deductionLines.map((line) => ({
       label: line.label,
       detail: line.detail,
-      amount: `- ${money(line.amount)}`,
+      amount: `- ${money(line.amount, input.currency)}`,
     })),
-    { label: 'Total deductions', detail: '', amount: `- ${money(pay.deductions)}` },
+    {
+      label: 'Total deductions',
+      detail: '',
+      amount: `- ${money(pay.deductions, input.currency)}`,
+    },
   ];
 
   const pages: Page[] = [];
@@ -277,7 +294,7 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
   page.box(MARGIN, y - 30, RIGHT - MARGIN, 34, 0.96);
   page.color(0.1);
   page.text('NET PAY', MARGIN + 8, y - 18, 12, true);
-  page.rightText(money(pay.netSalary), AMOUNT_X - 8, y - 19, 14, true);
+  page.rightText(money(pay.netSalary, input.currency), AMOUNT_X - 8, y - 19, 14, true);
 
   page.color(0.55);
   page.text(

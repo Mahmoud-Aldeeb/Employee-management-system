@@ -249,6 +249,7 @@ export class PayslipsService {
     const settings = await this.settings.forEmail(user.email);
     const buffer = buildPayslipPdf({
       companyName: settings.companyName,
+      currency: settings.currency,
       periodName: periodName({ month: payslip.month, year: payslip.year }),
       employee: {
         firstName: employee.firstName,

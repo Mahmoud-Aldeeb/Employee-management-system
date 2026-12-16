@@ -14,6 +14,15 @@ export class CompanySettings {
   @Prop({ required: true, trim: true })
   companyName!: string;
 
+  @Prop({
+    type: String,
+    required: true,
+    trim: true,
+    uppercase: true,
+    default: DEFAULT_COMPANY_SETTINGS.currency,
+  })
+  currency!: string;
+
   @Prop({ required: true })
   workdayStart!: string;
 

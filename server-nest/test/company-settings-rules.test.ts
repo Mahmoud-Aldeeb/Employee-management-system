@@ -55,6 +55,14 @@ describe('company settings rules', () => {
     ).toBeNull();
   });
 
+  it('keeps the currency a three-letter code, in capitals', () => {
+    expect(normalizeSettings(draft({ currency: ' usd ' })).currency).toBe('USD');
+    expect(settingsProblem(draft({ currency: 'egp' }))).toBeNull();
+    expect(settingsProblem(draft({ currency: 'Euros' }))).toContain(
+      'three-letter code',
+    );
+  });
+
   it('refuses a workday that ends before it starts', () => {
     expect(
       settingsProblem(draft({ workdayStart: '17:00', workdayEnd: '09:00' })),

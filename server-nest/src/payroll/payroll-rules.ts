@@ -14,6 +14,8 @@ export interface MonthPeriod {
 /** The company settings a payroll run reads, flattened for the arithmetic. */
 export interface PayrollRules {
   absencePayDays: number;
+  /** The ISO 4217 code every amount is written in. */
+  currency: string;
   latenessPolicy: LatenessPolicy;
   latenessPayDays: number;
   payrollDaysPerMonth: number;
@@ -104,13 +106,17 @@ export function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
-/** The money format the web app uses, so a payslip reads the same everywhere. */
-export function formatMoney(value: number) {
+/**
+ * Money as the app writes it: the settings' currency, two decimals, grouped.
+ * The web app keeps the same formatter in `web/lib/format.ts`, so a payslip on
+ * screen and the PDF read the same.
+ */
+export function formatMoney(value: number, currency: string) {
   const amount = Math.abs(roundMoney(value)).toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return value < 0 ? `-$${amount}` : `$${amount}`;
+  return `${value < 0 ? '-' : ''}${currency} ${amount}`;
 }
 
 export function rulesFromSettings(settings: CompanySettingsValues): PayrollRules {
@@ -119,6 +125,7 @@ export function rulesFromSettings(settings: CompanySettingsValues): PayrollRules
 
   return {
     absencePayDays: settings.absencePayDays,
+    currency: settings.currency,
     latenessPolicy: settings.latenessPolicy,
     latenessPayDays: settings.latenessPayDays,
     payrollDaysPerMonth: settings.payrollDaysPerMonth,
@@ -200,7 +207,7 @@ function linesOf(
   if (absenceDeduction > 0) {
     lines.push({
       label: 'Absence',
-      detail: `${daysLabel(input.tally.absentDays)} × ${rules.absencePayDays} day pay at ${formatMoney(dailyRate)} a day`,
+      detail: `${daysLabel(input.tally.absentDays)} × ${rules.absencePayDays} day pay at ${formatMoney(dailyRate, rules.currency)} a day`,
       amount: absenceDeduction,
     });
   }

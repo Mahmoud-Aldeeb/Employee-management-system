@@ -4,6 +4,7 @@ import { buildPayslipPdf, pdfText, textWidth } from '../src/payslips/payslip-pdf
 const pdf = (overrides: Record<string, unknown> = {}) =>
   buildPayslipPdf({
     companyName: 'Northwind Trading',
+    currency: 'EGP',
     periodName: 'November 2026',
     employee: {
       firstName: 'Sara',
@@ -25,7 +26,7 @@ const pdf = (overrides: Record<string, unknown> = {}) =>
         },
         {
           label: 'Absence',
-          detail: '2 days × 1 day pay at $200.00 a day',
+          detail: '2 days × 1 day pay at EGP 200.00 a day',
           amount: 400,
         },
         {
@@ -79,10 +80,10 @@ describe('payslip PDF', () => {
     expect(text).toContain('November 2026');
     expect(text).toContain('Sara Ali');
     expect(text).toContain('NET PAY');
-    expect(text).toContain('$5,600.00');
-    expect(text).toContain('$6,000.00');
+    expect(text).toContain('EGP 5,600.00');
+    expect(text).toContain('EGP 6,000.00');
     expect(text).toContain('Total deductions');
-    expect(text).toContain('2 days × 1 day pay at $200.00 a day');
+    expect(text).toContain('2 days × 1 day pay at EGP 200.00 a day');
     expect(text).toContain('ISSUED');
   });
 

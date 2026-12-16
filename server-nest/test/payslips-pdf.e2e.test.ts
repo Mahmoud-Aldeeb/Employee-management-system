@@ -101,7 +101,12 @@ describe('Payslip PDF', () => {
     }
 
     // The amounts are drawn in the amount column, not pushed off the page.
-    for (const amount of ['$6,000.00', '+ $600.00', '- $300.00', '$6,300.00']) {
+    for (const amount of [
+      'EGP 6,000.00',
+      '+ EGP 600.00',
+      '- EGP 300.00',
+      'EGP 6,300.00',
+    ]) {
       const x = placedAt(pdf, amount);
       expect(x, `amount ${amount} is drawn`).not.toBeNull();
       expect(x!).toBeGreaterThan(400);

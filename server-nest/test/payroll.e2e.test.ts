@@ -52,6 +52,7 @@ function day(dayOfMonth: number) {
 
 const settingsBody = (overrides: Record<string, unknown> = {}) => ({
   companyName: 'Northwind Trading',
+  currency: 'EGP',
   workdayStart: '09:00',
   workdayEnd: '17:00',
   lateGraceMinutes: 0,

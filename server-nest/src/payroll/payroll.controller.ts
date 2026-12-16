@@ -56,12 +56,13 @@ export class PayrollController {
     @Query() query: PayrollQueryDto,
     @CurrentUser() actor: JwtPayload,
   ) {
-    const { month, year, companyName, lines, totals } =
+    const { month, year, companyName, rules, lines, totals } =
       await this.payroll.preview(query, actor);
     const period = { month, year };
     const sheet = buildPayrollSheet({
       period,
       companyName,
+      currency: rules.currency,
       lines,
       totals,
     });

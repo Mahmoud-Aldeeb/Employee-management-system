@@ -63,6 +63,7 @@ export class CompanySettingsService {
 
     const next = normalizeSettings({
       companyName: dto.companyName ?? current.companyName,
+      currency: dto.currency ?? current.currency,
       workdayStart: dto.workdayStart ?? current.workdayStart,
       workdayEnd: dto.workdayEnd ?? current.workdayEnd,
       lateGraceMinutes: dto.lateGraceMinutes ?? current.lateGraceMinutes,

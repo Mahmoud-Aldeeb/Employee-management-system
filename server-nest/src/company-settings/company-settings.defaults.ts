@@ -4,6 +4,8 @@ import { LatenessPolicy } from '../common/enums/lateness-policy.enum.js';
 /** The company-wide configuration the owner admin edits from the dashboard. */
 export interface CompanySettingsValues {
   companyName: string;
+  /** The ISO 4217 code every amount is written in, such as `EGP`. */
+  currency: string;
   /** Workday start, `HH:mm` in Cairo time. */
   workdayStart: string;
   /** Workday end, `HH:mm` in Cairo time. */
@@ -25,6 +27,7 @@ export interface CompanySettingsValues {
 
 export const SETTINGS_FIELDS = [
   'companyName',
+  'currency',
   'workdayStart',
   'workdayEnd',
   'lateGraceMinutes',
@@ -48,6 +51,7 @@ export const SETTINGS_FIELDS = [
  */
 export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   companyName: 'My Company',
+  currency: 'EGP',
   workdayStart: '09:00',
   workdayEnd: '17:00',
   lateGraceMinutes: 0,

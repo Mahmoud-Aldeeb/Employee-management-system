@@ -33,6 +33,7 @@ const sheet = (lines: PayrollLine[] = [line(), line({ employeeId: 'e2', firstNam
   buildPayrollSheet({
     period: { month: 11, year: 2026 },
     companyName: 'Northwind Trading',
+    currency: 'EGP',
     lines,
     totals: {
       employees: lines.length,
@@ -72,7 +73,7 @@ describe('payroll spreadsheet', () => {
     expect(xml).toContain('Sara Ali');
     expect(xml).toContain('Omar Hassan');
     expect(xml).toContain('Already issued');
-    expect(xml).toContain('Absence: 2 days × 1 day pay ($400.00)');
+    expect(xml).toContain('Absence: 2 days × 1 day pay (EGP 400.00)');
     // The total row adds both basic salaries: 6000 + 6000.
     expect(xml).toContain('<c r="E6" s="3"><v>12000</v></c>');
     expect(xml).toContain('>Total<');

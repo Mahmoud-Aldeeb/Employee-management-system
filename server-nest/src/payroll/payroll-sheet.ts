@@ -6,6 +6,8 @@ import { buildXlsx, type XlsxRow } from './xlsx.js';
 export interface PayrollSheetInput {
   period: MonthPeriod;
   companyName: string;
+  /** The ISO 4217 code the reasons are written in. */
+  currency: string;
   lines: PayrollLine[];
   totals: PayrollTotals;
 }
@@ -45,13 +47,16 @@ function statusText(line: PayrollLine) {
   return 'Ready';
 }
 
-function reasonsOf(line: PayrollLine) {
+function reasonsOf(line: PayrollLine, currency: string) {
   return line.deductionLines
-    .map((reason) => `${reason.label}: ${reason.detail} (${formatMoney(reason.amount)})`)
+    .map(
+      (reason) =>
+        `${reason.label}: ${reason.detail} (${formatMoney(reason.amount, currency)})`,
+    )
     .join('; ');
 }
 
-function lineRow(line: PayrollLine): XlsxRow {
+function lineRow(line: PayrollLine, currency: string): XlsxRow {
   return {
     cells: [
       { value: `${line.firstName} ${line.lastName}` },
@@ -68,7 +73,7 @@ function lineRow(line: PayrollLine): XlsxRow {
       { value: line.salaryDeductions, money: true },
       { value: line.deductions, money: true },
       { value: line.netSalary, money: true },
-      { value: reasonsOf(line) },
+      { value: reasonsOf(line, currency) },
     ],
   };
 }
@@ -112,7 +117,7 @@ export function buildPayrollSheet(input: PayrollSheetInput) {
       bold: true,
       cells: HEADERS.map((header) => ({ value: header })),
     },
-    ...input.lines.map(lineRow),
+    ...input.lines.map((line) => lineRow(line, input.currency)),
     totalRow(input),
   ];
 

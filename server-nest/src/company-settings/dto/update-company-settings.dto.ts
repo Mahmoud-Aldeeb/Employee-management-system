@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsEnum,
@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
 import {
+  CURRENCY_PATTERN,
   MAX_COMPANY_NAME_LENGTH,
   MAX_DEPARTMENT_LENGTH,
   MAX_LATE_GRACE_MINUTES,
@@ -27,6 +28,20 @@ export class UpdateCompanySettingsDto {
   @IsString()
   @MaxLength(MAX_COMPANY_NAME_LENGTH)
   companyName!: string;
+
+  @ApiPropertyOptional({
+    example: 'EGP',
+    description: 'The ISO 4217 code every amount is written in',
+  })
+  @IsOptional()
+  @IsString()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @Matches(CURRENCY_PATTERN, {
+    message: 'currency must be a three-letter code like EGP',
+  })
+  currency?: string;
 
   @ApiProperty({ example: '09:00', description: 'Workday start, HH:mm' })
   @Matches(TIME_PATTERN, { message: 'workdayStart must be a time like 09:00' })

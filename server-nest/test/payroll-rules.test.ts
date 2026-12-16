@@ -191,10 +191,10 @@ describe('payroll rules', () => {
     expect(periodName({ month: 11, year: 2026 })).toBe('November 2026');
   });
 
-  it('rounds money to the cent and formats it like the app', () => {
+  it('rounds money to the cent and writes it in the settings currency', () => {
     expect(roundMoney(56.255)).toBe(56.26);
-    expect(formatMoney(5300)).toBe('$5,300.00');
-    expect(formatMoney(56.255)).toBe('$56.26');
-    expect(formatMoney(-25)).toBe('-$25.00');
+    expect(formatMoney(5300, 'EGP')).toBe('EGP 5,300.00');
+    expect(formatMoney(56.255, 'EGP')).toBe('EGP 56.26');
+    expect(formatMoney(-25, 'USD')).toBe('-USD 25.00');
   });
 });
