@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
+import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { cairoDay, cairoMonthRange } from '../common/utils/cairo-time.js';
+import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 
@@ -47,10 +49,20 @@ export class AnalyticsService {
     @InjectModel(Employee.name) private readonly employeeModel: Model<Employee>,
   ) {}
 
-  async getAnalytics() {
+  async getAnalytics(viewer: JwtPayload) {
     const today = cairoDay();
     const thirtyDaysAgo = new Date(today.getTime() - 30 * DAY_MS);
     const { start: monthStart } = cairoMonthRange();
+
+    // Only the rows of the people this viewer can see are counted.
+    const employees = await this.employeeModel
+      .find({ email: demoScope(viewer.email).email })
+      .select('_id isDeleted')
+      .lean()
+      .exec();
+    const employeeIds = employees.map((row) => row._id);
+    const companyRows = { employeeId: { $in: employeeIds } };
+    const totalActive = employees.filter((row) => !row.isDeleted).length;
 
     const [
       monthlyAttendance,
@@ -58,13 +70,13 @@ export class AnalyticsService {
       weeklyHours,
       departmentAttendance,
       leaveTypeBreakdown,
-      totalActive,
       todayAttendance,
     ] = await Promise.all([
       this.attendanceModel
         .aggregate<DailyRow>([
           {
             $match: {
+              ...companyRows,
               date: { $gte: thirtyDaysAgo },
               status: { $ne: AttendanceStatus.ABSENT },
             },
@@ -86,13 +98,18 @@ export class AnalyticsService {
         .exec(),
       this.leaveModel
         .aggregate<CountRow>([
+          { $match: companyRows },
           { $group: { _id: '$status', count: { $sum: 1 } } },
         ])
         .exec(),
       this.attendanceModel
         .aggregate<WeeklyRow>([
           {
-            $match: { workingHours: { $gt: 0 }, date: { $gte: thirtyDaysAgo } },
+            $match: {
+              ...companyRows,
+              workingHours: { $gt: 0 },
+              date: { $gte: thirtyDaysAgo },
+            },
           },
           {
             $group: {
@@ -110,6 +127,7 @@ export class AnalyticsService {
         .aggregate<DepartmentRow>([
           {
             $match: {
+              ...companyRows,
               date: { $gte: monthStart },
               status: { $ne: AttendanceStatus.ABSENT },
             },
@@ -134,10 +152,13 @@ export class AnalyticsService {
         ])
         .exec(),
       this.leaveModel
-        .aggregate<CountRow>([{ $group: { _id: '$type', count: { $sum: 1 } } }])
+        .aggregate<CountRow>([
+          { $match: companyRows },
+          { $group: { _id: '$type', count: { $sum: 1 } } },
+        ])
         .exec(),
-      this.employeeModel.countDocuments({ isDeleted: false }),
       this.attendanceModel.countDocuments({
+        ...companyRows,
         date: today,
         status: { $ne: AttendanceStatus.ABSENT },
       }),

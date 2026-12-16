@@ -6,7 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
-import { DEMO_EMAIL_PATTERN, isDemoEmail } from '../demo/demo.constants.js';
+import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
@@ -181,9 +181,7 @@ export class PayrollService {
       this.employeeModel
         .find({
           isDeleted: { $ne: true },
-          email: isDemoEmail(actor.email)
-            ? DEMO_EMAIL_PATTERN
-            : { $not: DEMO_EMAIL_PATTERN },
+          email: demoScope(actor.email).email,
         })
         .select(
           'firstName lastName position department employmentStatus joinDate userId email',

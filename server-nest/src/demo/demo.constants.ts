@@ -11,3 +11,18 @@ export const DEMO_EMAIL_PATTERN = new RegExp(
 export function isDemoEmail(email: string) {
   return email.toLowerCase().endsWith(`@${DEMO_EMAIL_DOMAIN}`);
 }
+
+/**
+ * The company a viewer belongs to, in the two forms the collections split on:
+ * the `isDemo` flag for the records that carry it, and the account-email
+ * condition for the ones that name the company by email. The real side is
+ * `$not` and not `$ne`, which compares the pattern as a value instead of
+ * matching it.
+ */
+export function demoScope(viewerEmail: string) {
+  const isDemo = isDemoEmail(viewerEmail);
+  return {
+    isDemo,
+    email: isDemo ? DEMO_EMAIL_PATTERN : { $not: DEMO_EMAIL_PATTERN },
+  };
+}

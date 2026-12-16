@@ -9,7 +9,7 @@ import {
   slicePage,
 } from '../common/pagination/cursor.js';
 import { allOf } from '../common/pagination/mongo-filter.js';
-import { isDemoEmail } from '../demo/demo.constants.js';
+import { demoScope, isDemoEmail } from '../demo/demo.constants.js';
 import { buildAuditFilter } from './audit-filter.js';
 import type { AuditAction, AuditChange, AuditEvent } from './audit.types.js';
 import type { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto.js';
@@ -73,7 +73,7 @@ export class AuditService {
     query: ListAuditLogsQueryDto,
     viewer: JwtPayload,
   ): Promise<AuditLogPage> {
-    const scope = buildAuditFilter(query, isDemoEmail(viewer.email));
+    const scope = buildAuditFilter(query, demoScope(viewer.email).isDemo);
 
     const [found, total] = await Promise.all([
       this.auditModel

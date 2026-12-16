@@ -36,6 +36,7 @@ import {
 import { searchClause } from '../common/pagination/search.js';
 import { Role } from '../common/enums/role.enum.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
+import { demoScope } from '../demo/demo.constants.js';
 import { InngestService } from '../inngest/inngest.service.js';
 import {
   SalariesService,
@@ -123,6 +124,7 @@ export class EmployeesService {
     const canViewSalaries = hasPermission(actor, AdminPermission.VIEW_SALARIES);
     if (query.department) await this.assertKnownDepartment(query.department, actor);
     const scope = allOf(
+      { email: demoScope(actor.email).email },
       query.department ? { department: query.department } : null,
       searchClause(query.search, EMPLOYEE_SEARCH_FIELDS),
     );
@@ -182,9 +184,9 @@ export class EmployeesService {
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
   }
 
-  async directory() {
+  async directory(actor: JwtPayload) {
     const employees = await this.employeeModel
-      .find()
+      .find({ email: demoScope(actor.email).email })
       .select(
         'firstName lastName position department managerId employmentStatus isDeleted userId',
       )

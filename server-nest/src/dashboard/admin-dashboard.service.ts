@@ -6,6 +6,7 @@ import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import { cairoDay, cairoMonthRange } from '../common/utils/cairo-time.js';
+import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import { Salary } from '../salaries/schemas/salary.schema.js';
@@ -47,72 +48,86 @@ export class AdminDashboardService {
     const { start: monthStart, end: monthEnd } = cairoMonthRange();
     const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY_MS);
 
-    const [
-      employees,
-      todayRecords,
-      trendRows,
-      pendingLeaves,
-      pending,
-      outToday,
-    ] = await Promise.all([
-      this.employeeModel
-        .find({ isDeleted: { $ne: true } })
-        .select('department joinDate')
-        .lean()
-        .exec(),
-      this.attendanceModel.find({ date: today }).select('status').lean().exec(),
-      this.attendanceModel
-        .aggregate<TrendRow>([
-          { $match: { date: { $gte: trendStart, $lte: today } } },
-          {
-            $group: {
-              _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
-              // An absence is not a day someone came in.
-              checkedIn: {
-                $sum: {
-                  $cond: [{ $ne: ['$status', AttendanceStatus.ABSENT] }, 1, 0],
-                },
+    const employees = await this.employeeModel
+      .find({
+        isDeleted: { $ne: true },
+        email: demoScope(viewerEmail).email,
+      })
+      .select('department joinDate')
+      .lean()
+      .exec();
+    // Only the rows of the people this viewer can see are counted below.
+    const employeeIds = employees.map((employee) => employee._id);
+
+    const [todayRecords, trendRows, pendingLeaves, pending, outToday] =
+      await Promise.all([
+        this.attendanceModel
+          .find({ date: today, employeeId: { $in: employeeIds } })
+          .select('status')
+          .lean()
+          .exec(),
+        this.attendanceModel
+          .aggregate<TrendRow>([
+            {
+              $match: {
+                employeeId: { $in: employeeIds },
+                date: { $gte: trendStart, $lte: today },
               },
-              late: {
-                $sum: {
-                  $cond: [{ $eq: ['$status', AttendanceStatus.LATE] }, 1, 0],
+            },
+            {
+              $group: {
+                _id: { $dateToString: { format: '%Y-%m-%d', date: '$date' } },
+                // An absence is not a day someone came in.
+                checkedIn: {
+                  $sum: {
+                    $cond: [{ $ne: ['$status', AttendanceStatus.ABSENT] }, 1, 0],
+                  },
+                },
+                late: {
+                  $sum: {
+                    $cond: [{ $eq: ['$status', AttendanceStatus.LATE] }, 1, 0],
+                  },
                 },
               },
             },
-          },
-        ])
-        .exec(),
-      this.leaveModel.countDocuments({ status: LeaveStatus.PENDING }),
-      this.leaveModel
-        .find({ status: LeaveStatus.PENDING })
-        .sort({ _id: 1 })
-        .limit(PENDING_LIMIT)
-        .populate<{ employeeId: EmployeeRef | null }>(
-          'employeeId',
-          EMPLOYEE_FIELDS,
-        )
-        .lean()
-        .exec(),
-      this.leaveModel
-        .find({
-          status: LeaveStatus.APPROVED,
-          startDate: { $lte: today },
-          endDate: { $gte: today },
-        })
-        .sort({ startDate: 1 })
-        .populate<{ employeeId: EmployeeRef | null }>(
-          'employeeId',
-          EMPLOYEE_FIELDS,
-        )
-        .lean()
-        .exec(),
-    ]);
+          ])
+          .exec(),
+        this.leaveModel.countDocuments({
+          status: LeaveStatus.PENDING,
+          employeeId: { $in: employeeIds },
+        }),
+        this.leaveModel
+          .find({
+            status: LeaveStatus.PENDING,
+            employeeId: { $in: employeeIds },
+          })
+          .sort({ _id: 1 })
+          .limit(PENDING_LIMIT)
+          .populate<{ employeeId: EmployeeRef | null }>(
+            'employeeId',
+            EMPLOYEE_FIELDS,
+          )
+          .lean()
+          .exec(),
+        this.leaveModel
+          .find({
+            status: LeaveStatus.APPROVED,
+            employeeId: { $in: employeeIds },
+            startDate: { $lte: today },
+            endDate: { $gte: today },
+          })
+          .sort({ startDate: 1 })
+          .populate<{ employeeId: EmployeeRef | null }>(
+            'employeeId',
+            EMPLOYEE_FIELDS,
+          )
+          .lean()
+          .exec(),
+      ]);
 
     const salaries = canViewSalaries
       ? await this.salaryModel
-          .find({
-            employeeId: { $in: employees.map((employee) => employee._id) },
-          })
+          .find({ employeeId: { $in: employeeIds } })
           .lean()
           .exec()
       : null;

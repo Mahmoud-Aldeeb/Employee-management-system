@@ -51,8 +51,8 @@ export class EmployeesController {
     summary:
       'Every employee with just the fields a dropdown needs, without salaries (admin)',
   })
-  directory() {
-    return this.employees.directory();
+  directory(@CurrentUser() actor: JwtPayload) {
+    return this.employees.directory(actor);
   }
 
   @Get(':id/salary')
