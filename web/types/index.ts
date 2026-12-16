@@ -102,6 +102,7 @@ export interface AttendanceRecord {
   dayType: DayType | null;
   checkInLocation?: LocationProof | null;
   checkOutLocation?: LocationProof | null;
+  locationFlag?: LocationFlag | null;
   autoClosed?: boolean;
   corrected?: boolean;
 }
@@ -579,11 +580,18 @@ export type NotificationPage = CursorPage<NotificationEntry> & {
 
 export type LocationStatus = "INSIDE" | "OUTSIDE" | "UNVERIFIED";
 
+export type LocationFlag =
+  | "IMPOSSIBLE_JUMP"
+  | "SUSPICIOUS_ACCURACY"
+  | "FUTURE_TIMESTAMP";
+
 export interface LocationProof {
   status: LocationStatus;
   workplaceName: string | null;
   distanceMeters: number | null;
   accuracyMeters: number | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface AttendancePolicy {

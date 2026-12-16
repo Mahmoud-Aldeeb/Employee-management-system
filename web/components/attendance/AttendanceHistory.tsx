@@ -2,13 +2,19 @@ import { format } from 'date-fns';
 import { getDayTypeDisplay, getWorkingHoursDisplay } from '@/lib/attendance';
 import { dayFromKey, dayKey } from '@/lib/dates';
 import { describeLocationProof } from '@/lib/location-proof';
-import type { AttendanceRecord } from '@/types';
+import type { AttendanceRecord, LocationFlag } from '@/types';
 
 const STATUS_BADGE = {
   PRESENT: 'badge-success',
   LATE: 'badge-warning',
   ABSENT: 'badge-danger',
 } as const;
+
+const LOCATION_FLAG_REASON: Record<LocationFlag, string> = {
+  IMPOSSIBLE_JUMP: 'The reading would need impossible travel from the previous one',
+  SUSPICIOUS_ACCURACY: 'The reported accuracy is not possible for a real device',
+  FUTURE_TIMESTAMP: 'The reading is dated in the future',
+};
 
 function formatTime(value: string | null) {
   return value ? format(new Date(value), 'hh:mm a') : '-';
@@ -96,7 +102,7 @@ export default function AttendanceHistory({
                     </td>
                     <td>
                       <span className={`badge ${STATUS_BADGE[record.status]}`}>{record.status}</span>
-                      {(record.autoClosed || record.corrected) && (
+                      {(record.autoClosed || record.corrected || record.locationFlag) && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {record.autoClosed && (
                             <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">
@@ -106,6 +112,14 @@ export default function AttendanceHistory({
                           {record.corrected && (
                             <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
                               Corrected
+                            </span>
+                          )}
+                          {record.locationFlag && (
+                            <span
+                              title={LOCATION_FLAG_REASON[record.locationFlag]}
+                              className="rounded bg-red-50 px-1.5 py-0.5 text-[10px] font-medium text-red-700"
+                            >
+                              Location flagged
                             </span>
                           )}
                         </div>

@@ -59,6 +59,7 @@ describe('Work locations in demo mode', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data.checkInLocation).toBeNull();
+    expect(res.body.data.locationFlag).toBeNull();
   });
 
   it('keeps restricting real employees while the demo is enabled', async () => {

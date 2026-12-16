@@ -41,6 +41,21 @@ describe('AttendanceHistory location column', () => {
   });
 });
 
+describe('AttendanceHistory location flags', () => {
+  it('marks a reading that cannot be true and says why', () => {
+    render(<AttendanceHistory history={[{ ...base, locationFlag: 'IMPOSSIBLE_JUMP' }]} />);
+
+    const marker = screen.getByText('Location flagged');
+    expect(marker).toHaveAttribute('title', 'The reading would need impossible travel from the previous one');
+  });
+
+  it('shows no marker for a plausible reading', () => {
+    render(<AttendanceHistory history={[base]} />);
+
+    expect(screen.queryByText('Location flagged')).not.toBeInTheDocument();
+  });
+});
+
 describe('AttendanceHistory corrections', () => {
   it('marks days that the system closed or a manager corrected', () => {
     render(

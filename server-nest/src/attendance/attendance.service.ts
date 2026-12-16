@@ -10,6 +10,7 @@ import type { Model, Types } from 'mongoose';
 import { cairoDay } from '../common/utils/cairo-time.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { ClockDirection } from '../common/enums/clock-direction.enum.js';
+import { LocationFlag } from '../common/enums/location-flag.enum.js';
 import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
@@ -18,9 +19,21 @@ import { HolidaysService } from '../holidays/holidays.service.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import { InngestService } from '../inngest/inngest.service.js';
 import type { LocationSampleDto } from './dto/clock.dto.js';
+import { flagForReading, type PreviousReading } from './geo/location-flag.js';
 import { AttendanceLocationService } from './location/attendance-location.service.js';
 import { dayTypeFor, hoursBetween, statusFor } from './attendance-rules.js';
 import { Attendance, type LocationProof } from './schemas/attendance.schema.js';
+
+function readingFrom(
+  proof: LocationProof | null,
+  at: Date | null,
+): PreviousReading | null {
+  if (!proof || !at) return null;
+  if (typeof proof.latitude !== 'number') return null;
+  if (typeof proof.longitude !== 'number') return null;
+
+  return { latitude: proof.latitude, longitude: proof.longitude, at };
+}
 
 @Injectable()
 export class AttendanceService {
@@ -66,11 +79,20 @@ export class AttendanceService {
         this.holidays.calendarFor(employee.email),
       ]);
       const proof = await this.location.verifyCheckIn(employee, sample, now);
+      const flag =
+        proof && sample
+          ? flagForReading(
+              sample,
+              await this.lastReading(employee._id, date),
+              now,
+            )
+          : null;
       const attendance = await this.createCheckIn(
         employee._id,
         date,
         now,
         proof,
+        flag,
         lateAfterMinutes(company),
         isHolidayDay(holidays, date),
       );
@@ -99,6 +121,15 @@ export class AttendanceService {
       sample,
       now,
     );
+    if (existing.checkOutLocation && sample) {
+      const flag = flagForReading(
+        sample,
+        readingFrom(existing.checkInLocation, existing.checkIn),
+        now,
+      );
+      // The first flag of the day stays: one reason is enough to review it.
+      existing.locationFlag = existing.locationFlag ?? flag;
+    }
     await existing.save();
 
     return { success: true, type: 'CHECK_OUT', data: existing };
@@ -136,6 +167,7 @@ export class AttendanceService {
     date: Date,
     now: Date,
     proof: LocationProof | null,
+    flag: LocationFlag | null,
     lateAfter: number,
     holiday: boolean,
   ) {
@@ -147,6 +179,7 @@ export class AttendanceService {
         // Nobody is late for a day the company does not work.
         status: holiday ? AttendanceStatus.PRESENT : statusFor(now, lateAfter),
         checkInLocation: proof,
+        locationFlag: flag,
       });
     } catch (error) {
       if (isDuplicateKeyError(error)) {
@@ -154,6 +187,23 @@ export class AttendanceService {
       }
       throw error;
     }
+  }
+
+  /** The latest recorded reading before the given day, used to spot impossible travel. */
+  private async lastReading(
+    employeeId: Types.ObjectId,
+    before: Date,
+  ): Promise<PreviousReading | null> {
+    const previous = await this.attendanceModel
+      .findOne({ employeeId, date: { $lt: before } })
+      .sort({ date: -1 })
+      .exec();
+    if (!previous) return null;
+
+    return readingFrom(
+      previous.checkOutLocation ?? previous.checkInLocation,
+      previous.checkOut ?? previous.checkIn,
+    );
   }
 
   private async scheduleAutoCheckOut(employeeId: string, attendanceId: string) {

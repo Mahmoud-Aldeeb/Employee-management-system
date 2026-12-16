@@ -1,11 +1,18 @@
+import { getModelToken } from '@nestjs/mongoose';
+import { Types, type Model } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ClockDirection } from '../src/attendance/dto/clock.dto.js';
+import { AttendanceStatus } from '../src/common/enums/attendance-status.enum.js';
 import { Role } from '../src/common/enums/role.enum.js';
+import { cairoDay } from '../src/common/utils/cairo-time.js';
+import { Attendance } from '../src/attendance/schemas/attendance.schema.js';
 import { employeePayload } from './utils/factories.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
 const OFFICE = { latitude: 30.0444, longitude: 31.2357 };
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
 
 const sample = (
   direction: ClockDirection,
@@ -31,6 +38,7 @@ describe('Clocking in from the work location', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
   let admin: Awaited<ReturnType<typeof ctx.login>>;
   let workplaceId: string;
+  let attendance: Model<Attendance>;
 
   const staff = async (name: string) => {
     const payload = employeePayload(`${name}@test.local`, {
@@ -52,6 +60,9 @@ describe('Clocking in from the work location', () => {
     ctx = await createTestContext();
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    attendance = ctx.app.get<Model<Attendance>>(
+      getModelToken(Attendance.name),
+    );
   });
 
   afterAll(async () => {
@@ -143,7 +154,7 @@ describe('Clocking in from the work location', () => {
     });
   });
 
-  it('accepts a clock in at the office and keeps only a summary of the position', async () => {
+  it('accepts a clock in at the office and keeps the position to about a kilometre', async () => {
     const { agent } = await staff('inside');
 
     const res = await agent
@@ -157,7 +168,10 @@ describe('Clocking in from the work location', () => {
       workplaceName: 'Main Office',
       distanceMeters: 100,
       accuracyMeters: 15,
+      latitude: 30.05,
+      longitude: 31.24,
     });
+    expect(res.body.data.locationFlag).toBeNull();
     expect(JSON.stringify(res.body)).not.toContain('30.045');
   });
 
@@ -236,6 +250,8 @@ describe('Clocking in from the work location', () => {
       workplaceName: null,
       distanceMeters: null,
       accuracyMeters: null,
+      latitude: null,
+      longitude: null,
     });
 
     const steady = await staff('steady');
@@ -264,6 +280,66 @@ describe('Clocking in from the work location', () => {
     });
     expect(res.status).toBe(200);
     expect(res.body.data.checkInLocation).toBeNull();
+  });
+
+  const recordYesterdaysReading = async (
+    employeeId: string,
+    coordinates: { latitude: number; longitude: number },
+  ) => {
+    const day = new Date(cairoDay().getTime() - DAY_MS);
+    const proof = {
+      status: 'INSIDE',
+      workplaceName: 'Main Office',
+      distanceMeters: 0,
+      accuracyMeters: 10,
+      ...coordinates,
+    };
+    await attendance.create({
+      employeeId: new Types.ObjectId(employeeId),
+      date: day,
+      checkIn: new Date(day.getTime() + 9 * HOUR_MS),
+      checkOut: new Date(day.getTime() + 17 * HOUR_MS),
+      status: AttendanceStatus.PRESENT,
+      checkInLocation: proof,
+      checkOutLocation: proof,
+    });
+  };
+
+  it('keeps a normal day unflagged', async () => {
+    const { id, agent } = await staff('regular');
+    await recordYesterdaysReading(id, { latitude: 30.05, longitude: 31.24 });
+
+    const res = await agent
+      .post('/api/attendance')
+      .send(nearOffice('CHECK_IN'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.locationFlag).toBeNull();
+  });
+
+  it('flags a clock out that no travel explains, and keeps the record', async () => {
+    const { agent } = await staff('traveller');
+    await agent.post('/api/attendance').send(nearOffice('CHECK_IN'));
+
+    const res = await agent.post('/api/attendance').send(farAway('CHECK_OUT'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.type).toBe('CHECK_OUT');
+    expect(res.body.data.locationFlag).toBe('IMPOSSIBLE_JUMP');
+  });
+
+  it('flags an accuracy no device produces, and keeps the record', async () => {
+    const { agent } = await staff('precise');
+
+    const res = await agent
+      .post('/api/attendance')
+      .send(
+        sample('CHECK_IN', OFFICE.latitude, OFFICE.longitude, { accuracy: 0 }),
+      );
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.checkIn).not.toBeNull();
+    expect(res.body.data.locationFlag).toBe('SUSPICIOUS_ACCURACY');
   });
 
   it('updates a location and records the change', async () => {

@@ -2,6 +2,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import { AttendanceStatus } from '../../common/enums/attendance-status.enum.js';
 import { DayType } from '../../common/enums/day-type.enum.js';
+import { LocationFlag } from '../../common/enums/location-flag.enum.js';
 import { LocationStatus } from '../../common/enums/location-status.enum.js';
 
 export type AttendanceDocument = HydratedDocument<Attendance>;
@@ -19,6 +20,14 @@ export class LocationProof {
 
   @Prop({ type: Number, default: null })
   accuracyMeters!: number | null;
+
+  // Rounded to two decimals, about a kilometre: enough to compare two readings
+  // without keeping where the employee actually was.
+  @Prop({ type: Number, default: null })
+  latitude!: number | null;
+
+  @Prop({ type: Number, default: null })
+  longitude!: number | null;
 }
 
 export const LocationProofSchema = SchemaFactory.createForClass(LocationProof);
@@ -63,6 +72,15 @@ export class Attendance {
 
   @Prop({ type: LocationProofSchema, default: null })
   checkOutLocation!: LocationProof | null;
+
+  // Why the recorded reading cannot be true. Observation only: the clock-in was
+  // accepted and stays accepted.
+  @Prop({
+    type: String,
+    enum: [...Object.values(LocationFlag), null],
+    default: null,
+  })
+  locationFlag!: LocationFlag | null;
 
   @Prop({ type: Boolean, default: false })
   autoClosed!: boolean;

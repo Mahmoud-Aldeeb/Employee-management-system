@@ -28,11 +28,20 @@ function formatDistance(meters: number) {
     : `${meters} m`;
 }
 
-const unverified = (accuracy: number | null): LocationProof => ({
+/**
+ * Two decimals is about a kilometre: enough to compare consecutive readings,
+ * not enough to keep where the employee actually was.
+ */
+const approximateCoordinate = (degrees: number) =>
+  Math.round(degrees * 100) / 100;
+
+const unverified = (sample: LocationSample | null): LocationProof => ({
   status: LocationStatus.UNVERIFIED,
   workplaceName: null,
   distanceMeters: null,
-  accuracyMeters: accuracy === null ? null : Math.round(accuracy),
+  accuracyMeters: sample ? Math.round(sample.accuracy) : null,
+  latitude: sample ? approximateCoordinate(sample.latitude) : null,
+  longitude: sample ? approximateCoordinate(sample.longitude) : null,
 });
 
 @Injectable()
@@ -98,6 +107,8 @@ export class AttendanceLocationService {
           workplaceName: verdict.zone.name,
           distanceMeters: verdict.distanceMeters,
           accuracyMeters: Math.round(sample.accuracy),
+          latitude: approximateCoordinate(sample.latitude),
+          longitude: approximateCoordinate(sample.longitude),
         };
     }
   }
@@ -113,7 +124,7 @@ export class AttendanceLocationService {
 
     const verdict = evaluateLocation(sample, policy.workplaces, now);
     if (verdict.kind === 'STALE' || verdict.kind === 'LOW_ACCURACY') {
-      return unverified(sample.accuracy);
+      return unverified(sample);
     }
 
     return {
@@ -124,6 +135,8 @@ export class AttendanceLocationService {
       workplaceName: verdict.zone.name,
       distanceMeters: verdict.distanceMeters,
       accuracyMeters: Math.round(sample.accuracy),
+      latitude: approximateCoordinate(sample.latitude),
+      longitude: approximateCoordinate(sample.longitude),
     };
   }
 }
