@@ -387,4 +387,40 @@ describe('Demo and real data', () => {
       realRows.some((row) => row.employee?.name === 'Omar Employee'),
     ).toBe(true);
   });
+
+  it('keeps real leave off the demo admin team calendar', async () => {
+    const demo = await demoLogin();
+    const leaves = ctx.app.get<Model<LeaveApplication>>(
+      getModelToken(LeaveApplication.name),
+      { strict: false },
+    );
+    const today = new Date();
+    const day = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+    );
+    const requested = await leaves.create({
+      employeeId: omarEmployeeId,
+      type: 'ANNUAL',
+      startDate: day,
+      endDate: day,
+      reason: 'Family trip',
+      status: 'APPROVED',
+    });
+    expect(requested._id).toBeDefined();
+    const month = day.toISOString().slice(0, 7);
+
+    // The whole company, and one department: neither may name the other
+    // company's employee.
+    for (const query of ['', '&department=Engineering']) {
+      const calendar = await demo.get(
+        `/api/leave/calendar?month=${month}${query}`,
+      );
+      expect(calendar.status).toBe(200);
+      expect(JSON.stringify(calendar.body)).not.toContain('Omar Employee');
+    }
+
+    const realCalendar = await real.get(`/api/leave/calendar?month=${month}`);
+    expect(realCalendar.status).toBe(200);
+    expect(JSON.stringify(realCalendar.body)).toContain('Omar Employee');
+  });
 });

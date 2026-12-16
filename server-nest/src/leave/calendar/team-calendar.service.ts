@@ -97,12 +97,9 @@ export class TeamCalendarService {
     department: string | undefined,
     viewerEmail: string,
   ): Promise<VisibilityClause[]> {
-    if (!department) return [{ status: { $in: LIVE_STATUSES } }];
-
-    const ids = await this.employees.findActiveIdsByDepartment(
-      department,
-      viewerEmail,
-    );
+    const ids = department
+      ? await this.employees.findActiveIdsByDepartment(department, viewerEmail)
+      : await this.employees.idsInScope(viewerEmail);
     return [{ employeeId: { $in: ids }, status: { $in: LIVE_STATUSES } }];
   }
 
