@@ -24,6 +24,7 @@
     "seed": "nest build && node dist/seed.js",
     "seed:reset": "nest build && node dist/seed.js --reset",
     "migrate:admin-access": "nest build && node dist/backfill-admin-access.js",
+    "migrate:revoked-access": "nest build && node dist/backfill-revoked-access.js",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "check": "npm run lint && npm run typecheck && npm run test:e2e && npm run build"
   },
