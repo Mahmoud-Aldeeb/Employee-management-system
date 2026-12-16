@@ -73,7 +73,12 @@ test.describe("attendance corrections", () => {
   }) => {
     await exploreAsEmployee(page);
 
+    // An absence can be corrected too, but it has no check-in for a wrong-time
+    // request to change, so start from the newest day she actually worked: the
+    // row shows a worked status and carries the correction button.
     await page
+      .getByRole("row")
+      .filter({ hasText: /PRESENT|LATE/ })
       .getByRole("button", { name: /Request a correction for/ })
       .first()
       .click();
