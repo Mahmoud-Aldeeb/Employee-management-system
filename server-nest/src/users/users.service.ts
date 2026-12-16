@@ -60,6 +60,10 @@ export class UsersService {
       .exec();
   }
 
+  countAdmins() {
+    return this.userModel.countDocuments({ role: Role.ADMIN }).exec();
+  }
+
   findOwnerAdmin() {
     return this.userModel.findOne({ role: Role.ADMIN, isOwnerAdmin: true }).exec();
   }

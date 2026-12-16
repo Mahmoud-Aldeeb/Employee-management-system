@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -58,6 +59,19 @@ export class AdminAccessController {
     @CurrentUser() actor: JwtPayload,
   ) {
     return this.access.updatePermissions(id, dto, actor);
+  }
+
+  @Delete('admins/:id')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Take admin access away and keep the account as a normal employee account with the same password and data (owner admin)',
+  })
+  revoke(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.access.revoke(id, actor);
   }
 
   @Post('admins/:id/employee')

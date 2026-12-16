@@ -106,6 +106,61 @@ export class AdminAccessService {
     return { success: true };
   }
 
+  /**
+   * Takes admin access away without touching the account itself: the user
+   * stays, with the same password, the same employee record and the same
+   * history, and signs in as a normal employee from now on.
+   */
+  async revoke(id: string, actor: JwtPayload) {
+    this.assertOwner(actor);
+
+    const admin = await this.requireAdmin(id);
+
+    if (admin.isOwnerAdmin || String(admin._id) === String(actor.id)) {
+      throw new BadRequestException(
+        'The owner admin cannot lose admin access.',
+      );
+    }
+
+    // The owner can never be the account this removes, so this only guards a
+    // company whose data has no owner flag left: removing its last admin would
+    // lock everyone out of the admin area.
+    if ((await this.users.countAdmins()) <= 1) {
+      throw new BadRequestException(
+        'This is the last admin account, so its admin access cannot be removed.',
+      );
+    }
+
+    const before = effectivePermissions(admin);
+    await this.users.updateById(admin.id, {
+      role: Role.EMPLOYEE,
+      permissions: [],
+      isOwnerAdmin: false,
+    });
+
+    await this.audit.recordBestEffort({
+      action: AuditAction.ADMIN_ACCESS_REVOKED,
+      actor,
+      targetId: admin._id,
+      targetLabel: admin.email,
+      changes: [
+        { field: 'role', from: Role.ADMIN, to: Role.EMPLOYEE },
+        {
+          field: 'permissions',
+          from: before.join(', ') || 'none',
+          to: 'none',
+        },
+        {
+          field: 'account',
+          from: 'admin access',
+          to: 'kept as an employee account, same password and data',
+        },
+      ],
+    });
+
+    return { success: true };
+  }
+
   async updatePermissions(
     id: string,
     dto: UpdateAdminPermissionsDto,
