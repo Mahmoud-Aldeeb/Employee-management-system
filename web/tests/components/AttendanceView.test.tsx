@@ -175,6 +175,33 @@ describe('AttendanceView corrections', () => {
     ).toBeInTheDocument();
   });
 
+  it('explains that an administrator without an employee profile has no attendance', async () => {
+    let correctionRequests = 0;
+    server.use(
+      http.get('/api/attendance', () =>
+        HttpResponse.json({ error: 'Employee not found' }, { status: 404 }),
+      ),
+      http.get('/api/attendance/corrections', () => {
+        correctionRequests += 1;
+        return HttpResponse.json({ data: [] });
+      }),
+      http.get('/api/attendance/corrections/approvals', () => {
+        correctionRequests += 1;
+        return HttpResponse.json({ data: [] });
+      }),
+    );
+    renderWithClient(<AttendanceView />);
+
+    expect(
+      await screen.findByText(
+        'Administrator accounts do not have an employee profile, so there is no attendance to show.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Failed to load attendance')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Request correction' })).not.toBeInTheDocument();
+    expect(correctionRequests).toBe(0);
+  });
+
   it('keeps the correction actions away from a deactivated account', async () => {
     serve({ isDeleted: true });
     renderWithClient(<AttendanceView />);

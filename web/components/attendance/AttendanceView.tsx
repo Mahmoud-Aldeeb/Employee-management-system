@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
-import { useAttendance } from '@/hooks/use-attendance';
+import { isMissingEmployeeError, useAttendance } from '@/hooks/use-attendance';
 import { useCorrectionApprovals, useMyCorrections } from '@/hooks/use-corrections';
 import { canCorrectDay, pendingDayKeys, suggestedType } from '@/lib/corrections';
 import { cairoDateKey, dayKey } from '@/lib/dates';
@@ -70,20 +70,41 @@ function ListFooter({ list }: { list: FooterList }) {
   );
 }
 
+function NoEmployeeProfile() {
+  return (
+    <div className="animate-fade-in">
+      <div className="mb-6 sm:mb-8">
+        <h1 className="page-title">Attendance</h1>
+        <p className="page-subtitle">Track your work hours and daily check-ins</p>
+      </div>
+      <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
+        Administrator accounts do not have an employee profile, so there is no attendance to show.
+      </p>
+    </div>
+  );
+}
+
 export default function AttendanceView() {
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [chosenSection, setChosenSection] = useState<Section>('attendance');
   const [correcting, setCorrecting] = useState<CorrectionRequest | null>(null);
   const [tracking, setTracking] = useState<TrackedCorrection | null>(null);
   const { data, isPending, isError, error } = useAttendance();
-  const mine = useMyCorrections();
-  const approvals = useCorrectionApprovals();
+  const noEmployeeProfile = isMissingEmployeeError(error);
+  // Corrections belong to an employee record, so they wait until attendance
+  // confirms there is one; an account without a record asks for neither.
+  const mine = useMyCorrections(Boolean(data));
+  const approvals = useCorrectionApprovals(Boolean(data));
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load attendance'));
-  }, [isError, error]);
+    if (isError && !noEmployeeProfile) {
+      toast.error(getErrorMessage(error, 'Failed to load attendance'));
+    }
+  }, [isError, noEmployeeProfile, error]);
 
   if (isPending) return <Loading fullScreen={false} />;
+
+  if (noEmployeeProfile) return <NoEmployeeProfile />;
 
   if (!data) {
     return <p className="py-12 text-center text-slate-500">Failed to load attendance</p>;
