@@ -31,6 +31,7 @@ describe('CompanySettingsSection', () => {
     expect(await screen.findByLabelText('Company name')).toHaveValue(
       'Northwind Trading',
     );
+    expect(screen.getByLabelText('Currency')).toHaveValue('EGP');
     expect(screen.getByLabelText('Workday starts')).toHaveValue('09:00');
     expect(screen.getByLabelText('Late grace (minutes)')).toHaveValue(0);
     expect(screen.getByRole('checkbox', { name: 'Sunday' })).toBeChecked();
@@ -62,6 +63,7 @@ describe('CompanySettingsSection', () => {
     await waitFor(() =>
       expect(sent).toMatchObject({
         companyName: 'Northwind Trading',
+        currency: 'EGP',
         weekendDays: [0, 5, 6],
       }),
     );

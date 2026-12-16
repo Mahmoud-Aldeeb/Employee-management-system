@@ -32,7 +32,7 @@ const line = (overrides: Partial<PayrollLine> = {}): PayrollLine => ({
   netSalary: 5600,
   deductionLines: [
     { label: 'Deductions on record', detail: 'Recorded on the salary', amount: 300 },
-    { label: 'Absence', detail: '2 days × 1 day pay at $200.00 a day', amount: 400 },
+    { label: 'Absence', detail: '2 days × 1 day pay at EGP 200.00 a day', amount: 400 },
     { label: 'Lateness', detail: '3 days late × 0.5 day pay', amount: 300 },
   ],
   ...overrides,
@@ -117,13 +117,13 @@ describe('PayrollRunModal', () => {
     expect(await within(dialog).findByText('Sara Ali')).toBeInTheDocument();
     expect(within(dialog).getByText('Omar Hassan')).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/Absence: 2 days × 1 day pay at \$200.00 a day/),
+      within(dialog).getByText(/Absence: 2 days × 1 day pay at EGP 200.00 a day/),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('Already issued')).toBeInTheDocument();
     expect(
       within(dialog).getByText('Skipped: Joined after this month'),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('$5,600')).toBeInTheDocument();
+    expect(within(dialog).getByText('EGP 5,600.00')).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Total \(1 to create, 1 already issued, 1 skipped\)/),
     ).toBeInTheDocument();

@@ -1,10 +1,15 @@
+'use client';
+
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { useCurrency } from '@/components/CurrencyProvider';
 import { formatMoney } from '@/lib/format';
 import type { Payslip } from '@/types';
 import DashboardSection from './DashboardSection';
 
 export default function LatestPayslipCard({ payslip }: { payslip: Payslip | null }) {
+  const currency = useCurrency();
+
   return (
     <DashboardSection
       id="latest-payslip"
@@ -18,7 +23,7 @@ export default function LatestPayslipCard({ payslip }: { payslip: Payslip | null
       {payslip ? (
         <>
           <p className="text-3xl font-bold tracking-tight text-slate-900">
-            {formatMoney(payslip.netSalary)}
+            {formatMoney(payslip.netSalary, currency)}
           </p>
           <p className="mt-1 text-sm text-slate-500">Net salary</p>
         </>

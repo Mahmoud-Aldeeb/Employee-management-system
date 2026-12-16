@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { DownloadIcon, Loader2Icon, PrinterIcon } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
+import { useCurrency } from '@/components/CurrencyProvider';
 import { useDownloadPayslipPdf } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
@@ -19,6 +20,7 @@ const actionClass =
 
 export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
   const downloadPdf = useDownloadPayslipPdf();
+  const currency = useCurrency();
 
   const handleDownload = async (payslip: Payslip) => {
     try {
@@ -62,9 +64,11 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                     {format(new Date(payslip.year, payslip.month - 1), 'MMMM yyyy')}
                   </td>
                   <td className="hidden text-slate-500 sm:table-cell">
-                    {formatMoney(payslip.basicSalary)}
+                    {formatMoney(payslip.basicSalary, currency)}
                   </td>
-                  <td className="font-medium text-slate-800">{formatMoney(payslip.netSalary)}</td>
+                  <td className="font-medium text-slate-800">
+                    {formatMoney(payslip.netSalary, currency)}
+                  </td>
                   <td>
                     <div className="flex items-center justify-center gap-2">
                       <button

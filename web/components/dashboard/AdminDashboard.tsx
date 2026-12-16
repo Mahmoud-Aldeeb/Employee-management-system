@@ -1,4 +1,7 @@
+'use client';
+
 import { CalendarCheckIcon, FileTextIcon, UsersIcon, WalletIcon } from 'lucide-react';
+import { useCurrency } from '@/components/CurrencyProvider';
 import DepartmentBars from '@/components/ui/DepartmentBars';
 import StatCard from '@/components/ui/StatCard';
 import { COLORS } from '@/lib/chart-colors';
@@ -10,6 +13,8 @@ import PendingApprovals from './PendingApprovals';
 import WhosOut from './WhosOut';
 
 export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
+  const currency = useCurrency();
+
   return (
     <div className="animate-fade-in space-y-6 sm:space-y-8">
       <div className="page-header mb-0">
@@ -43,7 +48,7 @@ export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
           <StatCard
             icon={WalletIcon}
             label="Monthly Payroll"
-            value={formatMoney(data.monthlyPayroll)}
+            value={formatMoney(data.monthlyPayroll, currency)}
             hint="Net, active employees"
             color={COLORS.violet}
           />

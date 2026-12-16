@@ -1,5 +1,8 @@
+'use client';
+
 import { format } from 'date-fns';
 import { WalletIcon } from 'lucide-react';
+import { useCurrency } from '@/components/CurrencyProvider';
 import { formatMoney } from '@/lib/format';
 import type { SalarySummary } from '@/types';
 
@@ -9,10 +12,11 @@ interface SalaryBreakdownProps {
 }
 
 export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakdownProps) {
+  const currency = useCurrency();
   const rows = [
-    { label: 'Basic salary', value: formatMoney(salary.basicSalary) },
-    { label: 'Allowances', value: `+ ${formatMoney(salary.allowances)}` },
-    { label: 'Deductions', value: `- ${formatMoney(salary.deductions)}` },
+    { label: 'Basic salary', value: formatMoney(salary.basicSalary, currency) },
+    { label: 'Allowances', value: `+ ${formatMoney(salary.allowances, currency)}` },
+    { label: 'Deductions', value: `- ${formatMoney(salary.deductions, currency)}` },
   ];
 
   return (
@@ -37,7 +41,9 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
       </dl>
       <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
         <span className="text-slate-500">Net salary</span>
-        <span className="text-lg font-bold text-slate-900">{formatMoney(salary.netSalary)}</span>
+        <span className="text-lg font-bold text-slate-900">
+          {formatMoney(salary.netSalary, currency)}
+        </span>
       </div>
     </section>
   );

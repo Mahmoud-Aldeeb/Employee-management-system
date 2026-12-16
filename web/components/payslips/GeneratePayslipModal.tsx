@@ -5,6 +5,7 @@ import { Loader2Icon } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import { useCurrency } from '@/components/CurrencyProvider';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useCreatePayslip } from '@/hooks/use-payslips';
@@ -51,6 +52,7 @@ export default function GeneratePayslipModal({
   onClose,
   employees,
 }: GeneratePayslipModalProps) {
+  const currency = useCurrency();
   const createPayslip = useCreatePayslip();
 
   const {
@@ -188,7 +190,7 @@ export default function GeneratePayslipModal({
 
         <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
           <span className="text-slate-500">Net salary</span>
-          <span className="text-base font-semibold text-slate-900">{formatMoney(netSalary)}</span>
+          <span className="text-base font-semibold text-slate-900">{formatMoney(netSalary, currency)}</span>
         </div>
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">

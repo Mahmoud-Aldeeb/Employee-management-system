@@ -101,7 +101,7 @@ describe('DashboardView for admins', () => {
     expect(
       screen.getByText('58% attendance rate, 2 absent'),
     ).toBeInTheDocument();
-    expect(screen.getByText('$61,250')).toBeInTheDocument();
+    expect(screen.getByText('EGP 61,250.00')).toBeInTheDocument();
     expect(screen.getByText('Showing 1 of 3 requests')).toBeInTheDocument();
     expect(screen.getByText('4 departments in use')).toBeInTheDocument();
     expect(screen.getByText('Late arrivals today: 1')).toBeInTheDocument();
@@ -172,8 +172,8 @@ describe('DashboardView for employees', () => {
     expect(await screen.findByRole('heading', { name: 'Welcome, Salma!' })).toBeInTheDocument();
     expect(screen.getByText('Senior UI Designer - Design')).toBeInTheDocument();
     expect(screen.getByText('Current Salary')).toBeInTheDocument();
-    expect(screen.getByText('$6,850')).toBeInTheDocument();
-    expect(screen.getByText('$5,300')).toBeInTheDocument();
+    expect(screen.getByText('EGP 6,850.00')).toBeInTheDocument();
+    expect(screen.getByText('EGP 5,300.00')).toBeInTheDocument();
     expect(screen.getByText('October 2026')).toBeInTheDocument();
   });
 

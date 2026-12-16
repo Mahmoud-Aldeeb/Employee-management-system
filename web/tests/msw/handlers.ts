@@ -52,6 +52,7 @@ export const companySettings = (overrides: Partial<CompanySettings> = {}) =>
   http.get("/api/company-settings", () =>
     HttpResponse.json({
       companyName: "My Company",
+      currency: "EGP",
       workdayStart: "09:00",
       workdayEnd: "17:00",
       lateGraceMinutes: 0,

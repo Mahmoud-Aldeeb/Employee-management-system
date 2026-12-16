@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useCurrency } from '@/components/CurrencyProvider';
 import Modal from '@/components/ui/Modal';
 import {
   useDownloadPayrollSheet,
@@ -28,6 +29,7 @@ interface PayrollRunModalProps {
 const cellClass = 'px-3 py-2.5 align-top';
 
 export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps) {
+  const currency = useCurrency();
   const [period, setPeriod] = useState(previousMonth);
   const preview = usePayrollPreview(period.month, period.year, open);
   const run = useRunPayroll();
@@ -168,7 +170,7 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                           )}
                         </td>
                         <td className={`${cellClass} text-right`}>
-                          {formatMoney(line.deductions)}
+                          {formatMoney(line.deductions, currency)}
                         </td>
                         <td className={`${cellClass} max-w-xs text-xs text-slate-500`}>
                           {line.deductionLines.length === 0
@@ -176,12 +178,12 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                             : line.deductionLines.map((reason) => (
                                 <span key={reason.label} className="block">
                                   {reason.label}: {reason.detail} (
-                                  {formatMoney(reason.amount)})
+                                  {formatMoney(reason.amount, currency)})
                                 </span>
                               ))}
                         </td>
                         <td className={`${cellClass} text-right font-medium text-slate-800`}>
-                          {formatMoney(line.netSalary)}
+                          {formatMoney(line.netSalary, currency)}
                         </td>
                         <td className={`${cellClass} text-xs text-slate-500`}>
                           {payrollLineStatus(line)}
@@ -199,11 +201,11 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                     <td className={cellClass} />
                     <td className={cellClass} />
                     <td className={`${cellClass} text-right`}>
-                      {formatMoney(data.totals.deductions)}
+                      {formatMoney(data.totals.deductions, currency)}
                     </td>
                     <td className={cellClass} />
                     <td className={`${cellClass} text-right`}>
-                      {formatMoney(data.totals.netSalary)}
+                      {formatMoney(data.totals.netSalary, currency)}
                     </td>
                     <td className={cellClass} />
                   </tr>

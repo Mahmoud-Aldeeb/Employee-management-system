@@ -23,6 +23,20 @@ export const DAY_NAMES = [
   "Saturday",
 ] as const;
 
+/** Codes the settings form offers, the Egyptian pound first. */
+export const CURRENCIES = [
+  "EGP",
+  "USD",
+  "EUR",
+  "GBP",
+  "SAR",
+  "AED",
+  "KWD",
+  "QAR",
+  "JOD",
+  "MAD",
+] as const;
+
 export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   SICK: "Sick leave",
   CASUAL: "Casual leave",
@@ -124,6 +138,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   canCheckInAnywhere: "Can check in anywhere",
   manager: "Manager",
   companyName: "Company name",
+  currency: "Currency",
   workdayStart: "Workday starts",
   workdayEnd: "Workday ends",
   lateGraceMinutes: "Late grace (minutes)",

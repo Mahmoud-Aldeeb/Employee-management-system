@@ -12,7 +12,7 @@ import {
   useCompanySettings,
   useUpdateCompanySettings,
 } from '@/hooks/use-company-settings';
-import { DAY_NAMES } from '@/lib/constants';
+import { CURRENCIES, DAY_NAMES } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
 import type { CompanySettings } from '@/types';
 
@@ -24,6 +24,11 @@ const schema = z.object({
     .trim()
     .min(1, 'Enter the company name')
     .max(120, 'Keep the name under 120 characters'),
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/, 'Use a three-letter code like EGP'),
   workdayStart: z.string().regex(TIME, 'Choose a start time'),
   workdayEnd: z.string().regex(TIME, 'Choose an end time'),
   lateGraceMinutes: z
@@ -62,6 +67,7 @@ type FormValues = z.infer<typeof schema>;
 function toValues(settings: CompanySettings): FormValues {
   return {
     companyName: settings.companyName,
+    currency: settings.currency,
     workdayStart: settings.workdayStart,
     workdayEnd: settings.workdayEnd,
     lateGraceMinutes: settings.lateGraceMinutes,
@@ -109,6 +115,7 @@ export default function CompanySettingsSection() {
     resolver: zodResolver(schema),
     defaultValues: {
       companyName: '',
+      currency: 'EGP',
       workdayStart: '09:00',
       workdayEnd: '17:00',
       lateGraceMinutes: 0,
@@ -159,6 +166,7 @@ export default function CompanySettingsSection() {
     try {
       await updateSettings.mutateAsync({
         companyName: values.companyName.trim(),
+        currency: values.currency,
         workdayStart: values.workdayStart,
         workdayEnd: values.workdayEnd,
         lateGraceMinutes: values.lateGraceMinutes,
@@ -190,8 +198,9 @@ export default function CompanySettingsSection() {
           <BuildingIcon className="size-5 text-slate-400" /> Company settings
         </h2>
         <p className="mt-1 max-w-xl text-sm text-slate-500">
-          The workday, weekend days and departments the rest of the app follows:
-          late and absence checks, leave day counting and the employee form.
+          The workday, weekend days, departments and currency the rest of the app
+          follows: late and absence checks, leave day counting, every amount and
+          the employee form.
         </p>
       </div>
 
@@ -208,6 +217,29 @@ export default function CompanySettingsSection() {
             >
               <input id="companyName" type="text" {...register('companyName')} />
             </Field>
+            <Field
+              label="Currency"
+              htmlFor="currency"
+              error={errors.currency?.message}
+            >
+              <input
+                id="currency"
+                type="text"
+                list="currency-codes"
+                maxLength={3}
+                className="uppercase"
+                {...register('currency')}
+              />
+              <datalist id="currency-codes">
+                {CURRENCIES.map((code) => (
+                  <option key={code} value={code} />
+                ))}
+              </datalist>
+            </Field>
+            <p className="self-end text-xs text-slate-500">
+              Every amount on screen and on a payslip is written in this
+              currency, with two decimals.
+            </p>
             <Field
               label="Workday starts"
               htmlFor="workdayStart"

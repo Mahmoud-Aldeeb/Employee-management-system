@@ -4,6 +4,7 @@ import { format } from 'date-fns';
 import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import { toast } from 'react-hot-toast';
+import { useCurrency } from '@/components/CurrencyProvider';
 import Loading from '@/components/Loading';
 import { useDownloadPayslipPdf, usePayslip } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
@@ -15,6 +16,7 @@ const headClass = 'px-4 py-3 text-xs uppercase tracking-wider text-slate-500';
 
 export default function PrintPayslipView() {
   const { id } = useParams<{ id: string }>();
+  const currency = useCurrency();
   const { data: payslip, isPending } = usePayslip(id);
   const downloadPdf = useDownloadPayslipPdf();
 
@@ -76,13 +78,13 @@ export default function PrintPayslipView() {
               <tr className="border-t border-slate-100">
                 <td className="px-4 py-3 text-slate-700">Basic Salary</td>
                 <td className="px-4 py-3 text-right font-medium text-slate-900">
-                  {formatMoney(payslip.basicSalary)}
+                  {formatMoney(payslip.basicSalary, currency)}
                 </td>
               </tr>
               <tr className="border-t border-slate-100">
                 <td className="px-4 py-3 text-slate-700">Allowances</td>
                 <td className="px-4 py-3 text-right font-medium text-slate-900">
-                  + {formatMoney(payslip.allowances)}
+                  + {formatMoney(payslip.allowances, currency)}
                 </td>
               </tr>
               {reasons.map((reason) => (
@@ -96,20 +98,20 @@ export default function PrintPayslipView() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right font-medium text-slate-900">
-                    - {formatMoney(reason.amount)}
+                    - {formatMoney(reason.amount, currency)}
                   </td>
                 </tr>
               ))}
               <tr className="border-t border-slate-100">
                 <td className="px-4 py-3 text-slate-700">Total deductions</td>
                 <td className="px-4 py-3 text-right font-medium text-slate-900">
-                  - {formatMoney(payslip.deductions)}
+                  - {formatMoney(payslip.deductions, currency)}
                 </td>
               </tr>
               <tr className="border-t-2 border-slate-200 bg-slate-50">
                 <td className="px-4 py-4 font-bold text-slate-900">Net Salary</td>
                 <td className="p-4 text-right text-lg font-bold text-slate-900">
-                  {formatMoney(payslip.netSalary)}
+                  {formatMoney(payslip.netSalary, currency)}
                 </td>
               </tr>
             </tbody>

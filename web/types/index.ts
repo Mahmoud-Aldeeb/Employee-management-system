@@ -31,6 +31,8 @@ export type LatenessPolicy = "NONE" | "PER_LATE_DAY" | "PRORATED";
 
 export interface CompanySettings {
   companyName: string;
+  /** The ISO 4217 code every amount is written in. */
+  currency: string;
   workdayStart: string;
   workdayEnd: string;
   lateGraceMinutes: number;
