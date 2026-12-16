@@ -61,8 +61,11 @@ export class EmployeesController {
     summary:
       'The current salary of one employee (admin with the view salaries permission)',
   })
-  salary(@Param('id', ParseObjectIdPipe) id: string) {
-    return this.employees.salaryOf(id);
+  salary(
+    @Param('id', ParseObjectIdPipe) id: string,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.employees.salaryOf(id, actor);
   }
 
   @Post()

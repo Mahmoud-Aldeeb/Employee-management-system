@@ -61,8 +61,11 @@ export class AttendanceCorrectionsController {
   @ApiOperation({
     summary: 'Every correction request with its approvals, read only (admin)',
   })
-  all(@Query() query: ListCorrectionsQueryDto) {
-    return this.corrections.listAll(query);
+  all(
+    @CurrentUser() user: JwtPayload,
+    @Query() query: ListCorrectionsQueryDto,
+  ) {
+    return this.corrections.listAll(query, user);
   }
 
   @Patch(':id')

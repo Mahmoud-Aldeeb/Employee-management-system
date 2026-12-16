@@ -41,11 +41,7 @@ import { NotificationPublisher } from '../notifications/notification-publisher.s
 type PopulatedEmployee = Employee & { _id: unknown };
 
 /** `payslip-sara-ali-11-2026.pdf`, with nothing a header could choke on. */
-function pdfFileName(
-  employee: Employee,
-  month: number,
-  year: number,
-) {
+function pdfFileName(employee: Employee, month: number, year: number) {
   const slug = `${employee.firstName}-${employee.lastName}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -68,7 +64,10 @@ export class PayslipsService {
   ) {}
 
   async create(dto: CreatePayslipDto, actor: JwtPayload) {
-    const employee = await this.employees.findById(dto.employeeId);
+    const employee = await this.employees.findInScope(
+      dto.employeeId,
+      actor.email,
+    );
     if (!employee) throw new NotFoundException('Employee not found');
 
     const salary = await this.salaries.getForEmployee(employee._id);
@@ -181,9 +180,14 @@ export class PayslipsService {
   ): Promise<MongoFilter> {
     if (this.seesEveryPayslip(user)) {
       const term = search?.trim();
-      const matches = term ? await this.employees.findIdsByName(term) : null;
+      const matches = term
+        ? await this.employees.findIdsByName(term, user.email)
+        : null;
 
-      return allOf(matches ? { employeeId: { $in: matches } } : null);
+      return allOf(
+        { employeeId: { $in: await this.employees.idsInScope(user.email) } },
+        matches ? { employeeId: { $in: matches } } : null,
+      );
     }
 
     const employee = await this.employees.findByUserId(user.id);
@@ -208,7 +212,10 @@ export class PayslipsService {
 
   async findOne(id: string, user: JwtPayload) {
     const payslip = await this.payslipModel
-      .findById(id)
+      .findOne({
+        _id: id,
+        employeeId: { $in: await this.employees.idsInScope(user.email) },
+      })
       .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
       .lean()
       .exec();
@@ -260,7 +267,10 @@ export class PayslipsService {
       generatedAt: new Date(),
     });
 
-    return { buffer, filename: pdfFileName(employee, payslip.month, payslip.year) };
+    return {
+      buffer,
+      filename: pdfFileName(employee, payslip.month, payslip.year),
+    };
   }
 
   private async page(scope: MongoFilter, query: PageQueryDto) {

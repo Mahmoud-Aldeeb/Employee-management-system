@@ -58,12 +58,15 @@ export class TeamCalendarService {
       await this.holidays.calendarFor(user.email),
     );
 
-    if (query.department && !findDepartment(settings.departments, query.department)) {
+    if (
+      query.department &&
+      !findDepartment(settings.departments, query.department)
+    ) {
       throw new BadRequestException('Unknown department');
     }
 
     if (user.role === Role.ADMIN) {
-      const clauses = await this.adminClauses(query.department);
+      const clauses = await this.adminClauses(query.department, user.email);
       return this.render(
         month,
         today,
@@ -79,6 +82,7 @@ export class TeamCalendarService {
     const clauses = await this.employeeClauses(
       employee._id,
       employee.department,
+      employee.email,
     );
     return this.render(
       month,
@@ -89,23 +93,33 @@ export class TeamCalendarService {
     );
   }
 
-  private async adminClauses(department?: string): Promise<VisibilityClause[]> {
+  private async adminClauses(
+    department: string | undefined,
+    viewerEmail: string,
+  ): Promise<VisibilityClause[]> {
     if (!department) return [{ status: { $in: LIVE_STATUSES } }];
 
-    const ids = await this.employees.findActiveIdsByDepartment(department);
+    const ids = await this.employees.findActiveIdsByDepartment(
+      department,
+      viewerEmail,
+    );
     return [{ employeeId: { $in: ids }, status: { $in: LIVE_STATUSES } }];
   }
 
   private async employeeClauses(
     employeeId: Types.ObjectId,
-    department?: string,
+    department: string | undefined,
+    viewerEmail: string,
   ): Promise<VisibilityClause[]> {
     const clauses: VisibilityClause[] = [
       { employeeId, status: { $in: LIVE_STATUSES } },
     ];
 
     if (department) {
-      const ids = await this.employees.findActiveIdsByDepartment(department);
+      const ids = await this.employees.findActiveIdsByDepartment(
+        department,
+        viewerEmail,
+      );
       clauses.push({ employeeId: { $in: ids }, status: LeaveStatus.APPROVED });
     }
 

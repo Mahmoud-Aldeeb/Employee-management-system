@@ -386,11 +386,14 @@ export class AttendanceCorrectionsService {
     };
   }
 
-  async listAll(query: ListCorrectionsQueryDto) {
+  async listAll(query: ListCorrectionsQueryDto, actor: JwtPayload) {
     const term = query.search?.trim();
-    const matches = term ? await this.employees.findIdsByName(term) : null;
+    const matches = term
+      ? await this.employees.findIdsByName(term, actor.email)
+      : null;
     const scope = allOf(
       query.status ? { status: query.status } : null,
+      { employeeId: { $in: await this.employees.idsInScope(actor.email) } },
       matches ? { employeeId: { $in: matches } } : null,
     );
 

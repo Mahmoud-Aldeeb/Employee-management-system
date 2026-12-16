@@ -139,9 +139,12 @@ export class LeaveService {
 
     if (user.role === Role.ADMIN) {
       const term = query.search?.trim();
-      const matches = term ? await this.employees.findIdsByName(term) : null;
+      const matches = term
+        ? await this.employees.findIdsByName(term, user.email)
+        : null;
       const scope = allOf(
         status,
+        { employeeId: { $in: await this.employees.idsInScope(user.email) } },
         matches ? { employeeId: { $in: matches } } : null,
       );
 
