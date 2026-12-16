@@ -9,7 +9,7 @@ NestJS 12 REST API for the Employee Management System.
 | `npm run start:dev`                    | Watch mode                                                                                        |
 | `npm run build` / `npm run start:prod` | Production build and server                                                                       |
 | `npm run seed`                         | Create the admin user (`ADMIN_EMAIL`, `ADMIN_PASSWORD`); `npm run seed:reset` resets its password |
-| `npm run test:e2e`                     | API integration tests against an in-memory MongoDB replica set                                    |
+| `npm test` / `npm run test:e2e`        | Unit and API integration tests; the API suite uses an in-memory MongoDB replica set               |
 | `npm run typecheck`                    | Type-check without emitting (`nest build` does not type-check, but Vercel does)                   |
 | `npm run check`                        | Lint, type-check, API tests and build, the same gate used before every push                       |
 
