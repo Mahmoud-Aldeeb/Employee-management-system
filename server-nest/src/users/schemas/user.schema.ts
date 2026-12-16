@@ -28,6 +28,14 @@ export class User {
   @Prop({ type: Boolean, default: false })
   isOwnerAdmin!: boolean;
 
+  /**
+   * The employment state of the linked employee record, copied here so the auth
+   * path can read it from the account it already loads, without a second query.
+   * EmployeesService is the only writer.
+   */
+  @Prop({ type: Boolean, default: false })
+  accessRevoked!: boolean;
+
   @Prop({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Employee',

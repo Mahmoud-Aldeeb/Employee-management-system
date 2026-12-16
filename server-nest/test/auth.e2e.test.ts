@@ -1,6 +1,10 @@
+import { getModelToken } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Role } from '../src/common/enums/role.enum.js';
+import { User } from '../src/users/schemas/user.schema.js';
+import { employeePayload } from './utils/factories.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
@@ -20,6 +24,14 @@ describe('Auth', () => {
     cookiesOf(res)
       .find((cookie) => cookie.startsWith('refresh_token='))!
       .split(';')[0];
+
+  const accessFlagOf = async (email: string) => {
+    const users = ctx.app.get<Model<User>>(getModelToken(User.name), {
+      strict: false,
+    });
+    const user = await users.findOne({ email }).lean().exec();
+    return user?.accessRevoked;
+  };
 
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -264,5 +276,142 @@ describe('Auth', () => {
     expect(
       cookiesOf(res).some((cookie) => cookie.startsWith('session_active=')),
     ).toBe(true);
+  });
+
+  it('refuses a login for a deactivated employee', async () => {
+    const admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    const created = await admin
+      .post('/api/employees')
+      .send(employeePayload('gone@test.local'));
+    expect(created.status).toBe(201);
+    expect(await accessFlagOf('gone@test.local')).toBe(false);
+
+    const removed = await admin.delete(
+      `/api/employees/${created.body.employee._id}`,
+    );
+    expect(removed.status).toBe(200);
+
+    const res = await loginRaw({
+      email: 'gone@test.local',
+      password: 'Temp#12345',
+    });
+
+    expect(res.status).toBe(401);
+    expect(res.body.error).toBe('Invalid email or password');
+  });
+
+  it('ends the open session of an employee who is deactivated', async () => {
+    const admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    const created = await admin
+      .post('/api/employees')
+      .send(employeePayload('leaver@test.local'));
+    const id = created.body.employee._id as string;
+    const employee = await ctx.login(
+      'leaver@test.local',
+      'Temp#12345',
+      'employee',
+    );
+
+    expect((await employee.get('/api/auth/session')).status).toBe(200);
+
+    const removed = await admin.delete(`/api/employees/${id}`);
+    expect(removed.status).toBe(200);
+
+    expect((await employee.get('/api/auth/session')).status).toBe(401);
+    expect((await employee.post('/api/auth/refresh')).status).toBe(401);
+  });
+
+  it('clears the flag again when an employee is reactivated', async () => {
+    const admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    const created = await admin
+      .post('/api/employees')
+      .send(employeePayload('returner@test.local'));
+    const id = created.body.employee._id as string;
+    const employee = await ctx.login(
+      'returner@test.local',
+      'Temp#12345',
+      'employee',
+    );
+
+    const paused = await admin
+      .put(`/api/employees/${id}`)
+      .send({ employmentStatus: 'INACTIVE' });
+    expect(paused.status).toBe(200);
+    expect(await accessFlagOf('returner@test.local')).toBe(true);
+    expect((await employee.get('/api/auth/session')).status).toBe(401);
+    expect(
+      (
+        await loginRaw({
+          email: 'returner@test.local',
+          password: 'Temp#12345',
+        })
+      ).status,
+    ).toBe(401);
+
+    const resumed = await admin
+      .put(`/api/employees/${id}`)
+      .send({ employmentStatus: 'ACTIVE' });
+    expect(resumed.status).toBe(200);
+    expect(await accessFlagOf('returner@test.local')).toBe(false);
+
+    const back = await ctx.login(
+      'returner@test.local',
+      'Temp#12345',
+      'employee',
+    );
+    expect((await back.get('/api/auth/session')).status).toBe(200);
+  });
+
+  it('applies the same rule to an admin linked to an employee record', async () => {
+    const owner = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    const created = await owner
+      .post('/api/employees')
+      .send(employeePayload('shared@test.local'));
+    const recordId = created.body.employee._id as string;
+
+    await ctx.createUser(
+      'linked.admin@test.local',
+      'Linked#12345',
+      Role.ADMIN,
+      { isOwnerAdmin: false },
+    );
+    const admins = await owner.get('/api/admin-access/admins');
+    const linkedAdmin = (
+      admins.body.data as { id: string; email: string }[]
+    ).find((row) => row.email === 'linked.admin@test.local')!;
+
+    const linked = await owner
+      .post(`/api/admin-access/admins/${linkedAdmin.id}/employee`)
+      .send({ employeeId: recordId });
+    expect(linked.status).toBe(200);
+
+    const adminAgent = await ctx.login(
+      'linked.admin@test.local',
+      'Linked#12345',
+      'admin',
+    );
+    expect((await adminAgent.get('/api/auth/session')).status).toBe(200);
+
+    const removed = await owner.delete(`/api/employees/${recordId}`);
+    expect(removed.status).toBe(200);
+
+    expect(await accessFlagOf('linked.admin@test.local')).toBe(true);
+    expect((await adminAgent.get('/api/auth/session')).status).toBe(401);
+  });
+
+  it('still signs in the owner admin, who has no employee record', async () => {
+    const res = await loginRaw({ ...ADMIN, role_type: 'admin' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toMatchObject({
+      email: ADMIN.email,
+      role: 'ADMIN',
+      isOwnerAdmin: true,
+      employeeId: null,
+    });
+    expect(await accessFlagOf(ADMIN.email)).toBe(false);
+
+    const agent = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+    expect((await agent.get('/api/auth/session')).status).toBe(200);
   });
 });

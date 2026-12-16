@@ -33,12 +33,16 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
   }
 
   /**
-   * The account is read on every request so that a role or permission change
-   * takes effect at once instead of waiting for the access token to expire.
+   * The account is read on every request so that a role, permission or
+   * deactivation change takes effect at once instead of waiting for the access
+   * token to expire. The deactivation flag sits on the account itself, so this
+   * costs no query beyond the one already made here.
    */
   async validate(payload: JwtPayload): Promise<JwtPayload> {
     const user = await this.users.findById(payload.id);
-    if (!user) throw new UnauthorizedException();
+    if (!user || user.accessRevoked === true) {
+      throw new UnauthorizedException();
+    }
 
     return identityOf(user);
   }

@@ -47,6 +47,7 @@ import { UsersService } from '../users/users.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { ListEmployeesQueryDto } from './dto/list-employees-query.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
+import { isDeactivated } from './deactivation-rules.js';
 import { fullName } from './employee-name.js';
 import {
   findHierarchyProblem,
@@ -333,6 +334,14 @@ export class EmployeesService {
           { session },
         );
         await this.salaries.upsert(created._id, salary, session);
+        // The account carries the deactivation flag, derived from the record
+        // that was just written instead of assumed.
+        await this.users.setAccessRevoked(
+          created.userId,
+          created._id,
+          isDeactivated(created),
+          session,
+        );
         await this.audit.record(
           {
             action: AuditAction.EMPLOYEE_CREATED,
@@ -472,13 +481,30 @@ export class EmployeesService {
             session,
           );
         }
+        if (dto.employmentStatus !== undefined) {
+          // Derived from the state this update writes, so the account flag and
+          // the record cannot disagree.
+          await this.users.setAccessRevoked(
+            employee.userId,
+            employee._id,
+            isDeactivated({
+              isDeleted: employee.isDeleted,
+              employmentStatus: dto.employmentStatus,
+            }),
+            session,
+          );
+        }
         await this.audit.record(events, session);
       });
     } catch (error) {
       throw this.mapError(error);
     }
 
-    if (role || password) {
+    if (
+      role ||
+      password ||
+      dto.employmentStatus === EmploymentStatus.INACTIVE
+    ) {
       await this.sessions.revokeAllForUser(employee.userId.toString());
     }
 
@@ -494,14 +520,21 @@ export class EmployeesService {
       'deactivating this employee',
     );
 
+    const deactivation = {
+      isDeleted: true,
+      employmentStatus: EmploymentStatus.INACTIVE,
+    };
+
     await withTransaction(this.connection, async (session) => {
       await this.employeeModel
-        .updateOne(
-          { _id: id },
-          { isDeleted: true, employmentStatus: EmploymentStatus.INACTIVE },
-          { session },
-        )
+        .updateOne({ _id: id }, deactivation, { session })
         .exec();
+      await this.users.setAccessRevoked(
+        employee.userId,
+        employee._id,
+        isDeactivated(deactivation),
+        session,
+      );
       await this.audit.record(
         {
           action: AuditAction.EMPLOYEE_DEACTIVATED,
@@ -519,6 +552,8 @@ export class EmployeesService {
         session,
       );
     });
+
+    await this.sessions.revokeAllForUser(employee.userId.toString());
 
     return { success: true };
   }

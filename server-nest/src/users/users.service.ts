@@ -101,6 +101,26 @@ export class UsersService {
       .exec();
   }
 
+  /**
+   * Writes the deactivation flag to the employee's own account and to any admin
+   * account linked to the same record, so the two cannot disagree about the
+   * employment state.
+   */
+  setAccessRevoked(
+    userId: string | Types.ObjectId,
+    employeeId: string | Types.ObjectId,
+    accessRevoked: boolean,
+    session?: ClientSession,
+  ) {
+    return this.userModel
+      .updateMany(
+        { $or: [{ _id: userId }, { employeeId }] },
+        { accessRevoked },
+        { session },
+      )
+      .exec();
+  }
+
   updatePassword(id: string, hashedPassword: string) {
     return this.userModel
       .updateOne({ _id: id }, { password: hashedPassword, invitedAt: null })

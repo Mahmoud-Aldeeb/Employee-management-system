@@ -18,6 +18,7 @@ import {
 import { allOf } from '../common/pagination/mongo-filter.js';
 import type { PageQueryDto } from '../common/pagination/page-query.dto.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
+import { isDeactivated } from '../employees/deactivation-rules.js';
 import { fullName } from '../employees/employee-name.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import {
@@ -68,6 +69,11 @@ export class LeaveApprovalsService {
   async decide(id: string, dto: DecideLeaveDto, actor: JwtPayload) {
     const approver = await this.employees.findByUserId(actor.id);
     if (!approver) throw new NotFoundException('Employee not found');
+    if (isDeactivated(approver)) {
+      throw new ForbiddenException(
+        'Your account is deactivated. You cannot decide leave requests.',
+      );
+    }
 
     const leave = await this.leaveModel.findById(id).exec();
     if (!leave) throw new NotFoundException('Leave application not found');

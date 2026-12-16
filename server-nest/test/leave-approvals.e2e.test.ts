@@ -334,4 +334,36 @@ describe('Leave approvals', () => {
     expect(statuses.filter((status) => status >= 400)).toHaveLength(1);
     expect(await unread(top)).toBe(before + 1);
   });
+
+  it('refuses a decision from a manager who was deactivated', async () => {
+    const leave = await book(low, 40);
+    const employees = ctx.app.get<Model<Employee>>(
+      getModelToken(Employee.name),
+      { strict: false },
+    );
+    // Written straight to the record, the way a fix applied in the database
+    // leaves it: the account flag stays as it was, so the request is stopped by
+    // the decision guard rather than by the token check.
+    await employees.updateOne(
+      { email: MID.email },
+      { isDeleted: true, employmentStatus: 'INACTIVE' },
+    );
+
+    const refused = await decide(mid, leave._id, 'APPROVED');
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe(
+      'Your account is deactivated. You cannot decide leave requests.',
+    );
+
+    const mine = await low.get('/api/leave');
+    const still = (mine.body.data as LeaveView[]).find(
+      (row) => row._id === leave._id,
+    );
+    expect(still?.status).toBe('PENDING');
+
+    await employees.updateOne(
+      { email: MID.email },
+      { isDeleted: false, employmentStatus: 'ACTIVE' },
+    );
+  });
 });

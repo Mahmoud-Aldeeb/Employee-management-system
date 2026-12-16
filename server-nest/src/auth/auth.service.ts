@@ -45,11 +45,12 @@ export class AuthService {
     const valid = user
       ? await bcrypt.compare(dto.password, user.password)
       : false;
-    // One answer for a wrong password and for an email that has no account, so
-    // the response never says whether the address exists. The account role is
-    // not checked here either: a mismatch used to answer 403 and confirm a
-    // correct password. What a signed-in account may do is decided per route.
-    if (!user || !valid) {
+    // One answer for a wrong password, an email that has no account and an
+    // account whose access was revoked, so the response never says whether the
+    // address exists or why it was refused. The account role is not checked
+    // here either: a mismatch used to answer 403 and confirm a correct
+    // password. What a signed-in account may do is decided per route.
+    if (!user || !valid || user.accessRevoked === true) {
       throw new UnauthorizedException('Invalid email or password');
     }
 
