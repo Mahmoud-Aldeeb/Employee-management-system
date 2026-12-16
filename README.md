@@ -31,9 +31,9 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 - **Employees:** create, edit and soft-delete with a linked login account, department filter, search, CSV export
 - **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
 - **Leave:** requests with validation, an approval chain that follows the reporting line where the current approver decides, history and balances per type
-- **Payslips:** generated per month with the net salary calculated on the server, printable view, owner-only access
+- **Payslips:** generated per month with the net salary calculated on the server, printable view, readable by their owner or an admin
 - **Analytics:** attendance trend, leave breakdown, working hours and department activity
-- **Background jobs (Inngest):** automatic check-out, pending-leave reminders, daily attendance reminders by email
+- **Background jobs (Inngest):** automatic check-out, automatic absence marking, pending-leave reminders, daily attendance reminders by email
 - **Responsive:** tested on desktop and mobile viewports
 - **Team calendar:** a month view of who is out, with department filter for admins; employees see their own requests and the approved leave of their department without its type
 
@@ -44,7 +44,7 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 
 ## Location checks and attendance flags
 
-The position behind a clock-in is self-reported: the browser sends the latitude, longitude, accuracy and the time it took the reading, and the server can only check that the numbers are consistent with each other. The geofence around a work location stops honest mistakes, not someone who decides to send the office coordinates from home. So the unlikely readings are made visible instead: the position is stored rounded to about a kilometre, and every reading is compared with the employee's previous one. A reading that would need faster-than-a-flight travel (over 900 km/h), an accuracy no phone can produce (under one metre), or a timestamp in the future is saved with a `locationFlag` reason and marked in the attendance history, so a manager reviews it instead of the system accepting it silently. The flag never blocks anything: a clock-in is accepted exactly as before, and the record keeps both the reading and the reason.
+The position behind a clock-in is self-reported: the browser sends the latitude, longitude, accuracy and the time it took the reading, and the server can only judge those numbers against the work location and the previous reading. The geofence around a work location stops honest mistakes, not someone who decides to send the office coordinates from home. So the unlikely readings are made visible instead: the position is stored rounded to about a kilometre, and every reading is compared with the one before it. A reading that would need faster-than-a-flight travel (over 900 km/h) or an accuracy no phone can produce (under one metre) is saved with a `locationFlag` reason and marked in the attendance history, so a manager reviews it instead of the system accepting it silently. A reading dated more than two minutes ahead is refused at check-in as stale and is only flagged on a clock-out, where it is recorded anyway. The flag never blocks anything: a clock-in is accepted exactly as before, and the record keeps both the reading and the reason.
 
 ## Tech stack
 
@@ -68,7 +68,7 @@ flowchart LR
   Inngest["Inngest"] -->|"scheduled jobs"| API
 ```
 
-The browser only talks to the Next.js origin. `/api/*` is proxied to the NestJS API, so cookies are first-party and no CORS configuration is needed.
+The browser only talks to the Next.js origin. `/api/*` is proxied to the NestJS API, so cookies are first-party. The API also allows the origins listed in `CLIENT_URL` with credentials, for calls that do not go through the proxy.
 
 ### Authentication flow
 
@@ -150,11 +150,11 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 | server-nest | `JWT_SECRET`, `JWT_REFRESH_SECRET`                                 | Token signing secrets (32+ characters)                                                                                                            |
 | server-nest | `CLIENT_URL`                                                       | Frontend origin                                                                                                                                   |
 | server-nest | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SENDER_EMAIL` | Email delivery                                                                                                                                    |
-| server-nest | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                    | Seed script and admin reminders                                                                                                                   |
+| server-nest | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                    | Seed script that creates the first admin                                                                                                          |
 | server-nest | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Background jobs                                                                                                                                   |
 | web         | `API_URL`                                                          | NestJS API origin used by the `/api` rewrite                                                                                                      |
-| server-nest | DEMO_MODE                                                          | Enables the demo accounts, nightly demo reset and disables outgoing email.                                                                        |
 | server-nest | `DEMO_MODE`                                                        | Enables the demo accounts and the nightly demo reset, and turns off reminder emails; account emails (invitations, password resets) are still sent |
+| server-nest | `DOCUMENTS_DIR`                                                    | Where employee documents are stored on disk; defaults to `var/documents`                                                                          |
 
 ## Audit log
 
