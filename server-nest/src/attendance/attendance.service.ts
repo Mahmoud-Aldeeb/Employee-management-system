@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { Model, Types } from 'mongoose';
 import { cairoDay } from '../common/utils/cairo-time.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
+import { ClockDirection } from '../common/enums/clock-direction.enum.js';
 import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
@@ -34,7 +35,11 @@ export class AttendanceService {
     private readonly holidays: HolidaysService,
   ) {}
 
-  async clockInOut(userId: string, sample?: LocationSampleDto) {
+  async clockInOut(
+    userId: string,
+    direction: ClockDirection,
+    sample?: LocationSampleDto,
+  ) {
     const employee = await this.employees.findByUserId(userId);
     if (!employee) throw new NotFoundException('Employee not found');
     if (employee.isDeleted) {
@@ -45,15 +50,21 @@ export class AttendanceService {
 
     const now = new Date();
     const date = cairoDay(now);
-    const [company, holidays] = await Promise.all([
-      this.settings.forEmail(employee.email),
-      this.holidays.calendarFor(employee.email),
-    ]);
     const existing = await this.attendanceModel
       .findOne({ employeeId: employee._id, date })
       .exec();
 
-    if (!existing) {
+    if (direction === ClockDirection.CHECK_IN) {
+      // A clock in that is sent again (the first answer never came back) must
+      // leave the day as it is instead of closing it.
+      if (existing) {
+        return { success: true, type: 'CHECK_IN', data: existing };
+      }
+
+      const [company, holidays] = await Promise.all([
+        this.settings.forEmail(employee.email),
+        this.holidays.calendarFor(employee.email),
+      ]);
       const proof = await this.location.verifyCheckIn(employee, sample, now);
       const attendance = await this.createCheckIn(
         employee._id,
@@ -70,18 +81,25 @@ export class AttendanceService {
       return { success: true, type: 'CHECK_IN', data: attendance };
     }
 
-    if (!existing.checkOut) {
-      const workingHours = hoursBetween(existing.checkIn ?? now, now);
-      existing.checkOut = now;
-      existing.workingHours = workingHours;
-      existing.dayType = dayTypeFor(workingHours);
-      existing.checkOutLocation = await this.location.proofForCheckOut(
-        employee,
-        sample,
-        now,
-      );
-      await existing.save();
+    if (!existing?.checkIn) {
+      throw new ConflictException('You have not clocked in today');
     }
+
+    // The same retry on the way out: the day is closed already, keep it.
+    if (existing.checkOut) {
+      return { success: true, type: 'CHECK_OUT', data: existing };
+    }
+
+    const workingHours = hoursBetween(existing.checkIn, now);
+    existing.checkOut = now;
+    existing.workingHours = workingHours;
+    existing.dayType = dayTypeFor(workingHours);
+    existing.checkOutLocation = await this.location.proofForCheckOut(
+      employee,
+      sample,
+      now,
+    );
+    await existing.save();
 
     return { success: true, type: 'CHECK_OUT', data: existing };
   }

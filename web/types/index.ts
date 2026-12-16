@@ -2,6 +2,7 @@ export type Role = "ADMIN" | "EMPLOYEE";
 export type PortalRole = "admin" | "employee";
 export type EmploymentStatus = "ACTIVE" | "INACTIVE";
 export type AttendanceStatus = "PRESENT" | "ABSENT" | "LATE";
+export type ClockDirection = "CHECK_IN" | "CHECK_OUT";
 export type DayType =
   | "Full Day"
   | "Three Quarter Day"

@@ -26,10 +26,10 @@ export class AttendanceController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Clock in, or clock out when already clocked in today; the device location is required to clock in when work locations are set',
+      'Clock in or clock out, as the direction says; the device location is required to clock in when work locations are set',
   })
   clockInOut(@CurrentUser() user: JwtPayload, @Body() dto: ClockDto) {
-    return this.attendance.clockInOut(user.id, dto.location);
+    return this.attendance.clockInOut(user.id, dto.direction, dto.location);
   }
 
   @Get()

@@ -131,7 +131,9 @@ describe('Removing admin access', () => {
     expect(dashboard.status).toBe(200);
     expect(dashboard.body.role).toBe(Role.EMPLOYEE);
 
-    const checkIn = await amal.post('/api/attendance');
+    const checkIn = await amal
+      .post('/api/attendance')
+      .send({ direction: 'CHECK_IN' });
     expect(checkIn.status).toBe(200);
     expect(checkIn.body.type).toBe('CHECK_IN');
 

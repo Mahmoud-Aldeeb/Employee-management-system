@@ -101,7 +101,9 @@ describe('Demo mode (enabled)', () => {
   it('lets the demo employee clock in', async () => {
     const { agent } = await demoAgent('employee');
 
-    const res = await agent.post('/api/attendance');
+    const res = await agent.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+    });
 
     expect(res.status).toBe(200);
     expect(res.body.type).toBe('CHECK_IN');

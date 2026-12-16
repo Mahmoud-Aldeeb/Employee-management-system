@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { ClockDirection } from '../src/attendance/dto/clock.dto.js';
 import { Role } from '../src/common/enums/role.enum.js';
 import { employeePayload } from './utils/factories.js';
 import { createTestContext } from './utils/test-app.js';
@@ -7,10 +8,12 @@ const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
 const OFFICE = { latitude: 30.0444, longitude: 31.2357 };
 
 const sample = (
+  direction: ClockDirection,
   latitude: number,
   longitude: number,
   overrides: Partial<{ accuracy: number; capturedAt: number }> = {},
 ) => ({
+  direction,
   location: {
     latitude,
     longitude,
@@ -19,8 +22,10 @@ const sample = (
     ...overrides,
   },
 });
-const nearOffice = () => sample(OFFICE.latitude + 0.0009, OFFICE.longitude);
-const farAway = () => sample(OFFICE.latitude + 0.01, OFFICE.longitude);
+const nearOffice = (direction: ClockDirection) =>
+  sample(direction, OFFICE.latitude + 0.0009, OFFICE.longitude);
+const farAway = (direction: ClockDirection) =>
+  sample(direction, OFFICE.latitude + 0.01, OFFICE.longitude);
 
 describe('Clocking in from the work location', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -59,7 +64,9 @@ describe('Clocking in from the work location', () => {
     const policy = await agent.get('/api/attendance/policy');
     expect(policy.body).toEqual({ locationRequired: false, workplaces: [] });
 
-    const res = await agent.post('/api/attendance');
+    const res = await agent.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+    });
     expect(res.status).toBe(200);
     expect(res.body.data.checkInLocation).toBeNull();
   });
@@ -125,7 +132,9 @@ describe('Clocking in from the work location', () => {
   it('asks for the location when none was sent', async () => {
     const { agent } = await staff('nolocation');
 
-    const res = await agent.post('/api/attendance');
+    const res = await agent.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+    });
 
     expect(res.status).toBe(422);
     expect(res.body).toEqual({
@@ -137,7 +146,9 @@ describe('Clocking in from the work location', () => {
   it('accepts a clock in at the office and keeps only a summary of the position', async () => {
     const { agent } = await staff('inside');
 
-    const res = await agent.post('/api/attendance').send(nearOffice());
+    const res = await agent
+      .post('/api/attendance')
+      .send(nearOffice('CHECK_IN'));
 
     expect(res.status).toBe(200);
     expect(res.body.type).toBe('CHECK_IN');
@@ -153,7 +164,7 @@ describe('Clocking in from the work location', () => {
   it('refuses a clock in from far away and creates no record', async () => {
     const { agent } = await staff('faraway');
 
-    const res = await agent.post('/api/attendance').send(farAway());
+    const res = await agent.post('/api/attendance').send(farAway('CHECK_IN'));
     expect(res.status).toBe(403);
     expect(res.body).toEqual({
       error: 'You are 1.1 km from Main Office (allowed 150 m).',
@@ -162,26 +173,26 @@ describe('Clocking in from the work location', () => {
     expect((await agent.get('/api/attendance')).body.data).toHaveLength(0);
 
     expect(
-      (await agent.post('/api/attendance').send(nearOffice())).status,
+      (await agent.post('/api/attendance').send(nearOffice('CHECK_IN'))).status,
     ).toBe(200);
   });
 
   it('refuses a reading that is imprecise or out of date', async () => {
     const { agent } = await staff('unsure');
 
-    const imprecise = await agent
-      .post('/api/attendance')
-      .send(sample(OFFICE.latitude, OFFICE.longitude, { accuracy: 500 }));
+    const imprecise = await agent.post('/api/attendance').send(
+      sample('CHECK_IN', OFFICE.latitude, OFFICE.longitude, {
+        accuracy: 500,
+      }),
+    );
     expect(imprecise.status).toBe(422);
     expect(imprecise.body.code).toBe('LOCATION_LOW_ACCURACY');
 
-    const stale = await agent
-      .post('/api/attendance')
-      .send(
-        sample(OFFICE.latitude, OFFICE.longitude, {
-          capturedAt: Date.now() - 600_000,
-        }),
-      );
+    const stale = await agent.post('/api/attendance').send(
+      sample('CHECK_IN', OFFICE.latitude, OFFICE.longitude, {
+        capturedAt: Date.now() - 600_000,
+      }),
+    );
     expect(stale.status).toBe(422);
     expect(stale.body.code).toBe('LOCATION_STALE');
   });
@@ -189,24 +200,25 @@ describe('Clocking in from the work location', () => {
   it('rejects a malformed location', async () => {
     const { agent } = await staff('malformed');
 
-    const res = await agent
-      .post('/api/attendance')
-      .send({
-        location: {
-          latitude: 'north',
-          longitude: 31,
-          accuracy: 5,
-          capturedAt: Date.now(),
-        },
-      });
+    const res = await agent.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+      location: {
+        latitude: 'north',
+        longitude: 31,
+        accuracy: 5,
+        capturedAt: Date.now(),
+      },
+    });
 
     expect(res.status).toBe(400);
   });
 
   it('never blocks a clock out but records where it happened', async () => {
     const outer = await staff('outer');
-    await outer.agent.post('/api/attendance').send(nearOffice());
-    const away = await outer.agent.post('/api/attendance').send(farAway());
+    await outer.agent.post('/api/attendance').send(nearOffice('CHECK_IN'));
+    const away = await outer.agent
+      .post('/api/attendance')
+      .send(farAway('CHECK_OUT'));
     expect(away.status).toBe(200);
     expect(away.body.type).toBe('CHECK_OUT');
     expect(away.body.data.checkOutLocation).toMatchObject({
@@ -215,8 +227,10 @@ describe('Clocking in from the work location', () => {
     });
 
     const silent = await staff('silent');
-    await silent.agent.post('/api/attendance').send(nearOffice());
-    const unknown = await silent.agent.post('/api/attendance');
+    await silent.agent.post('/api/attendance').send(nearOffice('CHECK_IN'));
+    const unknown = await silent.agent.post('/api/attendance').send({
+      direction: 'CHECK_OUT',
+    });
     expect(unknown.body.data.checkOutLocation).toEqual({
       status: 'UNVERIFIED',
       workplaceName: null,
@@ -225,8 +239,10 @@ describe('Clocking in from the work location', () => {
     });
 
     const steady = await staff('steady');
-    await steady.agent.post('/api/attendance').send(nearOffice());
-    const home = await steady.agent.post('/api/attendance').send(nearOffice());
+    await steady.agent.post('/api/attendance').send(nearOffice('CHECK_IN'));
+    const home = await steady.agent
+      .post('/api/attendance')
+      .send(nearOffice('CHECK_OUT'));
     expect(home.body.data.checkOutLocation).toMatchObject({
       status: 'INSIDE',
       distanceMeters: 100,
@@ -243,7 +259,9 @@ describe('Clocking in from the work location', () => {
     const policy = await agent.get('/api/attendance/policy');
     expect(policy.body.locationRequired).toBe(false);
 
-    const res = await agent.post('/api/attendance');
+    const res = await agent.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+    });
     expect(res.status).toBe(200);
     expect(res.body.data.checkInLocation).toBeNull();
   });
@@ -272,7 +290,10 @@ describe('Clocking in from the work location', () => {
     expect(
       (await agent.get('/api/attendance/policy')).body.locationRequired,
     ).toBe(false);
-    expect((await agent.post('/api/attendance')).status).toBe(200);
+    expect(
+      (await agent.post('/api/attendance').send({ direction: 'CHECK_IN' }))
+        .status,
+    ).toBe(200);
   });
 
   it('deletes a location and records it', async () => {

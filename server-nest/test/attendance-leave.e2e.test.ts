@@ -39,7 +39,9 @@ describe('Attendance and leave', () => {
 
   describe('attendance', () => {
     it('checks in, then checks out, and stays checked out', async () => {
-      const checkIn = await sara.post('/api/attendance');
+      const checkIn = await sara
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_IN' });
       expect(checkIn.status).toBe(200);
       expect(checkIn.body.type).toBe('CHECK_IN');
       expect(checkIn.body.data.checkIn).toBeTruthy();
@@ -48,14 +50,63 @@ describe('Attendance and leave', () => {
         ctx.events.some((event) => event.name === 'employee/check-out'),
       ).toBe(true);
 
-      const checkOut = await sara.post('/api/attendance');
+      const checkOut = await sara
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_OUT' });
       expect(checkOut.body.type).toBe('CHECK_OUT');
       expect(checkOut.body.data.checkOut).toBeTruthy();
       expect(checkOut.body.data.dayType).toBe('Short Day');
 
-      const again = await sara.post('/api/attendance');
+      const again = await sara
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_OUT' });
       expect(again.body.type).toBe('CHECK_OUT');
       expect(again.body.data.checkOut).toBe(checkOut.body.data.checkOut);
+    });
+
+    it('keeps the day as it is when the same clock in arrives twice', async () => {
+      const payload = employeePayload('repeat@test.local');
+      expect((await admin.post('/api/employees').send(payload)).status).toBe(
+        201,
+      );
+      const employee = await ctx.login(
+        payload.email,
+        payload.password,
+        'employee',
+      );
+
+      const first = await employee
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_IN' });
+      const second = await employee
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_IN' });
+
+      expect(second.status).toBe(200);
+      expect(second.body.data._id).toBe(first.body.data._id);
+      expect(second.body.data.checkIn).toBe(first.body.data.checkIn);
+      expect(second.body.data.checkOut).toBeNull();
+      expect((await employee.get('/api/attendance')).body.data).toHaveLength(1);
+    });
+
+    it('refuses a clock out with no open day', async () => {
+      const payload = employeePayload('early.out@test.local');
+      expect((await admin.post('/api/employees').send(payload)).status).toBe(
+        201,
+      );
+      const employee = await ctx.login(
+        payload.email,
+        payload.password,
+        'employee',
+      );
+
+      const res = await employee
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_OUT' });
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toBe('You have not clocked in today');
+      expect((await employee.get('/api/attendance')).body.data).toHaveLength(0);
     });
 
     it('returns the history of the current employee', async () => {
@@ -73,7 +124,9 @@ describe('Attendance and leave', () => {
     });
 
     it('does not let a user without an employee record check in', async () => {
-      const res = await admin.post('/api/attendance');
+      const res = await admin
+        .post('/api/attendance')
+        .send({ direction: 'CHECK_IN' });
 
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('Employee not found');

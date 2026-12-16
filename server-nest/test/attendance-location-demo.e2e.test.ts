@@ -53,7 +53,9 @@ describe('Work locations in demo mode', () => {
     const policy = await demoEmployee.get('/api/attendance/policy');
     expect(policy.body.locationRequired).toBe(false);
 
-    const res = await demoEmployee.post('/api/attendance');
+    const res = await demoEmployee.post('/api/attendance').send({
+      direction: 'CHECK_IN',
+    });
 
     expect(res.status).toBe(200);
     expect(res.body.data.checkInLocation).toBeNull();
@@ -75,7 +77,10 @@ describe('Work locations in demo mode', () => {
       locationRequired: true,
       workplaces: [{ name: 'Real Office', radiusMeters: 150 }],
     });
-    expect((await staff.post('/api/attendance')).status).toBe(422);
+    expect(
+      (await staff.post('/api/attendance').send({ direction: 'CHECK_IN' }))
+        .status,
+    ).toBe(422);
     expect(
       (await demoEmployee.get('/api/attendance/policy')).body.locationRequired,
     ).toBe(false);

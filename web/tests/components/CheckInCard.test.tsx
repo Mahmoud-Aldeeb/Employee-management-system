@@ -36,7 +36,8 @@ const OFFICE_LOCATION = {
 
 function serveClock(
   bodies: unknown[],
-  reply: (body: { location?: unknown }) => Response = () => HttpResponse.json({ type: 'CHECK_IN' }),
+  reply: (body: { direction?: unknown; location?: unknown }) => Response = () =>
+    HttpResponse.json({ type: 'CHECK_IN' }),
 ) {
   return http.post('/api/attendance', async ({ request }) => {
     const body = (await request.json()) as { location?: unknown };
@@ -55,7 +56,7 @@ describe('CheckInCard', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Clock In' }));
 
-    await waitFor(() => expect(bodies).toEqual([{}]));
+    await waitFor(() => expect(bodies).toEqual([{ direction: 'CHECK_IN' }]));
     expect(geolocation).not.toHaveBeenCalled();
   });
 
@@ -69,7 +70,11 @@ describe('CheckInCard', () => {
     await screen.findByText(/Clock in from Main Office/);
     await user.click(screen.getByRole('button', { name: 'Clock In' }));
 
-    await waitFor(() => expect(bodies).toEqual([{ location: OFFICE_LOCATION }]));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { direction: 'CHECK_IN', location: OFFICE_LOCATION },
+      ]),
+    );
   });
 
   it('explains that the employee is away from the work location', async () => {
@@ -128,8 +133,11 @@ describe('CheckInCard', () => {
     await user.click(await screen.findByRole('button', { name: 'Clock In' }));
 
     await waitFor(() => expect(bodies).toHaveLength(2));
-    expect(bodies[0]).toEqual({});
-    expect(bodies[1]).toEqual({ location: OFFICE_LOCATION });
+    expect(bodies[0]).toEqual({ direction: 'CHECK_IN' });
+    expect(bodies[1]).toEqual({
+      direction: 'CHECK_IN',
+      location: OFFICE_LOCATION,
+    });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
@@ -143,7 +151,11 @@ describe('CheckInCard', () => {
     await screen.findByText(/location is also recorded/);
     await user.click(screen.getByRole('button', { name: 'Clock Out' }));
 
-    await waitFor(() => expect(bodies).toEqual([{ location: OFFICE_LOCATION }]));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        { direction: 'CHECK_OUT', location: OFFICE_LOCATION },
+      ]),
+    );
   });
 
   it('never blocks a clock out when the location cannot be found', async () => {
@@ -156,7 +168,7 @@ describe('CheckInCard', () => {
     await screen.findByText(/location is also recorded/);
     await user.click(screen.getByRole('button', { name: 'Clock Out' }));
 
-    await waitFor(() => expect(bodies).toEqual([{}]));
+    await waitFor(() => expect(bodies).toEqual([{ direction: 'CHECK_OUT' }]));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

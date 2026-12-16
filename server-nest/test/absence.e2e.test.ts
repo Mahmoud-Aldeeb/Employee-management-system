@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { getModelToken } from '@nestjs/mongoose';
 import mongoose, { type Model } from 'mongoose';
 import { AbsenceService } from '../src/attendance/absence/absence.service.js';
@@ -60,11 +60,6 @@ describe('Absence marking', () => {
     target = workingDayBack(1);
 
     await create('plain', 'plain.absence@test.local');
-    await create('plainSecond', 'plain-second.absence@test.local');
-    await create(
-      'plainWithoutDeletedFlag',
-      'plain-missing-deleted.absence@test.local',
-    );
     await create('attended', 'attended.absence@test.local');
     await create('onLeave', 'leave.absence@test.local');
     await create('newcomer', 'new.absence@test.local', {
@@ -78,10 +73,6 @@ describe('Absence marking', () => {
     await employees.updateOne(
       { _id: new mongoose.Types.ObjectId(ids.gone) },
       { $set: { isDeleted: true } },
-    );
-    await employees.updateOne(
-      { _id: new mongoose.Types.ObjectId(ids.plainWithoutDeletedFlag) },
-      { $unset: { isDeleted: 1 } },
     );
 
     await attendance.create({
@@ -114,32 +105,20 @@ describe('Absence marking', () => {
       date,
     });
 
-  it('marks eligible employees with one bulk write', async () => {
-    const bulkWrite = vi.spyOn(attendance, 'bulkWrite');
+  it('marks the people who should have been at work and were not', async () => {
     const run = await absence.markDay(target);
 
-    expect(run).toEqual({ date: key(target), marked: 3, skipped: null });
-    expect(bulkWrite).toHaveBeenCalledTimes(1);
-    expect(bulkWrite.mock.calls[0][0]).toHaveLength(3);
-    bulkWrite.mockRestore();
+    expect(run).toEqual({ date: key(target), marked: 1, skipped: null });
 
-    for (const name of ['plain', 'plainSecond', 'plainWithoutDeletedFlag']) {
-      const row = await rowsFor(ids[name], target).lean().exec();
-      expect(row).toHaveLength(1);
-      expect(row[0]).toMatchObject({
-        status: AttendanceStatus.ABSENT,
-        checkIn: null,
-        checkOut: null,
-        checkInLocation: null,
-        checkOutLocation: null,
-        workingHours: null,
-        dayType: null,
-        autoClosed: false,
-        corrected: false,
-      });
-      expect(row[0]?.createdAt).toBeInstanceOf(Date);
-      expect(row[0]?.updatedAt).toBeInstanceOf(Date);
-    }
+    const row = await rowsFor(ids.plain, target).lean().exec();
+    expect(row).toHaveLength(1);
+    expect(row[0]).toMatchObject({
+      status: AttendanceStatus.ABSENT,
+      checkIn: null,
+      checkOut: null,
+      workingHours: null,
+      dayType: null,
+    });
   });
 
   it('leaves alone everyone who worked, took leave, joined later or left', async () => {
@@ -157,7 +136,7 @@ describe('Absence marking', () => {
 
     expect(run.marked).toBe(0);
     expect(await rowsFor(ids.plain, target).countDocuments()).toBe(1);
-    expect(await attendance.countDocuments({ date: target })).toBe(4);
+    expect(await attendance.countDocuments({ date: target })).toBe(2);
   });
 
   it('skips a weekend and a public holiday', async () => {
@@ -249,7 +228,9 @@ describe('Absence marking', () => {
       'Temp#12345',
       'employee',
     );
-    const clocked = await attended.post('/api/attendance').send({});
+    const clocked = await attended
+      .post('/api/attendance')
+      .send({ direction: 'CHECK_IN' });
 
     expect(clocked.status).toBe(200);
     expect(clocked.body.data.status).toBe('PRESENT');

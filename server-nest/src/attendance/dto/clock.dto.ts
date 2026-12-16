@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
@@ -8,6 +9,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { ClockDirection } from '../../common/enums/clock-direction.enum.js';
 
 export class LocationSampleDto {
   @ApiProperty({ minimum: -90, maximum: 90 })
@@ -39,6 +41,13 @@ export class LocationSampleDto {
 }
 
 export class ClockDto {
+  @ApiProperty({
+    enum: ClockDirection,
+    description: 'The button the employee pressed',
+  })
+  @IsEnum(ClockDirection)
+  direction!: ClockDirection;
+
   @ApiPropertyOptional({ type: LocationSampleDto })
   @IsOptional()
   @ValidateNested()

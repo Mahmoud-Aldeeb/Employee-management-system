@@ -78,7 +78,10 @@ describe('Dashboard', () => {
       status: LeaveStatus.APPROVED,
     });
 
-    expect((await sara.post('/api/attendance')).status).toBe(200);
+    expect(
+      (await sara.post('/api/attendance').send({ direction: 'CHECK_IN' }))
+        .status,
+    ).toBe(200);
     const request = await sara.post('/api/leave').send({
       type: 'ANNUAL',
       startDate: SARA_LEAVE.start,

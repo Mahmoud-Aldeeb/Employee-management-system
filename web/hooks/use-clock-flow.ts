@@ -3,6 +3,7 @@ import { useAttendancePolicy, useClockInOut } from "@/hooks/use-attendance";
 import { describeClockError, type ClockProblem } from "@/lib/clock-problems";
 import { getErrorCode } from "@/lib/errors";
 import { requestPosition, type DeviceLocation } from "@/lib/geolocation";
+import type { ClockDirection } from "@/types";
 
 export type ClockPhase = "idle" | "locating" | "submitting";
 
@@ -22,17 +23,19 @@ export function useClockFlow(checkedIn: boolean) {
   const [phase, setPhase] = useState<ClockPhase>("idle");
   const [problem, setProblem] = useState<ClockProblem | null>(null);
   const locationRequired = policy.data?.locationRequired ?? false;
+  // The button says which way the day goes, so a lost answer cannot flip it.
+  const direction: ClockDirection = checkedIn ? "CHECK_OUT" : "CHECK_IN";
 
   const submit = async (location?: DeviceLocation) => {
     try {
-      await clock.mutateAsync(location);
+      await clock.mutateAsync({ direction, location });
     } catch (error) {
       if (location || getErrorCode(error) !== "LOCATION_REQUIRED") throw error;
 
       setPhase("locating");
       const found = await requestPosition();
       setPhase("submitting");
-      await clock.mutateAsync(found);
+      await clock.mutateAsync({ direction, location: found });
     }
   };
 

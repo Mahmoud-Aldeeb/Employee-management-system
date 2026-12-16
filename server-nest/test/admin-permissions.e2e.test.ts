@@ -251,7 +251,9 @@ describe('Admin permissions', () => {
     const profile = await limited.get('/api/profile');
     expect(profile.body.firstName).toBe('Tarek');
 
-    const checkIn = await limited.post('/api/attendance');
+    const checkIn = await limited
+      .post('/api/attendance')
+      .send({ direction: 'CHECK_IN' });
     expect(checkIn.status).toBe(200);
     expect(checkIn.body.type).toBe('CHECK_IN');
 
