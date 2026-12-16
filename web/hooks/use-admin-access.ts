@@ -54,6 +54,17 @@ export function useLinkAdminEmployee() {
   });
 }
 
+export function useRevokeAdminAccess() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id }: { id: string }) => {
+      await api.delete(`/admin-access/admins/${id}`);
+    },
+    onSuccess: () => invalidateAppData(queryClient),
+  });
+}
+
 export function useGrantAdminAccess() {
   const queryClient = useQueryClient();
 

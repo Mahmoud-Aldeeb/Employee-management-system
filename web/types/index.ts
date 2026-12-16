@@ -522,6 +522,10 @@ export type AuditAction =
   | "WORKPLACE_UPDATED"
   | "WORKPLACE_DELETED"
   | "COMPANY_SETTINGS_UPDATED"
+  | "ADMIN_ACCESS_GRANTED"
+  | "ADMIN_ACCESS_REVOKED"
+  | "ADMIN_PERMISSIONS_CHANGED"
+  | "ADMIN_EMPLOYEE_LINK_CHANGED"
   | "HOLIDAY_CREATED"
   | "HOLIDAY_UPDATED"
   | "HOLIDAY_DELETED";
@@ -608,3 +612,4 @@ export interface EmployeeDocument {
   createdAt: string;
   downloadUrl: string;
 }
+
