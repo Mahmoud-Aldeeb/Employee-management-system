@@ -769,13 +769,15 @@ function settleApprovals(
 function preStateFor(type: CorrectionType, day: Date): DayRecord | null {
   if (type === CorrectionType.MISSING_CHECK_OUT) {
     const checkIn = cairoInstant(day, '08:50');
+    const checkOut = cairoInstant(day, DEFAULT_COMPANY_SETTINGS.workdayEnd);
+    const hours = hoursBetween(checkIn, checkOut);
 
     return {
       checkIn,
-      checkOut: new Date(checkIn.getTime() + 4 * HOUR_MS),
-      status: AttendanceStatus.LATE,
-      workingHours: 4,
-      dayType: DayType.HALF_DAY,
+      checkOut,
+      status: statusFor(checkIn),
+      workingHours: hours,
+      dayType: dayTypeFor(hours),
       autoClosed: true,
     };
   }
