@@ -1,9 +1,19 @@
+import { getModelToken } from '@nestjs/mongoose';
+import type { Model } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { DEMO_EMAIL_PATTERN } from '../src/demo/demo.constants.js';
+import { DemoService } from '../src/demo/demo.service.js';
+import { User } from '../src/users/schemas/user.schema.js';
 import { createTestContext } from './utils/test-app.js';
 
 describe('Demo mode (disabled)', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
+
+  const demoUsers = () =>
+    ctx.app
+      .get<Model<User>>(getModelToken(User.name))
+      .countDocuments({ email: DEMO_EMAIL_PATTERN });
 
   beforeAll(async () => {
     ctx = await createTestContext({ demoMode: false });
@@ -26,5 +36,13 @@ describe('Demo mode (disabled)', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('Demo mode is disabled');
+  });
+
+  it('refuses to seed or reset the demo data and writes no demo rows', async () => {
+    const demo = ctx.app.get(DemoService);
+
+    await expect(demo.ensureSeeded()).rejects.toThrow('Demo mode is disabled');
+    await expect(demo.reset()).rejects.toThrow('Demo mode is disabled');
+    expect(await demoUsers()).toBe(0);
   });
 });

@@ -149,7 +149,6 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 | server-nest | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                    | Seed script and admin reminders                                                                                                                   |
 | server-nest | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Background jobs                                                                                                                                   |
 | web         | `API_URL`                                                          | NestJS API origin used by the `/api` rewrite                                                                                                      |
-| server-nest | DEMO_MODE                                                          | Enables the demo accounts, nightly demo reset and disables outgoing email.                                                                        |
 | server-nest | `DEMO_MODE`                                                        | Enables the demo accounts and the nightly demo reset, and turns off reminder emails; account emails (invitations, password resets) are still sent |
 
 ## Audit log

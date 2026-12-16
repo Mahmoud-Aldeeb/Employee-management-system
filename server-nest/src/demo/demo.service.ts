@@ -35,11 +35,13 @@ export class DemoService {
   }
 
   async ensureSeeded() {
+    this.assertEnabled();
     const admin = await this.users.findByEmail(DEMO_ADMIN_EMAIL);
     if (!admin) await this.reset();
   }
 
   async reset() {
+    this.assertEnabled();
     const passwordHash = await bcrypt.hash(randomUUID(), 10);
     const dataset = buildDemoDataset({ now: new Date(), passwordHash });
     const session = await this.connection.startSession();
@@ -64,5 +66,14 @@ export class DemoService {
       throw new ServiceUnavailableException('Demo data is not available');
 
     return identityOf(user);
+  }
+
+  /**
+   * Demo rows are only ever written from here, so the flag is checked here too:
+   * a caller's own check would leave the next caller free to wipe a real database.
+   */
+  private assertEnabled() {
+    if (!this.isEnabled())
+      throw new ServiceUnavailableException('Demo mode is disabled');
   }
 }
