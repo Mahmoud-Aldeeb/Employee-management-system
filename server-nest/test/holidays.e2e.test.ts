@@ -49,6 +49,33 @@ function workingDayBack(days: number) {
   return cursor;
 }
 
+/** The working day before a given one. */
+function previousWorkingDay(day: Date) {
+  const cursor = new Date(day.getTime() - DAY_MS);
+  while ([5, 6].includes(cursor.getUTCDay())) {
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return cursor;
+}
+
+/** The working day after a given one. */
+function nextWorkingDay(day: Date) {
+  const cursor = new Date(day.getTime() + DAY_MS);
+  while ([5, 6].includes(cursor.getUTCDay())) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return cursor;
+}
+
+/** Whether a `span`-day window starting at a day touches a holiday month-day. */
+function coversHoliday(day: Date, span: number, taken: Set<string>) {
+  for (let offset = 0; offset < span; offset += 1) {
+    const at = new Date(day.getTime() + offset * DAY_MS);
+    if (taken.has(key(at).slice(5))) return true;
+  }
+  return false;
+}
+
 /** Working days in a closed range, weekends and the given day off skipped. */
 function workingDaysBetween(start: Date, end: Date, off: string) {
   let total = 0;
@@ -70,6 +97,35 @@ describe('Holidays', () => {
   let staff: Awaited<ReturnType<typeof ctx.login>>;
   let staffId: string;
   let offsiteId: string;
+
+  /**
+   * The `MM-DD` of every holiday the company has, repeating or not. A day a
+   * test picks must never fall on one: a holiday that repeats every year makes
+   * the day the test computed a duplicate, and the run then fails on that date
+   * alone. Picking the day from the holidays the test itself created keeps it
+   * deterministic whatever day it runs on.
+   */
+  const holidayMonthDays = async () => {
+    const res = await owner.get('/api/holidays');
+    const holidays = res.body as Array<{ date: string }>;
+    return new Set(holidays.map((holiday) => holiday.date.slice(5)));
+  };
+
+  /** The nth working day before today whose whole `span`-day window is free. */
+  const freeDayBack = async (days: number, span = 1) => {
+    const taken = await holidayMonthDays();
+    let day = workingDayBack(days);
+    while (coversHoliday(day, span, taken)) day = previousWorkingDay(day);
+    return day;
+  };
+
+  /** The nth working day ahead whose whole `span`-day window is free. */
+  const freeDayAhead = async (days: number, span = 1) => {
+    const taken = await holidayMonthDays();
+    let day = workingDayAhead(days);
+    while (coversHoliday(day, span, taken)) day = nextWorkingDay(day);
+    return day;
+  };
 
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -223,7 +279,7 @@ describe('Holidays', () => {
   });
 
   it('counts leave days around a holiday', async () => {
-    const start = workingDayAhead(3);
+    const start = await freeDayAhead(3, 5);
     const end = new Date(start.getTime() + 2 * DAY_MS);
     while ([5, 6].includes(end.getUTCDay())) {
       end.setUTCDate(end.getUTCDate() + 1);
@@ -249,7 +305,7 @@ describe('Holidays', () => {
   });
 
   it('refuses a leave that covers only holidays', async () => {
-    const day = workingDayAhead(20);
+    const day = await freeDayAhead(20);
     const holiday = await owner
       .post('/api/holidays')
       .send(body({ name: 'Another day off', date: key(day) }));
@@ -267,7 +323,7 @@ describe('Holidays', () => {
   });
 
   it('refuses an attendance correction on a holiday', async () => {
-    const day = workingDayBack(10);
+    const day = await freeDayBack(10);
     const holiday = await owner
       .post('/api/holidays')
       .send(body({ name: 'Correction day off', date: key(day) }));
@@ -289,7 +345,7 @@ describe('Holidays', () => {
     const attendance = ctx.app.get<Model<Attendance>>(
       getModelToken(Attendance.name),
     );
-    const day = workingDayBack(7);
+    const day = await freeDayBack(7);
 
     await attendance.create({
       employeeId: new mongoose.Types.ObjectId(staffId),
