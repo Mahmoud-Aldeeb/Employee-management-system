@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { AnyBulkWriteOperation, Model } from 'mongoose';
 import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
 import { AttendanceStatus } from '../../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
@@ -59,7 +59,7 @@ export class AbsenceService {
     const [employees, records, leaves, realRules, demoRules] =
       await Promise.all([
         this.employeeModel
-          .find({ isDeleted: false })
+          .find({ isDeleted: { $ne: true } })
           .select('email employmentStatus joinDate isDeleted')
           .lean()
           .exec(),
@@ -86,6 +86,7 @@ export class AbsenceService {
     );
     const onLeave = new Set(leaves.map((leave) => String(leave.employeeId)));
 
+    const writes: AnyBulkWriteOperation<Attendance>[] = [];
     let marked = 0;
     const skipped = new Set<AbsenceReason>();
 
@@ -112,7 +113,48 @@ export class AbsenceService {
         continue;
       }
 
-      if (await this.writeAbsence(String(employee._id), target)) marked += 1;
+      writes.push({
+        updateOne: {
+          filter: { employeeId: String(employee._id), date: target },
+          update: {
+            $setOnInsert: {
+              employeeId: String(employee._id),
+              date: target,
+              checkIn: null,
+              checkOut: null,
+              status: AttendanceStatus.ABSENT,
+              workingHours: null,
+              dayType: null,
+              autoClosed: false,
+              corrected: false,
+            },
+          },
+          upsert: true,
+        },
+      });
+    }
+
+    if (writes.length > 0) {
+      try {
+        const result = await this.attendanceModel.bulkWrite(writes, {
+          ordered: false,
+        });
+        marked = result.upsertedCount;
+      } catch (error) {
+        const bulkError = error as {
+          writeErrors?: unknown[];
+          result?: { upsertedCount?: number };
+        };
+        if (
+          !Array.isArray(bulkError.writeErrors) ||
+          bulkError.writeErrors.length === 0 ||
+          !bulkError.writeErrors.every(isDuplicateKeyError) ||
+          bulkError.result == null
+        ) {
+          throw error;
+        }
+        marked = bulkError.result.upsertedCount ?? 0;
+      }
     }
 
     if (marked > 0) {
@@ -123,35 +165,6 @@ export class AbsenceService {
     const only = marked === 0 && skipped.size === 1 ? [...skipped][0] : null;
 
     return { date: dayKey(target), marked, skipped: only };
-  }
-
-  /** Writes one absence, unless that employee already has a row for the day. */
-  private async writeAbsence(employeeId: string, day: Date) {
-    try {
-      const result = await this.attendanceModel.updateOne(
-        { employeeId, date: day },
-        {
-          $setOnInsert: {
-            employeeId,
-            date: day,
-            checkIn: null,
-            checkOut: null,
-            status: AttendanceStatus.ABSENT,
-            workingHours: null,
-            dayType: null,
-            autoClosed: false,
-            corrected: false,
-          },
-        },
-        { upsert: true },
-      );
-
-      return result.upsertedCount > 0;
-    } catch (error) {
-      // Another instance wrote the row first: the day is recorded either way.
-      if (isDuplicateKeyError(error)) return false;
-      throw error;
-    }
   }
 
   private async rulesFor(isDemo: boolean): Promise<WorkingDayRules> {
