@@ -17,6 +17,20 @@ export interface InngestEvent {
   data: Record<string, unknown>;
 }
 
+/** The steps a test runs at once instead of waiting for Inngest to resume it. */
+export interface TestStep {
+  run<T>(id: string, fn: () => Promise<T>): Promise<T>;
+  sleep(id: string, duration: string): Promise<void>;
+}
+
+export interface TestFunction {
+  id: string;
+  handler: (input: {
+    event: { data: Record<string, unknown> };
+    step: TestStep;
+  }) => Promise<unknown>;
+}
+
 export interface SentMail {
   to: string;
   subject: string;
@@ -43,8 +57,18 @@ export async function createTestContext(options: TestContextOptions = {}) {
   const { AppModule } = await import('../../src/app.module.js');
 
   const events: InngestEvent[] = [];
+  const functions: TestFunction[] = [];
   const fakeInngest = {
-    client: {},
+    client: {
+      createFunction: (
+        opts: { id: string },
+        handler: TestFunction['handler'],
+      ) => {
+        const registered = { id: opts.id, handler };
+        functions.push(registered);
+        return registered;
+      },
+    },
     send: async (name: string, data: Record<string, unknown>) => {
       events.push({ name, data });
     },
@@ -117,5 +141,5 @@ export async function createTestContext(options: TestContextOptions = {}) {
     await mongod.stop();
   }
 
-  return { app, server, events, mails, createUser, login, close };
+  return { app, server, events, functions, mails, createUser, login, close };
 }

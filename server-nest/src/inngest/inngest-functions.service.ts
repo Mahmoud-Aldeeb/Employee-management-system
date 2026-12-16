@@ -2,11 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { AbsenceService } from '../attendance/absence/absence.service.js';
+import { dayTypeFor, hoursBetween } from '../attendance/attendance-rules.js';
+import { cairoInstant } from '../attendance/corrections/correction-rules.js';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
 import { lateAfterMinutes } from '../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
-import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
-import { DayType } from '../common/enums/day-type.enum.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import {
@@ -116,12 +116,25 @@ export class InngestFunctionsService {
           if (!attendance || attendance.checkOut || !attendance.checkIn)
             return false;
 
-          attendance.checkOut = new Date(
-            attendance.checkIn.getTime() + 4 * HOUR_MS,
-          );
-          attendance.workingHours = 4;
-          attendance.dayType = DayType.HALF_DAY;
-          attendance.status = AttendanceStatus.LATE;
+          const employee = await this.employeeModel
+            .findById(employeeId)
+            .select('email')
+            .lean()
+            .exec();
+          if (!employee) return false;
+
+          const { workdayEnd } = await this.settings.forEmail(employee.email);
+          const checkOut = cairoInstant(attendance.date, workdayEnd);
+          // A check-in at or after the workday end leaves no check-out to
+          // write, so the day stays open for the employee to correct.
+          if (checkOut.getTime() <= attendance.checkIn.getTime()) return false;
+
+          const workingHours = hoursBetween(attendance.checkIn, checkOut);
+          attendance.checkOut = checkOut;
+          attendance.workingHours = workingHours;
+          attendance.dayType = dayTypeFor(workingHours);
+          // The status stays the one the check-in set, as a manual check-out
+          // leaves it.
           attendance.autoClosed = true;
           await attendance.save();
           return true;

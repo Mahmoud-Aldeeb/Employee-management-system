@@ -127,7 +127,7 @@ export function autoCheckOutContent(): NotificationContent {
     type: NotificationType.AUTO_CHECK_OUT,
     title: 'Automatic check-out',
     message:
-      'You did not check out, so your day was closed automatically at 4 hours.',
+      'You did not check out, so your day was closed automatically at the end of the workday.',
     link: '/attendance',
   };
 }
