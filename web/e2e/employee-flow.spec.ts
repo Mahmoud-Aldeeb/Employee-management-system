@@ -180,7 +180,7 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
     await dialog.getByLabel("Basic Salary").fill("5000");
     await dialog.getByLabel("Allowances").fill("500");
     await dialog.getByLabel("Deductions").fill("200");
-    await expect(dialog.getByText("$5,300")).toBeVisible();
+    await expect(dialog.getByText("EGP 5,300.00")).toBeVisible();
     await dialog.getByRole("button", { name: "Generate" }).click();
     return dialog;
   };
@@ -189,7 +189,7 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
   await expect(first).toBeHidden();
   await expect(
     page.getByRole("row").filter({ hasText: periodLabel(period) }),
-  ).toContainText("$5,300");
+  ).toContainText("EGP 5,300.00");
 
   const second = await generate();
   await expect(page.getByText("already exists")).toBeVisible();
@@ -234,7 +234,7 @@ test("the admin raises the salary and sara sees it on her dashboard", async () =
 
   await saraSession.page.goto("/dashboard");
   await expect(saraSession.page.getByText("Current Salary")).toBeVisible();
-  await expect(saraSession.page.getByText("$6,300")).toBeVisible();
+  await expect(saraSession.page.getByText("EGP 6,300.00")).toBeVisible();
 });
 
 test("settings: sara updates her bio", async () => {
