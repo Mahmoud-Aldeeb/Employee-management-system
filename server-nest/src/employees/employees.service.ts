@@ -248,14 +248,14 @@ export class EmployeesService {
     return this.employeeModel.findOne({ _id: user.employeeId }).exec();
   }
 
-  accessSummaries(userIds: string[], employeeIds: string[]) {
+  accessSummaries(userIds: string[], employeeIds: string[], actor: JwtPayload) {
     const clauses = [];
     if (userIds.length > 0) clauses.push({ userId: { $in: userIds } });
     if (employeeIds.length > 0) clauses.push({ _id: { $in: employeeIds } });
     if (clauses.length === 0) return Promise.resolve([]);
 
     return this.employeeModel
-      .find({ $or: clauses })
+      .find(allOf({ email: demoScope(actor.email).email }, { $or: clauses }))
       .select('userId firstName lastName position department isDeleted')
       .lean()
       .exec();
@@ -263,6 +263,16 @@ export class EmployeesService {
 
   findById(id: string) {
     return this.employeeModel.findById(id).exec();
+  }
+
+  /**
+   * One employee record, only when it belongs to the viewer's company: an id
+   * from the other company is not found.
+   */
+  findInScope(id: string, viewerEmail: string) {
+    return this.employeeModel
+      .findOne({ _id: id, email: demoScope(viewerEmail).email })
+      .exec();
   }
 
   async findActiveIdsByDepartment(department: string) {
