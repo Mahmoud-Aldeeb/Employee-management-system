@@ -194,7 +194,7 @@ See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/R
 - Attendance correction requests with manager approval
 - Bulk monthly payroll run
 - Public holidays excluded from leave: a company holiday is never a working day and never consumes leave
-- Company settings: work start time, late grace, weekend days and departments
+- Company settings: work start time, late grace, weekend days, departments and the currency every amount is written in
 - Employee document upload by admins
 - Payslip PDF download and print
 - Excel export for payroll and payslips
