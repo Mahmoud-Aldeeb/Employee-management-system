@@ -21,6 +21,7 @@ interface LeaveHistoryProps {
     leave: LeaveApplication,
     status: 'APPROVED' | 'REJECTED',
   ) => void;
+  onDecide?: (leave: LeaveApplication, status: 'APPROVED' | 'REJECTED') => void;
 }
 
 export default function LeaveHistory({
@@ -29,6 +30,7 @@ export default function LeaveHistory({
   onTrack,
   onCancel,
   onDecideCancellation,
+  onDecide,
 }: LeaveHistoryProps) {
   return (
     <div className="card overflow-hidden">
@@ -57,6 +59,9 @@ export default function LeaveHistory({
               leaves.map((leave) => {
                 const detail = statusDetail(leave);
                 const cancelling = cancellationDetail(leave);
+                const name = leave.employee
+                  ? `${leave.employee.firstName} ${leave.employee.lastName}`
+                  : 'this employee';
 
                 return (
                   <tr key={leave._id}>
@@ -128,6 +133,26 @@ export default function LeaveHistory({
                           >
                             Cancel leave
                           </button>
+                        )}
+                        {isAdmin && leave.status === 'PENDING' && onDecide && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Approve leave for ${name}`}
+                              onClick={() => onDecide(leave, 'APPROVED')}
+                              className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
+                            >
+                              <CheckIcon className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Reject leave for ${name}`}
+                              onClick={() => onDecide(leave, 'REJECTED')}
+                              className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
+                            >
+                              <XIcon className="size-4" />
+                            </button>
+                          </>
                         )}
                         {isAdmin && leave.canDecideCancellation && onDecideCancellation && (
                           <>

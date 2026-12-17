@@ -78,14 +78,72 @@ function serveAll(seen: URLSearchParams[] = []) {
 }
 
 describe('CorrectionsAdminView', () => {
-  it('lists every request with who it is waiting for and no decision buttons', async () => {
+  it('lists every request with who it is waiting for and a decision on the pending ones', async () => {
     server.use(serveAll());
     renderWithClient(<CorrectionsAdminView />);
 
     expect(await screen.findByText('Reem Shawky')).toBeInTheDocument();
     expect(screen.getByText('Waiting for Salma Farouk')).toBeInTheDocument();
     expect(screen.getByText('Salma Farouk')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Approve|Reject/ })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Approve correction for Reem Shawky' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Approve correction for Salma Farouk' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('lets an admin approve a correction the manager has not answered', async () => {
+    const user = userEvent.setup();
+    let rows = [pending, approved];
+    server.use(
+      http.get('/api/attendance/corrections/all', () =>
+        HttpResponse.json({ data: rows }),
+      ),
+      http.patch('/api/attendance/corrections/c1', () => {
+        rows = [{ ...pending, status: 'APPROVED' }, approved];
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    renderWithClient(<CorrectionsAdminView />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Approve correction for Reem Shawky' }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Approve correction for Reem Shawky' }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it('asks for a reason before an admin rejects a correction', async () => {
+    const user = userEvent.setup();
+    server.use(serveAll());
+    renderWithClient(<CorrectionsAdminView />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Reject correction for Reem Shawky' }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Reject request' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reject request' }));
+    expect(await within(dialog).findByText('Please give a reason')).toBeInTheDocument();
+  });
+
+  it('asks the API only for requests that have waited long enough', async () => {
+    const user = userEvent.setup();
+    const seen: URLSearchParams[] = [];
+    server.use(serveAll(seen));
+    renderWithClient(<CorrectionsAdminView />);
+
+    await user.selectOptions(
+      await screen.findByLabelText('Filter by how long a request has waited'),
+      '7',
+    );
+
+    await waitFor(() => expect(seen.at(-1)?.get('waitingDays')).toBe('7'));
   });
 
   it('filters by status through the API', async () => {

@@ -97,7 +97,7 @@ test.describe("attendance corrections", () => {
     await expect(row).toContainText("Waiting for Khaled Mansour");
   });
 
-  test("the admin sees every request without decision buttons", async ({
+  test("the admin sees every request and can decide the pending ones", async ({
     page,
   }) => {
     await page.goto("/login");
@@ -113,8 +113,15 @@ test.describe("attendance corrections", () => {
     await expect(
       page.getByRole("row").filter({ hasText: /^Dalia Nasser/ }),
     ).toContainText("APPROVED");
+
+    const pending = page.getByRole("row").filter({ hasText: "PENDING" }).first();
     await expect(
-      page.getByRole("button", { name: /Approve|Reject/ }),
+      pending.getByRole("button", { name: /Approve correction for/ }),
+    ).toBeVisible();
+
+    const decided = page.getByRole("row").filter({ hasText: /^Dalia Nasser/ });
+    await expect(
+      decided.getByRole("button", { name: /Approve correction|Reject correction/ }),
     ).toHaveCount(0);
   });
 });

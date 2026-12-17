@@ -31,13 +31,16 @@ export interface CancellationInput {
   reason?: string;
 }
 
-export function useLeaveList(search: string) {
+export function useLeaveList(search: string, waitingDays = 0) {
   const term = search.trim();
 
   return useInfiniteList<LeaveApplication, { employee?: Employee }>({
     queryKey: LEAVES_KEY,
     path: "/leave",
-    params: term ? { search: term } : undefined,
+    params: {
+      ...(term ? { search: term } : {}),
+      ...(waitingDays > 0 ? { waitingDays } : {}),
+    },
   });
 }
 

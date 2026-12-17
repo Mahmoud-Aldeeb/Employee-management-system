@@ -178,7 +178,7 @@ describe('CorrectionModal', () => {
             { name: 'Mona Hassan', position: 'Lead' },
             { name: 'Dalia Nasser', position: 'Head' },
           ],
-          automatic: false,
+          needsAdmin: false,
         }),
       ),
     );
@@ -187,19 +187,23 @@ describe('CorrectionModal', () => {
     expect(await screen.findByText('Mona Hassan will review this request.')).toBeInTheDocument();
   });
 
-  it('says the correction was applied when nobody has to approve it', async () => {
+  it('says an administrator will review the correction when nobody sits above the employee', async () => {
     const user = userEvent.setup();
-    server.use(serveCreate([], 'APPROVED'));
+    server.use(serveCreate([], 'PENDING'));
     renderModal();
 
     expect(
-      await screen.findByText('You have no manager, so the correction is applied right away.'),
+      await screen.findByText('You have no manager, so an administrator will review this request.'),
     ).toBeInTheDocument();
     setTime('Left at', '17:30');
     await user.type(screen.getByLabelText('Reason'), 'Left late');
     await user.click(screen.getByRole('button', { name: 'Send request' }));
 
-    expect(await screen.findByText('Correction applied')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Correction requested', undefined, {
+        timeout: 5000,
+      }),
+    ).toBeInTheDocument();
   });
 
   it('keeps the dialog open and shows the server message when it refuses', async () => {

@@ -139,8 +139,8 @@ export function describeRoute(preview: ApproverPreview) {
   if (preview.data.length > 0) {
     return `Your request will be reviewed by ${joinNames(preview.data.map((approver) => approver.name))}.`;
   }
-  if (preview.automatic) {
-    return "You have no manager, so your request is approved right away.";
+  if (preview.needsAdmin) {
+    return "You have no manager, so an administrator will review your request.";
   }
   return "Your manager is not available right now. Ask an admin to update your reporting line.";
 }

@@ -92,7 +92,7 @@ export const defaultHandlers = [
   employeeDirectory(),
   myCorrections(),
   correctionApprovals(),
-  leaveApprovers({ data: [], automatic: true }),
+  leaveApprovers({ data: [], needsAdmin: true }),
   unreadCount(0),
   demoStatus(false),
   attendancePolicy({ locationRequired: false, workplaces: [] }),

@@ -116,17 +116,17 @@ describe('describeRoute', () => {
           { name: 'Mona Hassan', position: 'Lead' },
           { name: 'Dalia Nasser', position: 'Head' },
         ],
-        automatic: false,
+        needsAdmin: false,
       }),
     ).toBe('Your request will be reviewed by Mona Hassan, then Dalia Nasser.');
     expect(joinNames(['A'])).toBe('A');
   });
 
-  it('explains an automatic approval and an unavailable manager', () => {
-    expect(describeRoute({ data: [], automatic: true })).toBe(
-      'You have no manager, so your request is approved right away.',
+  it('explains an admin review and an unavailable manager', () => {
+    expect(describeRoute({ data: [], needsAdmin: true })).toBe(
+      'You have no manager, so an administrator will review your request.',
     );
-    expect(describeRoute({ data: [], automatic: false })).toContain('not available');
+    expect(describeRoute({ data: [], needsAdmin: false })).toContain('not available');
   });
 });
 

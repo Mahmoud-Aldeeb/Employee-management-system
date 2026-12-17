@@ -72,6 +72,29 @@ describe('LeaveHistory', () => {
     expect(screen.getByText('Rejected by Mona Hassan')).toBeInTheDocument();
   });
 
+  it('gives an admin a decision on a pending request', async () => {
+    const user = userEvent.setup();
+    const onDecide = vi.fn();
+    render(
+      <LeaveHistory
+        leaves={[leave]}
+        isAdmin
+        onTrack={vi.fn()}
+        onDecide={onDecide}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Approve leave for Sara Ali' }),
+    );
+    expect(onDecide).toHaveBeenCalledWith(leave, 'APPROVED');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Reject leave for Sara Ali' }),
+    );
+    expect(onDecide).toHaveBeenCalledWith(leave, 'REJECTED');
+  });
+
   it('opens the tracking of the chosen request', async () => {
     const user = userEvent.setup();
     const onTrack = vi.fn();

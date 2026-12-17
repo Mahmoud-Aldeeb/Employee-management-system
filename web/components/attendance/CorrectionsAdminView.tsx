@@ -1,27 +1,65 @@
 'use client';
 
 import { format } from 'date-fns';
-import { SearchIcon } from 'lucide-react';
+import { CheckIcon, Loader2Icon, SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import RejectReasonModal from '@/components/leave/RejectReasonModal';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
-import { useAllCorrections } from '@/hooks/use-corrections';
+import {
+  useAllCorrections,
+  useDecideCorrection,
+} from '@/hooks/use-corrections';
 import { useDebounce } from '@/hooks/use-debounce';
 import { LEAVE_STATUS_BADGE, statusDetail } from '@/lib/approvals';
 import { CORRECTION_TYPE_LABELS, describeProposal } from '@/lib/corrections';
 import { dayFromKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
-import type { LeaveStatus } from '@/types';
+import type { CorrectionOverview, LeaveStatus } from '@/types';
 import CorrectionTrackingModal, { type TrackedCorrection } from './CorrectionTrackingModal';
 
 export default function CorrectionsAdminView() {
   const [status, setStatus] = useState<LeaveStatus | ''>('');
   const [search, setSearch] = useState('');
+  const [waitingDays, setWaitingDays] = useState(0);
   const [tracking, setTracking] = useState<TrackedCorrection | null>(null);
+  const [rejecting, setRejecting] = useState<CorrectionOverview | null>(null);
   const debouncedSearch = useDebounce(search, 400);
-  const list = useAllCorrections({ status, search: debouncedSearch });
+  const list = useAllCorrections({
+    status,
+    search: debouncedSearch,
+    waitingDays,
+  });
+  const decide = useDecideCorrection();
   const failed = list.isError && !list.data;
+  const processingId = decide.isPending ? decide.variables?.id : undefined;
+
+  const approve = async (correction: CorrectionOverview) => {
+    try {
+      await decide.mutateAsync({ id: correction.id, status: 'APPROVED' });
+      toast.success('Correction approved');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
+  const reject = async (note: string) => {
+    if (!rejecting) return false;
+
+    try {
+      await decide.mutateAsync({
+        id: rejecting.id,
+        status: 'REJECTED',
+        note,
+      });
+      toast.success('Correction rejected');
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return false;
+    }
+  };
 
   useEffect(() => {
     if (failed) toast.error(getErrorMessage(list.error, 'Failed to load corrections'));
@@ -33,7 +71,7 @@ export default function CorrectionsAdminView() {
         <div>
           <h1 className="page-title">Attendance Corrections</h1>
           <p className="page-subtitle">
-            Every correction request and where it stands. Managers make the decisions.
+            Every correction request and where it stands. Managers decide; you can step in when one is away.
           </p>
         </div>
       </div>
@@ -61,6 +99,18 @@ export default function CorrectionsAdminView() {
           <option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option>
         </select>
+        <select
+          aria-label="Filter by how long a request has waited"
+          value={waitingDays}
+          onChange={(event) => setWaitingDays(Number(event.target.value))}
+          className="sm:w-56"
+        >
+          <option value={0}>Any waiting time</option>
+          <option value={2}>Waiting more than 2 days</option>
+          <option value={3}>Waiting more than 3 days</option>
+          <option value={7}>Waiting more than a week</option>
+          <option value={14}>Waiting more than 2 weeks</option>
+        </select>
       </div>
 
       {list.isPending ? (
@@ -81,8 +131,8 @@ export default function CorrectionsAdminView() {
                   <th className="hidden md:table-cell">What happened</th>
                   <th className="hidden md:table-cell">Requested</th>
                   <th>Status</th>
-                  <th>
-                    <span className="sr-only">Track</span>
+                  <th className="text-right">
+                    <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
@@ -121,14 +171,42 @@ export default function CorrectionsAdminView() {
                           </span>
                           {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
                         </td>
-                        <td className="text-right">
-                          <button
-                            type="button"
-                            onClick={() => setTracking({ correction, employeeName: name })}
-                            className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
-                          >
-                            Track
-                          </button>
+                        <td>
+                          <div className="flex items-center justify-end gap-2">
+                            {correction.status === 'PENDING' && (
+                              <>
+                                <button
+                                  type="button"
+                                  aria-label={`Approve correction for ${name}`}
+                                  disabled={processingId !== undefined}
+                                  onClick={() => approve(correction)}
+                                  className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                                >
+                                  {processingId === correction.id ? (
+                                    <Loader2Icon className="size-4 animate-spin" />
+                                  ) : (
+                                    <CheckIcon className="size-4" />
+                                  )}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Reject correction for ${name}`}
+                                  disabled={processingId !== undefined}
+                                  onClick={() => setRejecting(correction)}
+                                  className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
+                                >
+                                  <XIcon className="size-4" />
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setTracking({ correction, employeeName: name })}
+                              className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+                            >
+                              Track
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -152,6 +230,17 @@ export default function CorrectionsAdminView() {
       />
 
       <CorrectionTrackingModal tracked={tracking} onClose={() => setTracking(null)} />
+      <RejectReasonModal
+        open={rejecting !== null}
+        subtitle={
+          rejecting
+            ? `${rejecting.employee?.name ?? 'Employee'} · ${CORRECTION_TYPE_LABELS[rejecting.type]} · ${format(dayFromKey(rejecting.date), 'MMM dd, yyyy')}`
+            : undefined
+        }
+        pending={decide.isPending}
+        onSubmit={reject}
+        onClose={() => setRejecting(null)}
+      />
     </div>
   );
 }

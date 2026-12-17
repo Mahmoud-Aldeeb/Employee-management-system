@@ -111,12 +111,12 @@ describe('describing a correction', () => {
 
   it('names who reviews the request', () => {
     expect(
-      describeCorrectionRoute({ data: [{ name: 'Mona Hassan', position: 'Lead' }], automatic: false }),
+      describeCorrectionRoute({ data: [{ name: 'Mona Hassan', position: 'Lead' }], needsAdmin: false }),
     ).toBe('Mona Hassan will review this request.');
-    expect(describeCorrectionRoute({ data: [], automatic: true })).toBe(
-      'You have no manager, so the correction is applied right away.',
+    expect(describeCorrectionRoute({ data: [], needsAdmin: true })).toBe(
+      'You have no manager, so an administrator will review this request.',
     );
-    expect(describeCorrectionRoute({ data: [], automatic: false })).toContain('not available');
+    expect(describeCorrectionRoute({ data: [], needsAdmin: false })).toContain('not available');
   });
 });
 

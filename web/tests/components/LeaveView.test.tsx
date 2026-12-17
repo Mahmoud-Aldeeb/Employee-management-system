@@ -160,24 +160,21 @@ describe('LeaveView for employees without a team', () => {
 });
 
 describe('LeaveView for admins', () => {
-  it('is read only', async () => {
+  const adminLeave = {
+    ...ownLeave,
+    employee: {
+      _id: 'e1',
+      firstName: 'Sara',
+      lastName: 'Ali',
+      position: 'Designer',
+    },
+  };
+
+  it('shows every request and lets an admin decide the pending ones', async () => {
     server.use(
       signedIn(admin),
       http.get('/api/leave', () =>
-        HttpResponse.json({
-          success: true,
-          data: [
-            {
-              ...ownLeave,
-              employee: {
-                _id: 'e1',
-                firstName: 'Sara',
-                lastName: 'Ali',
-                position: 'Designer',
-              },
-            },
-          ],
-        }),
+        HttpResponse.json({ success: true, data: [adminLeave] }),
       ),
     );
     renderWithClient(<LeaveView />);
@@ -185,7 +182,76 @@ describe('LeaveView for admins', () => {
     expect(await screen.findByText('Sara Ali')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apply for Leave' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Approve|Reject/ })).not.toBeInTheDocument();
     expect(screen.getByText('Waiting for Khaled Mansour')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Approve leave for Sara Ali' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reject leave for Sara Ali' }),
+    ).toBeInTheDocument();
+  });
+
+  it('approves on the manager behalf and shows the new state', async () => {
+    const user = userEvent.setup();
+    let rows = [adminLeave];
+    server.use(
+      signedIn(admin),
+      http.get('/api/leave', () => HttpResponse.json({ success: true, data: rows })),
+      http.patch('/api/leave/l1', () => {
+        rows = [{ ...adminLeave, status: 'APPROVED' }];
+        return HttpResponse.json({ success: true });
+      }),
+    );
+    renderWithClient(<LeaveView />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Approve leave for Sara Ali' }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Approve leave for Sara Ali' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('APPROVED')).toBeInTheDocument();
+  });
+
+  it('asks for a reason before an admin rejects a request', async () => {
+    const user = userEvent.setup();
+    server.use(
+      signedIn(admin),
+      http.get('/api/leave', () =>
+        HttpResponse.json({ success: true, data: [adminLeave] }),
+      ),
+    );
+    renderWithClient(<LeaveView />);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Reject leave for Sara Ali' }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Reject request' });
+    await user.click(within(dialog).getByRole('button', { name: 'Reject request' }));
+    expect(await within(dialog).findByText('Please give a reason')).toBeInTheDocument();
+  });
+
+  it('asks the API only for requests that have waited long enough', async () => {
+    const user = userEvent.setup();
+    const seen: URLSearchParams[] = [];
+    server.use(
+      signedIn(admin),
+      http.get('/api/leave', ({ request }) => {
+        seen.push(new URL(request.url).searchParams);
+        return HttpResponse.json({ success: true, data: [adminLeave] });
+      }),
+    );
+    renderWithClient(<LeaveView />);
+
+    await user.selectOptions(
+      await screen.findByLabelText('Filter by how long a request has waited'),
+      '7',
+    );
+
+    await waitFor(() => expect(seen.at(-1)?.get('waitingDays')).toBe('7'));
   });
 });

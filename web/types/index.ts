@@ -236,7 +236,8 @@ export interface LeaveApprover {
 
 export interface ApproverPreview {
   data: LeaveApprover[];
-  automatic: boolean;
+  /** Nobody sits above the employee, so an admin reviews the request. */
+  needsAdmin: boolean;
 }
 
 /** One reason on a payslip, with the amount it took off. */
@@ -516,6 +517,8 @@ export type AuditAction =
   | "LEAVE_CANCELLED"
   | "LEAVE_CANCELLATION_REQUESTED"
   | "LEAVE_CANCELLATION_DECIDED"
+  | "CORRECTION_APPROVED"
+  | "CORRECTION_REJECTED"
   | "DOCUMENT_UPLOADED"
   | "DOCUMENT_DELETED"
   | "PAYSLIP_CREATED"

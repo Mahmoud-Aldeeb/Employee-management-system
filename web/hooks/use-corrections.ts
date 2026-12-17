@@ -37,9 +37,14 @@ export function useCorrectionApprovals(enabled = true) {
 export interface CorrectionFilters {
   status: LeaveStatus | "";
   search: string;
+  waitingDays?: number;
 }
 
-export function useAllCorrections({ status, search }: CorrectionFilters) {
+export function useAllCorrections({
+  status,
+  search,
+  waitingDays = 0,
+}: CorrectionFilters) {
   const term = search.trim();
 
   return useInfiniteList<CorrectionOverview>({
@@ -48,6 +53,7 @@ export function useAllCorrections({ status, search }: CorrectionFilters) {
     params: {
       ...(status ? { status } : {}),
       ...(term ? { search: term } : {}),
+      ...(waitingDays > 0 ? { waitingDays } : {}),
     },
   });
 }

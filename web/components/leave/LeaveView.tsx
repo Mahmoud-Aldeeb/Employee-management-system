@@ -10,6 +10,7 @@ import { useDebounce } from '@/hooks/use-debounce';
 import {
   useApprovals,
   useDecideCancellation,
+  useDecideLeave,
   useLeaveBalance,
   useLeaveList,
 } from '@/hooks/use-leaves';
@@ -36,14 +37,22 @@ export default function LeaveView() {
   const [rejectingCancellation, setRejectingCancellation] =
     useState<LeaveApplication | null>(null);
   const [search, setSearch] = useState('');
+  const [waitingDays, setWaitingDays] = useState(0);
+  const [rejectingLeave, setRejectingLeave] = useState<LeaveApplication | null>(
+    null,
+  );
   const debouncedSearch = useDebounce(search, 400);
   const { data: session } = useSession();
   const isAdmin = session?.role === 'ADMIN';
   const isEmployee = session?.role === 'EMPLOYEE';
-  const leaves = useLeaveList(isAdmin ? debouncedSearch : '');
+  const leaves = useLeaveList(
+    isAdmin ? debouncedSearch : '',
+    isAdmin ? waitingDays : 0,
+  );
   const { data: balance } = useLeaveBalance(isEmployee);
   const approvals = useApprovals(isEmployee);
   const decideCancellation = useDecideCancellation();
+  const decideLeave = useDecideLeave();
 
   useEffect(() => {
     if (leaves.isError && !leaves.data) {
@@ -68,6 +77,32 @@ export default function LeaveView() {
       toast.success('Cancellation approved');
     } catch (error) {
       toast.error(getErrorMessage(error));
+    }
+  };
+
+  const approveLeave = async (leave: LeaveApplication) => {
+    try {
+      await decideLeave.mutateAsync({ id: leave._id, status: 'APPROVED' });
+      toast.success('Leave approved');
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    }
+  };
+
+  const rejectLeave = async (note: string) => {
+    if (!rejectingLeave) return false;
+
+    try {
+      await decideLeave.mutateAsync({
+        id: rejectingLeave._id,
+        status: 'REJECTED',
+        note,
+      });
+      toast.success('Leave rejected');
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+      return false;
     }
   };
 
@@ -101,7 +136,7 @@ export default function LeaveView() {
           <h1 className="page-title">Leave Management</h1>
           <p className="page-subtitle">
             {isAdmin
-              ? 'Every leave request and where it stands. Managers make the decisions.'
+              ? 'Every leave request and where it stands. Managers decide; you can step in when one is away.'
               : 'Your leave history and requests'}
           </p>
         </div>
@@ -147,16 +182,30 @@ export default function LeaveView() {
       )}
 
       {isAdmin && (
-        <div className="relative mb-4 max-w-md">
-          <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="search"
-            aria-label="Search leave requests"
-            placeholder="Search by employee name..."
-            className="pl-10"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1 sm:max-w-md">
+            <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              aria-label="Search leave requests"
+              placeholder="Search by employee name..."
+              className="pl-10"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <select
+            aria-label="Filter by how long a request has waited"
+            value={waitingDays}
+            onChange={(event) => setWaitingDays(Number(event.target.value))}
+            className="sm:w-56"
+          >
+            <option value={0}>Any waiting time</option>
+            <option value={2}>Waiting more than 2 days</option>
+            <option value={3}>Waiting more than 3 days</option>
+            <option value={7}>Waiting more than a week</option>
+            <option value={14}>Waiting more than 2 weeks</option>
+          </select>
         </div>
       )}
 
@@ -176,6 +225,11 @@ export default function LeaveView() {
             isAdmin={isAdmin}
             onTrack={setTracking}
             onCancel={setCancelTarget}
+            onDecide={(leave, status) =>
+              status === 'APPROVED'
+                ? void approveLeave(leave)
+                : setRejectingLeave(leave)
+            }
             onDecideCancellation={(leave, status) =>
               status === 'APPROVED'
                 ? void approveCancellation(leave)
@@ -198,6 +252,21 @@ export default function LeaveView() {
       <ApplyLeaveModal open={modalOpen} onClose={() => setModalOpen(false)} />
       <LeaveTrackingModal leave={tracking} onClose={() => setTracking(null)} />
       <CancelLeaveModal target={cancelTarget} onClose={() => setCancelTarget(null)} />
+      <RejectReasonModal
+        open={rejectingLeave !== null}
+        subtitle={
+          rejectingLeave
+            ? `${rejectingLeave.type} leave of ${
+                rejectingLeave.employee
+                  ? `${rejectingLeave.employee.firstName} ${rejectingLeave.employee.lastName}`
+                  : 'this employee'
+              }`
+            : undefined
+        }
+        pending={decideLeave.isPending}
+        onSubmit={rejectLeave}
+        onClose={() => setRejectingLeave(null)}
+      />
       <RejectReasonModal
         open={rejectingCancellation !== null}
         subtitle={

@@ -59,7 +59,7 @@ describe('ApplyLeaveModal', () => {
             { name: 'Mona Hassan', position: 'Lead' },
             { name: 'Dalia Nasser', position: 'Head of Product' },
           ],
-          automatic: false,
+          needsAdmin: false,
         }),
       ),
     );
@@ -70,11 +70,11 @@ describe('ApplyLeaveModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('says when the request is approved right away', async () => {
+  it('says an administrator will review the request when there is no manager', async () => {
     renderModal();
 
     expect(
-      await screen.findByText('You have no manager, so your request is approved right away.'),
+      await screen.findByText('You have no manager, so an administrator will review your request.'),
     ).toBeInTheDocument();
   });
 

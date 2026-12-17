@@ -118,8 +118,8 @@ export function describeCorrectionRoute(preview: ApproverPreview) {
   if (preview.data.length > 0) {
     return `${preview.data[0].name} will review this request.`;
   }
-  if (preview.automatic) {
-    return "You have no manager, so the correction is applied right away.";
+  if (preview.needsAdmin) {
+    return "You have no manager, so an administrator will review this request.";
   }
   return "Your manager is not available right now. Ask an admin to update your reporting line.";
 }
