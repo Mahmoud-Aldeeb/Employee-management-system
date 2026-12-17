@@ -29,6 +29,7 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 
 - **Role-based access:** one sign-in page for everyone; the account's role decides whether the dashboard opens as an admin or an employee, and admin routes are enforced again by the API
 - **Employees:** create, edit and soft-delete with a linked login account, department filter, search, CSV export
+- **Excel import:** an admin uploads a sheet of new employees, sees every row with what is wrong with it before anything is written, then imports them all or none in one transaction. The sheet can name each person's manager, and the invitation emails go out only after the second click
 - **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
 - **Leave:** requests with validation, an approval chain that follows the reporting line where the current approver decides, history and balances per type
 - **Payslips:** generated per month with the net salary calculated on the server, printable view, readable by their owner or an admin
@@ -207,7 +208,6 @@ See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/R
 
 - Employee self-service document upload
 - Arabic UI with RTL
-- Excel employee import
 - Finer roles (HR, department manager, accountant)
 - Permanent audit log instead of the 180-day TTL
 - Admin two-factor authentication
