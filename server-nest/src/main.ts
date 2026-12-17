@@ -5,6 +5,7 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './app.setup.js';
 import { InngestFunctionsService } from './inngest/inngest-functions.service.js';
 import { InngestService } from './inngest/inngest.service.js';
+import { OneCompanyMigration } from './maintenance/one-company.migration.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -23,6 +24,11 @@ async function bootstrap() {
   );
 
   await app.listen(config.getOrThrow<number>('PORT'));
+
+  // The one-company cleanup runs once the server is listening, in the
+  // background: a slow or unhappy database can never keep the API from
+  // answering, and a failure is logged and retried on the next start.
+  void app.get(OneCompanyMigration).start();
 }
 
 bootstrap().catch((error: unknown) => {
