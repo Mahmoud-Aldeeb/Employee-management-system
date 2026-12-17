@@ -3,7 +3,7 @@ import { useInfiniteList } from "@/hooks/use-infinite-list";
 import { api } from "@/lib/api";
 import { saveBlob } from "@/lib/download";
 import { payslipFileName, payslipsFileName } from "@/lib/payroll";
-import type { Employee, Payslip } from "@/types";
+import type { Employee, Payslip, SalaryComponent } from "@/types";
 import { invalidateAppData } from "@/lib/invalidate";
 
 export const PAYSLIPS_KEY = ["payslips"] as const;
@@ -17,8 +17,8 @@ export interface PayslipInput {
   month: number;
   year: number;
   basicSalary: number;
-  allowances: number;
-  deductions: number;
+  /** The salary's named lines, each with its own amount or share of basic. */
+  components?: SalaryComponent[];
 }
 
 function normalize(payslip: RawPayslip): Payslip {

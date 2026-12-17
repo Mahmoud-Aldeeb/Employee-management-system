@@ -67,6 +67,28 @@ export interface AdminAccount {
   employee: { id: string; name: string; position: string } | null;
 }
 
+/** Whether a salary line adds to the pay or takes from it. */
+export type SalaryComponentKind = "EARNING" | "DEDUCTION";
+
+/** How a salary line's value is read: an amount, or a share of the basic salary. */
+export type SalaryComponentBasis = "FIXED" | "PERCENT_OF_BASIC";
+
+/** One named line of a salary, as it is stored. */
+export interface SalaryComponent {
+  name: string;
+  kind: SalaryComponentKind;
+  basis: SalaryComponentBasis;
+  /** An amount in the company currency, or a percentage of the basic salary. */
+  value: number;
+}
+
+/** The same line with the money it comes to on one basic salary. */
+export interface ResolvedSalaryComponent extends SalaryComponent {
+  amount: number;
+  /** The working, for the payslip: `11% of basic`, or empty for an amount. */
+  detail: string;
+}
+
 export interface Employee {
   _id: string;
   id?: string;
@@ -78,7 +100,11 @@ export interface Employee {
   position: string;
   department?: string;
   basicSalary: number;
+  /** The salary's named lines, when the list was allowed to show them. */
+  components?: ResolvedSalaryComponent[];
+  /** What the earning lines add up to. */
   allowances: number;
+  /** What the deduction lines add up to. */
   deductions: number;
   employmentStatus: EmploymentStatus;
   joinDate: string;
@@ -263,6 +289,8 @@ export interface Payslip {
   absentDays?: number;
   lateDays?: number;
   lateMinutes?: number;
+  /** The earning side of the pay, one named line per component. */
+  earningLines?: PayslipDeductionLine[];
   deductionLines?: PayslipDeductionLine[];
   source?: string;
   employee?: Employee | null;
@@ -282,6 +310,7 @@ export interface PayrollLine {
   skipReason: string | null;
   payslipId: string | null;
   basicSalary: number;
+  earnings: number;
   allowances: number;
   salaryDeductions: number;
   absentDays: number;
@@ -291,6 +320,7 @@ export interface PayrollLine {
   latenessDeduction: number;
   deductions: number;
   netSalary: number;
+  earningLines: PayslipDeductionLine[];
   deductionLines: PayslipDeductionLine[];
 }
 
@@ -451,7 +481,13 @@ export interface AnalyticsData {
 
 export interface SalarySummary {
   basicSalary: number;
+  /** The salary's named lines, each with the money it comes to. */
+  components: ResolvedSalaryComponent[];
+  /** What the earning lines add up to. */
+  earnings: number;
+  /** The same figure under the name the older screens read. */
   allowances: number;
+  /** What the deduction lines add up to, before absence or lateness. */
   deductions: number;
   netSalary: number;
   updatedAt: string | null;

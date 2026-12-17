@@ -32,9 +32,36 @@ function renderModal() {
   return onClose;
 }
 
+const SALARY_LINES = [
+  {
+    name: 'Housing allowance',
+    kind: 'EARNING',
+    basis: 'FIXED',
+    value: 500,
+    amount: 500,
+    detail: '',
+  },
+  {
+    name: 'Social insurance',
+    kind: 'DEDUCTION',
+    basis: 'PERCENT_OF_BASIC',
+    value: 4,
+    amount: 200,
+    detail: '4% of basic',
+  },
+];
+
 const serveSalary = () =>
   http.get('/api/employees/e1/salary', () =>
-    HttpResponse.json({ basicSalary: 5000, allowances: 500, deductions: 200, netSalary: 5300 }),
+    HttpResponse.json({
+      basicSalary: 5000,
+      components: SALARY_LINES,
+      earnings: 500,
+      allowances: 500,
+      deductions: 200,
+      netSalary: 5300,
+      updatedAt: null,
+    }),
   );
 
 describe('GeneratePayslipModal', () => {
@@ -52,9 +79,18 @@ describe('GeneratePayslipModal', () => {
     await user.selectOptions(screen.getByLabelText('Employee'), 'e1');
 
     await waitFor(() => expect(screen.getByLabelText('Basic Salary')).toHaveValue(5000));
-    expect(screen.getByLabelText('Allowances')).toHaveValue(500);
-    expect(screen.getByLabelText('Deductions')).toHaveValue(200);
-    expect(screen.getByText(formatMoney(5300))).toBeInTheDocument();
+    expect(screen.getByLabelText('payslip line 1 name')).toHaveValue('Housing allowance');
+    expect(screen.getByLabelText('payslip line 1 amount')).toHaveTextContent(
+      formatMoney(500),
+    );
+    expect(screen.getByLabelText('payslip line 2 name')).toHaveValue('Social insurance');
+    expect(screen.getByLabelText('payslip line 2 based on')).toHaveValue('PERCENT_OF_BASIC');
+    expect(screen.getByLabelText('payslip line 2 amount')).toHaveTextContent(
+      formatMoney(200),
+    );
+    expect(screen.getByText('Net').closest('div')).toHaveTextContent(
+      formatMoney(5300),
+    );
   });
 
   it('sends the payslip with the amounts on screen', async () => {
@@ -77,8 +113,15 @@ describe('GeneratePayslipModal', () => {
     expect(body).toMatchObject({
       employeeId: 'e1',
       basicSalary: 5000,
-      allowances: 500,
-      deductions: 200,
+      components: [
+        { name: 'Housing allowance', kind: 'EARNING', basis: 'FIXED', value: 500 },
+        {
+          name: 'Social insurance',
+          kind: 'DEDUCTION',
+          basis: 'PERCENT_OF_BASIC',
+          value: 4,
+        },
+      ],
     });
     expect(await screen.findByText('Payslip generated')).toBeInTheDocument();
   });

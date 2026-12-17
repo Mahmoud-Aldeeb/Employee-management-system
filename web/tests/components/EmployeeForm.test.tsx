@@ -20,6 +20,24 @@ const existing: Employee = {
   position: 'Designer',
   department: 'Design',
   basicSalary: 4000,
+  components: [
+    {
+      name: 'Housing allowance',
+      kind: 'EARNING',
+      basis: 'FIXED',
+      value: 100,
+      amount: 100,
+      detail: '',
+    },
+    {
+      name: 'Social insurance',
+      kind: 'DEDUCTION',
+      basis: 'FIXED',
+      value: 50,
+      amount: 50,
+      detail: '',
+    },
+  ],
   allowances: 100,
   deductions: 50,
   employmentStatus: 'ACTIVE',
@@ -61,8 +79,7 @@ const newEmployeeBody = {
   bio: '',
   position: 'Developer',
   basicSalary: 0,
-  allowances: 0,
-  deductions: 0,
+  components: [],
   email: 'mona@test.local',
   role: 'EMPLOYEE',
   canCheckInAnywhere: false,
@@ -224,14 +241,65 @@ describe('EmployeeForm', () => {
       bio: 'Hi',
       position: 'Lead Designer',
       basicSalary: 4000,
-      allowances: 100,
-      deductions: 50,
+      components: [
+        { name: 'Housing allowance', kind: 'EARNING', basis: 'FIXED', value: 100 },
+        { name: 'Social insurance', kind: 'DEDUCTION', basis: 'FIXED', value: 50 },
+      ],
       email: 'sara@test.local',
       role: 'EMPLOYEE',
       department: 'Design',
       employmentStatus: 'ACTIVE',
       canCheckInAnywhere: false,
     });
+  });
+
+  it('sends a salary line the admin adds, with its name and share', async () => {
+    const user = userEvent.setup({ delay: null });
+    const capture: { body?: unknown } = {};
+    server.use(serveCreate('QUEUED', capture));
+    const onSuccess = renderForm();
+    await screen.findByLabelText(INVITE_LABEL);
+
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole('button', { name: 'Add a line' }));
+    await user.type(screen.getByLabelText('salary line 1 name'), 'Social insurance');
+    await user.selectOptions(
+      screen.getByLabelText('salary line 1 based on'),
+      'PERCENT_OF_BASIC',
+    );
+    await user.clear(screen.getByLabelText('salary line 1 value'));
+    await user.type(screen.getByLabelText('salary line 1 value'), '11');
+    await user.click(screen.getByRole('button', { name: 'Create Employee' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(capture.body).toMatchObject({
+      components: [
+        {
+          name: 'Social insurance',
+          kind: 'DEDUCTION',
+          basis: 'PERCENT_OF_BASIC',
+          value: 11,
+        },
+      ],
+    });
+  });
+
+  it('keeps a line with no name from being sent', async () => {
+    const user = userEvent.setup({ delay: null });
+    const capture: { body?: unknown } = {};
+    server.use(serveCreate('QUEUED', capture));
+    const onSuccess = renderForm();
+    await screen.findByLabelText(INVITE_LABEL);
+
+    await fillRequiredFields(user);
+    await user.click(screen.getByRole('button', { name: 'Add a line' }));
+    await user.click(screen.getByRole('button', { name: 'Create Employee' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Every salary line needs a name',
+    );
+    expect(capture.body).toBeUndefined();
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it('rejects a new password that is too short when editing', async () => {

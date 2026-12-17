@@ -181,8 +181,14 @@ test("the admin generates a payslip and a duplicate is rejected", async () => {
     await dialog.getByLabel("Month").selectOption(String(period.month));
     await dialog.getByLabel("Year").fill(String(period.year));
     await dialog.getByLabel("Basic Salary").fill("5000");
-    await dialog.getByLabel("Allowances").fill("500");
-    await dialog.getByLabel("Deductions").fill("200");
+    // The salary's own lines come in with the employee: an allowance of 500
+    // and 200 taken off, each with its own name.
+    await expect(dialog.getByLabel("payslip line 1 name")).toHaveValue(
+      "Allowances",
+    );
+    await expect(dialog.getByLabel("payslip line 2 name")).toHaveValue(
+      "Deductions on record",
+    );
     await expect(dialog.getByText("EGP 5,300.00")).toBeVisible();
     await dialog.getByRole("button", { name: "Generate" }).click();
     return dialog;

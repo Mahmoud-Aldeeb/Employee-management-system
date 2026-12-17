@@ -43,6 +43,7 @@ export default function PrintPayslipView() {
     return <p className="py-12 text-center text-slate-500">Payslip not found</p>;
   }
 
+  const earnings = payslip.earningLines ?? [];
   const reasons = payslip.deductionLines ?? [];
 
   // The downloaded PDF is written with the standard PDF faces, which cannot
@@ -52,6 +53,7 @@ export default function PrintPayslipView() {
     name,
     payslip.employee?.position,
     payslip.employee?.department,
+    ...earnings.flatMap((line) => [line.label, line.detail]),
     ...reasons.flatMap((reason) => [reason.label, reason.detail]),
   ]);
 
@@ -118,12 +120,30 @@ export default function PrintPayslipView() {
                   {formatMoney(payslip.basicSalary, currency)}
                 </td>
               </tr>
-              <tr className="border-t border-slate-100">
-                <td className="px-4 py-3 text-slate-700">Allowances</td>
-                <td className="px-4 py-3 text-right font-medium text-slate-900">
-                  + {formatMoney(payslip.allowances, currency)}
-                </td>
-              </tr>
+              {earnings.length > 0 ? (
+                earnings.map((line) => (
+                  <tr key={`earning-${line.label}`} className="border-t border-slate-100">
+                    <td className="px-4 py-3 text-slate-700">
+                      {line.label}
+                      {line.detail && (
+                        <span className="block text-xs text-slate-400">
+                          {line.detail}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right font-medium text-slate-900">
+                      + {formatMoney(line.amount, currency)}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr className="border-t border-slate-100">
+                  <td className="px-4 py-3 text-slate-700">Allowances</td>
+                  <td className="px-4 py-3 text-right font-medium text-slate-900">
+                    + {formatMoney(payslip.allowances, currency)}
+                  </td>
+                </tr>
+              )}
               {reasons.map((reason) => (
                 <tr key={reason.label} className="border-t border-slate-100">
                   <td className="px-4 py-3 text-slate-700">

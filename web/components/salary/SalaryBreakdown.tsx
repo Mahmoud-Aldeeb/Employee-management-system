@@ -11,13 +11,45 @@ interface SalaryBreakdownProps {
   className?: string;
 }
 
+interface Row {
+  label: string;
+  detail: string;
+  value: string;
+}
+
 export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakdownProps) {
   const currency = useCurrency();
-  const rows = [
-    { label: 'Basic salary', value: formatMoney(salary.basicSalary, currency) },
-    { label: 'Allowances', value: `+ ${formatMoney(salary.allowances, currency)}` },
-    { label: 'Deductions', value: `- ${formatMoney(salary.deductions, currency)}` },
-  ];
+  const components = salary.components ?? [];
+
+  // A salary written before the lines existed still shows the two figures it
+  // was stored as, so the card never comes up empty.
+  const rows: Row[] =
+    components.length > 0
+      ? components.map((component) => ({
+          label: component.name,
+          detail: component.detail,
+          value: `${component.kind === 'EARNING' ? '+' : '-'} ${formatMoney(component.amount, currency)}`,
+        }))
+      : [
+          ...(salary.allowances > 0
+            ? [
+                {
+                  label: 'Allowances',
+                  detail: '',
+                  value: `+ ${formatMoney(salary.allowances, currency)}`,
+                },
+              ]
+            : []),
+          ...(salary.deductions > 0
+            ? [
+                {
+                  label: 'Deductions',
+                  detail: '',
+                  value: `- ${formatMoney(salary.deductions, currency)}`,
+                },
+              ]
+            : []),
+        ];
 
   return (
     <section className={`card p-4 sm:p-6 ${className}`}>
@@ -32,10 +64,21 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
         )}
       </div>
       <dl className="space-y-3 text-sm">
+        <div className="flex items-center justify-between">
+          <dt className="text-slate-500">Basic salary</dt>
+          <dd className="font-medium text-slate-900">
+            {formatMoney(salary.basicSalary, currency)}
+          </dd>
+        </div>
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between">
-            <dt className="text-slate-500">{row.label}</dt>
-            <dd className="font-medium text-slate-900">{row.value}</dd>
+          <div key={row.label} className="flex items-center justify-between gap-3">
+            <dt className="text-slate-500">
+              {row.label}
+              {row.detail && (
+                <span className="block text-xs text-slate-400">{row.detail}</span>
+              )}
+            </dt>
+            <dd className="shrink-0 font-medium text-slate-900">{row.value}</dd>
           </div>
         ))}
       </dl>

@@ -16,7 +16,8 @@ const payslip = (firstName: string, lastName: string) => ({
   allowances: 500,
   deductions: 200,
   netSalary: 5300,
-  deductionLines: [],
+  earningLines: [] as { label: string; detail: string; amount: number }[],
+  deductionLines: [] as { label: string; detail: string; amount: number }[],
   employee: {
     firstName,
     lastName,
@@ -59,6 +60,21 @@ describe('PrintPayslipView', () => {
       screen.queryByRole('button', { name: /Download PDF/ }),
     ).not.toBeInTheDocument();
     expect(screen.getByText(/Arabic letters/)).toBeInTheDocument();
+  });
+
+  it('gives every named line its own row', async () => {
+    renderPayslip({
+      ...payslip('Sara', 'Ali'),
+      earningLines: [{ label: 'Housing allowance', detail: '', amount: 500 }],
+      deductionLines: [
+        { label: 'Social insurance', detail: '4% of basic', amount: 200 },
+      ],
+    });
+
+    expect(await screen.findByText('Housing allowance')).toBeInTheDocument();
+    expect(screen.getByText('Social insurance')).toBeInTheDocument();
+    expect(screen.getByText('4% of basic')).toBeInTheDocument();
+    expect(screen.queryByText('Allowances')).not.toBeInTheDocument();
   });
 
   it('prints the page from the browser', async () => {

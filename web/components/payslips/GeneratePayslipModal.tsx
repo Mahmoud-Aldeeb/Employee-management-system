@@ -2,17 +2,22 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
+import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
-import { useCurrency } from '@/components/CurrencyProvider';
+import SalaryComponentsEditor from '@/components/salary/SalaryComponentsEditor';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useCreatePayslip } from '@/hooks/use-payslips';
 import { api } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
-import { formatMoney } from '@/lib/format';
-import type { DirectoryEntry } from '@/types';
+import {
+  componentProblem,
+  legacyComponents,
+  toStoredComponents,
+} from '@/lib/salary';
+import type { DirectoryEntry, SalaryComponent, SalarySummary } from '@/types';
 
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
 
@@ -21,8 +26,6 @@ const payslipSchema = z.object({
   month: z.number().int().min(1).max(12),
   year: z.number({ error: 'Enter a valid year' }).int().min(2000).max(2100),
   basicSalary: amount,
-  allowances: amount,
-  deductions: amount,
 });
 
 type PayslipValues = z.infer<typeof payslipSchema>;
@@ -34,8 +37,6 @@ function getDefaultValues(): PayslipValues {
     month: now.getMonth() + 1,
     year: now.getFullYear(),
     basicSalary: 0,
-    allowances: 0,
-    deductions: 0,
   };
 }
 
@@ -52,8 +53,9 @@ export default function GeneratePayslipModal({
   onClose,
   employees,
 }: GeneratePayslipModalProps) {
-  const currency = useCurrency();
   const createPayslip = useCreatePayslip();
+  const [components, setComponents] = useState<SalaryComponent[]>([]);
+  const [salaryError, setSalaryError] = useState<string | null>(null);
 
   const {
     register,
@@ -68,28 +70,26 @@ export default function GeneratePayslipModal({
     defaultValues: getDefaultValues(),
   });
 
-  const [basicSalary, allowances, deductions] = useWatch({
-    control,
-    name: ['basicSalary', 'allowances', 'deductions'],
-  });
+  const basicSalary = useWatch({ control, name: 'basicSalary' });
   const safe = (value: number) => (Number.isFinite(value) ? value : 0);
-  const netSalary = safe(basicSalary) + safe(allowances) - safe(deductions);
 
 
   const fillFromEmployee = async (employeeId: string) => {
     if (!employeeId) return;
 
     try {
-      const { data: salary } = await api.get<{
-        basicSalary: number;
-        allowances: number;
-        deductions: number;
-      }>(`/employees/${employeeId}/salary`);
+      const { data: salary } = await api.get<SalarySummary>(
+        `/employees/${employeeId}/salary`,
+      );
       if (getValues('employeeId') !== employeeId) return;
 
       setValue('basicSalary', salary.basicSalary, { shouldValidate: true });
-      setValue('allowances', salary.allowances, { shouldValidate: true });
-      setValue('deductions', salary.deductions, { shouldValidate: true });
+      setComponents(
+        salary.components?.length
+          ? toStoredComponents(salary.components)
+          : legacyComponents(salary.allowances ?? 0, salary.deductions ?? 0),
+      );
+      setSalaryError(null);
     } catch {
       toast.error('Could not load the current salary. Enter the amounts manually.');
     }
@@ -98,12 +98,23 @@ export default function GeneratePayslipModal({
 
   const handleClose = () => {
     reset(getDefaultValues());
+    setComponents([]);
+    setSalaryError(null);
     onClose();
   };
 
   const onSubmit = handleSubmit(async (values) => {
+    const problem = componentProblem(components);
+    if (problem) {
+      setSalaryError(problem);
+      return;
+    }
+
     try {
-      await createPayslip.mutateAsync(values);
+      await createPayslip.mutateAsync({
+        ...values,
+        components: toStoredComponents(components),
+      });
       toast.success('Payslip generated');
       handleClose();
     } catch (error) {
@@ -163,35 +174,28 @@ export default function GeneratePayslipModal({
           />
         </Field>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Allowances" htmlFor="allowances" error={errors.allowances?.message}>
-            <input
-              id="allowances"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...register('allowances', { valueAsNumber: true })}
-            />
-          </Field>
-          <Field label="Deductions" htmlFor="deductions" error={errors.deductions?.message}>
-            <input
-              id="deductions"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              {...register('deductions', { valueAsNumber: true })}
-            />
-          </Field>
+        <div className="space-y-2 rounded-xl border border-slate-200 p-3">
+          <p className="text-xs font-medium text-slate-600">Salary lines</p>
+          <SalaryComponentsEditor
+            basicSalary={safe(basicSalary)}
+            components={components}
+            onChange={(next) => {
+              setComponents(next);
+              setSalaryError(null);
+            }}
+            idPrefix="payslip line"
+            totalsLabel="This payslip"
+          />
+          {salaryError && (
+            <p role="alert" className="text-xs font-medium text-red-600">
+              {salaryError}
+            </p>
+          )}
         </div>
 
         <p className="text-xs text-slate-400">
           Amounts are filled from the employee&apos;s current salary. You can adjust them before generating.
         </p>
-
-        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-          <span className="text-slate-500">Net salary</span>
-          <span className="text-base font-semibold text-slate-900">{formatMoney(netSalary, currency)}</span>
-        </div>
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={handleClose} className="btn-secondary">

@@ -2,10 +2,11 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import SalaryComponentsEditor from '@/components/salary/SalaryComponentsEditor';
 import Field from '@/components/ui/Field';
 import { useSession } from '@/hooks/use-auth';
 import { useDepartments } from '@/hooks/use-company-settings';
@@ -13,7 +14,17 @@ import { useDemoStatus } from '@/hooks/use-demo';
 import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
 import { getErrorMessage } from '@/lib/errors';
 import { buildManagerOptions } from '@/lib/managers';
-import type { DirectoryEntry, Employee, InviteStatus } from '@/types';
+import {
+  componentProblem,
+  legacyComponents,
+  toStoredComponents,
+} from '@/lib/salary';
+import type {
+  DirectoryEntry,
+  Employee,
+  InviteStatus,
+  SalaryComponent,
+} from '@/types';
 
 const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
 const PASSWORD_RULE = 'Use at least 8 characters';
@@ -26,8 +37,6 @@ const baseFields = {
   bio: z.string(),
   position: z.string().trim().min(1, 'Position is required'),
   basicSalary: amount,
-  allowances: amount,
-  deductions: amount,
   employmentStatus: z.enum(['ACTIVE', 'INACTIVE']),
   email: z.email('Enter a valid email address'),
   role: z.enum(['EMPLOYEE', 'ADMIN']),
@@ -94,8 +103,6 @@ function toDefaultValues(employee?: Employee): EmployeeFormValues {
     department: employee?.department ?? '',
     position: employee?.position ?? '',
     basicSalary: employee?.basicSalary ?? 0,
-    allowances: employee?.allowances ?? 0,
-    deductions: employee?.deductions ?? 0,
     employmentStatus: employee?.employmentStatus ?? 'ACTIVE',
     email: employee?.email ?? '',
     role: employee?.user?.role ?? 'EMPLOYEE',
@@ -140,6 +147,14 @@ export default function EmployeeForm({
     () => buildManagerOptions(directory, initialData),
     [directory, initialData],
   );
+  // The lines a salary is made of live outside the form schema: they are a
+  // list the admin adds to and removes from, not a fixed set of fields.
+  const [components, setComponents] = useState<SalaryComponent[]>(() =>
+    initialData?.components?.length
+      ? toStoredComponents(initialData.components)
+      : legacyComponents(initialData?.allowances ?? 0, initialData?.deductions ?? 0),
+  );
+  const [salaryError, setSalaryError] = useState<string | null>(null);
   const demoStatus = useDemoStatus();
   const departments = useDepartments();
   // Keep a department that was renamed in the settings visible on the record
@@ -172,6 +187,7 @@ export default function EmployeeForm({
     defaultValues: toDefaultValues(initialData),
   });
   const sendInvite = useWatch({ control, name: 'sendInvite' });
+  const basicSalary = useWatch({ control, name: 'basicSalary' });
   const role = useWatch({ control, name: 'role' });
   const inviting = inviteAvailable && sendInvite;
 
@@ -184,11 +200,18 @@ export default function EmployeeForm({
       managerId,
       role: wantedRole,
       basicSalary,
-      allowances,
-      deductions,
       ...rest
     } = values;
-    const salary = canViewSalaries ? { basicSalary, allowances, deductions } : {};
+    if (canViewSalaries) {
+      const problem = componentProblem(components);
+      if (problem) {
+        setSalaryError(problem);
+        return;
+      }
+    }
+    const salary = canViewSalaries
+      ? { basicSalary, components: toStoredComponents(components) }
+      : {};
     const roleField = canManageRoles ? { role: wantedRole } : {};
     const common = {
       ...rest,
@@ -292,32 +315,6 @@ export default function EmployeeForm({
                   {...register('basicSalary', { valueAsNumber: true })}
                 />
               </Field>
-              <Field
-                label="Allowances"
-                htmlFor="allowances"
-                error={errors.allowances?.message}
-              >
-                <input
-                  id="allowances"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  {...register('allowances', { valueAsNumber: true })}
-                />
-              </Field>
-              <Field
-                label="Deductions"
-                htmlFor="deductions"
-                error={errors.deductions?.message}
-              >
-                <input
-                  id="deductions"
-                  type="number"
-                  inputMode="decimal"
-                  step="any"
-                  {...register('deductions', { valueAsNumber: true })}
-                />
-              </Field>
             </>
           )}
           {isEdit && (
@@ -371,6 +368,30 @@ export default function EmployeeForm({
           </div>
         </div>
       </div>
+
+      {canViewSalaries && (
+        <div className="card p-4 sm:p-6">
+          <h3 className={sectionTitle}>Salary Components</h3>
+          <p className="mb-4 -mt-2 text-xs text-slate-500">
+            Everything the pay is made of beyond the basic salary. Each line has
+            its own name and shows on the payslip, so insurance, tax and a loan
+            are never one anonymous figure.
+          </p>
+          <SalaryComponentsEditor
+            basicSalary={basicSalary}
+            components={components}
+            onChange={(next) => {
+              setComponents(next);
+              setSalaryError(null);
+            }}
+          />
+          {salaryError && (
+            <p role="alert" className="mt-3 text-xs font-medium text-red-600">
+              {salaryError}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="card p-4 sm:p-6">
         <h3 className={sectionTitle}>Account Setup</h3>

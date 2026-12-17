@@ -21,6 +21,7 @@ const line = (overrides: Partial<PayrollLine> = {}): PayrollLine => ({
   skipReason: null,
   payslipId: null,
   basicSalary: 6000,
+  earnings: 600,
   allowances: 600,
   salaryDeductions: 300,
   absentDays: 2,
@@ -30,6 +31,7 @@ const line = (overrides: Partial<PayrollLine> = {}): PayrollLine => ({
   latenessDeduction: 300,
   deductions: 1000,
   netSalary: 5600,
+  earningLines: [{ label: 'Allowances', detail: '', amount: 600 }],
   deductionLines: [
     { label: 'Deductions on record', detail: 'Recorded on the salary', amount: 300 },
     { label: 'Absence', detail: '2 days × 1 day pay at EGP 200.00 a day', amount: 400 },
@@ -76,6 +78,7 @@ const preview = (overrides: Partial<PayrollPreview> = {}): PayrollPreview => ({
       status: 'skipped',
       skipReason: 'Joined after this month',
       basicSalary: 0,
+      earnings: 0,
       allowances: 0,
       salaryDeductions: 0,
       absentDays: 0,
