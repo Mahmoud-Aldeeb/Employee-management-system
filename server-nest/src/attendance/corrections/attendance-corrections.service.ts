@@ -145,7 +145,7 @@ export class AttendanceCorrectionsService {
     };
 
     const existing = await this.dayRecord(employee._id, date);
-    const workday = await this.workdayRules(employee);
+    const workday = await this.workdayRules();
     const plan = planCorrection(input, existing, cairoDay(), workday);
     if (!plan.ok) throw new BadRequestException(plan.problem);
 
@@ -240,9 +240,7 @@ export class AttendanceCorrectionsService {
     );
 
     const owner = await this.employees.findById(String(correction.employeeId));
-    const workday = owner
-      ? await this.workdayRules(owner)
-      : DEFAULT_WORKDAY_RULES;
+    const workday = owner ? await this.workdayRules() : DEFAULT_WORKDAY_RULES;
     const applied =
       outcome.status === LeaveStatus.APPROVED
         ? await this.plannedFields(correction, workday)
@@ -386,14 +384,12 @@ export class AttendanceCorrectionsService {
     };
   }
 
-  async listAll(query: ListCorrectionsQueryDto, actor: JwtPayload) {
+  async listAll(query: ListCorrectionsQueryDto) {
     const term = query.search?.trim();
-    const matches = term
-      ? await this.employees.findIdsByName(term, actor.email)
-      : null;
+    const matches = term ? await this.employees.findIdsByName(term) : null;
     const scope = allOf(
       query.status ? { status: query.status } : null,
-      { employeeId: { $in: await this.employees.idsInScope(actor.email) } },
+      { employeeId: { $in: await this.employees.allIds() } },
       matches ? { employeeId: { $in: matches } } : null,
     );
 
@@ -424,10 +420,10 @@ export class AttendanceCorrectionsService {
     };
   }
 
-  private async workdayRules(employee: { email: string }) {
+  private async workdayRules() {
     const [settings, holidays] = await Promise.all([
-      this.settings.forEmail(employee.email),
-      this.holidays.calendarFor(employee.email),
+      this.settings.get(),
+      this.holidays.calendar(),
     ]);
 
     return {

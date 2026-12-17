@@ -22,6 +22,7 @@ import { AdminAccessModule } from './admin-access/admin-access.module.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
 import { CompanySettingsModule } from './company-settings/company-settings.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
+import { MaintenanceModule } from './maintenance/maintenance.module.js';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { DocumentsModule } from './documents/documents.module.js';
     CompanySettingsModule,
     HolidaysModule,
     DocumentsModule,
+    MaintenanceModule,
   ],
 })
 export class AppModule {}

@@ -52,11 +52,8 @@ export class TeamCalendarService {
   async getCalendar(user: JwtPayload, query: TeamCalendarQueryDto) {
     const today = cairoDay();
     const month = query.month ?? currentMonthKey(today);
-    const settings = await this.settings.forEmail(user.email);
-    const policy = leavePolicyFrom(
-      settings,
-      await this.holidays.calendarFor(user.email),
-    );
+    const settings = await this.settings.get();
+    const policy = leavePolicyFrom(settings, await this.holidays.calendar());
 
     if (
       query.department &&
@@ -66,7 +63,7 @@ export class TeamCalendarService {
     }
 
     if (user.role === Role.ADMIN) {
-      const clauses = await this.adminClauses(query.department, user.email);
+      const clauses = await this.adminClauses(query.department);
       return this.render(
         month,
         today,
@@ -82,7 +79,6 @@ export class TeamCalendarService {
     const clauses = await this.employeeClauses(
       employee._id,
       employee.department,
-      employee.email,
     );
     return this.render(
       month,
@@ -95,28 +91,23 @@ export class TeamCalendarService {
 
   private async adminClauses(
     department: string | undefined,
-    viewerEmail: string,
   ): Promise<VisibilityClause[]> {
     const ids = department
-      ? await this.employees.findActiveIdsByDepartment(department, viewerEmail)
-      : await this.employees.idsInScope(viewerEmail);
+      ? await this.employees.findActiveIdsByDepartment(department)
+      : await this.employees.allIds();
     return [{ employeeId: { $in: ids }, status: { $in: LIVE_STATUSES } }];
   }
 
   private async employeeClauses(
     employeeId: Types.ObjectId,
     department: string | undefined,
-    viewerEmail: string,
   ): Promise<VisibilityClause[]> {
     const clauses: VisibilityClause[] = [
       { employeeId, status: { $in: LIVE_STATUSES } },
     ];
 
     if (department) {
-      const ids = await this.employees.findActiveIdsByDepartment(
-        department,
-        viewerEmail,
-      );
+      const ids = await this.employees.findActiveIdsByDepartment(department);
       clauses.push({ employeeId: { $in: ids }, status: LeaveStatus.APPROVED });
     }
 

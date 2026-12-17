@@ -37,7 +37,7 @@ export class AdminAccessService {
   async list(actor: JwtPayload) {
     this.assertOwner(actor);
 
-    const admins = await this.users.listAdmins(actor.email);
+    const admins = await this.users.listAdmins();
     const linkedIds = admins
       .map((admin) => admin.employeeId)
       .filter((id): id is NonNullable<typeof id> => Boolean(id))
@@ -45,7 +45,6 @@ export class AdminAccessService {
     const records = (await this.employees.accessSummaries(
       admins.map((admin) => String(admin._id)),
       linkedIds,
-      actor,
     )) as unknown as EmployeeSummary[];
 
     const byUserId = new Map(
@@ -82,10 +81,7 @@ export class AdminAccessService {
   async grant(dto: GrantAdminAccessDto, actor: JwtPayload) {
     this.assertOwner(actor);
 
-    const employee = await this.employees.findInScope(
-      dto.employeeId,
-      actor.email,
-    );
+    const employee = await this.employees.findById(dto.employeeId);
     if (!employee || employee.isDeleted) {
       throw new NotFoundException('Employee not found');
     }
@@ -118,7 +114,7 @@ export class AdminAccessService {
   async revoke(id: string, actor: JwtPayload) {
     this.assertOwner(actor);
 
-    const admin = await this.requireAdmin(id, actor);
+    const admin = await this.requireAdmin(id);
 
     if (admin.isOwnerAdmin || String(admin._id) === String(actor.id)) {
       throw new BadRequestException(
@@ -172,7 +168,7 @@ export class AdminAccessService {
   ) {
     this.assertOwner(actor);
 
-    const admin = await this.requireAdmin(id, actor);
+    const admin = await this.requireAdmin(id);
     if (admin.isOwnerAdmin) {
       throw new BadRequestException(
         'The owner admin always keeps all three permissions',
@@ -199,14 +195,10 @@ export class AdminAccessService {
     return { success: true };
   }
 
-  async linkEmployee(
-    id: string,
-    dto: LinkAdminEmployeeDto,
-    actor: JwtPayload,
-  ) {
+  async linkEmployee(id: string, dto: LinkAdminEmployeeDto, actor: JwtPayload) {
     this.assertOwner(actor);
 
-    const admin = await this.requireAdmin(id, actor);
+    const admin = await this.requireAdmin(id);
     const employeeId = dto.employeeId ?? null;
 
     if (employeeId === null) {
@@ -221,7 +213,7 @@ export class AdminAccessService {
       return { success: true };
     }
 
-    const employee = await this.employees.findInScope(employeeId, actor.email);
+    const employee = await this.employees.findById(employeeId);
     if (!employee || employee.isDeleted) {
       throw new NotFoundException('Employee not found');
     }
@@ -256,8 +248,8 @@ export class AdminAccessService {
     return { success: true };
   }
 
-  private async requireAdmin(id: string, actor: JwtPayload) {
-    const admin = await this.users.findAdmin(id, actor.email);
+  private async requireAdmin(id: string) {
+    const admin = await this.users.findAdmin(id);
     if (!admin) {
       throw new NotFoundException('Admin account not found');
     }

@@ -39,7 +39,7 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 
 - **Dashboard:** one page that adapts to the role. Admins get KPIs, the pending leave requests across the company, who is out today, a 7-day attendance trend and a department breakdown; employees get clock in/out, their current salary, leave balance and latest payslip
 - **Audit log:** every administrative action (employee and salary changes, leave decisions, payslips, admin sign-ins, password changes) is recorded with the values before and after, saved in the same transaction as the change and never containing a password or secret; searchable, filterable and paginated, and kept for 180 days
-- **Demo mode:** one-click "Explore as Admin / Employee" with realistic data that resets every night
+- **Demo mode:** one-click "Explore as Admin / Employee" into the company's own data, rebuilt every night with realistic history, so a visitor sees exactly what the admin sees
 - **Work locations:** admins define one or more places (name, position and radius, with a "use my current location" helper). Employees can clock in only when their device is inside an active place; field and remote staff can be exempted one by one. The check runs on the server (haversine distance, with a capped tolerance for the reported GPS accuracy and a freshness check on the reading), clocking out is never blocked but its location is recorded, and the position is kept rounded to about a kilometre, never as the raw reading. A browser location can be spoofed, so this is a strong deterrent and an audit trail rather than a guarantee
 
 ## Location checks and attendance flags
@@ -129,7 +129,7 @@ Open http://localhost:3000. The API listens on **port 4000** (the `PORT` variabl
 
 ## Live demo and API docs
 
-- **Try it without signing up:** the login page has "Explore as Admin" and "Explore as Employee" buttons (enabled with `DEMO_MODE=true`). The demo uses sample data that is rebuilt every night, never emails demo addresses and never sends reminder emails and only touches accounts on the reserved `demo.example.com` domain.
+- **Try it without signing up:** the login page has "Explore as Admin" and "Explore as Employee" buttons (enabled with `DEMO_MODE=true`). They sign in to two accounts on the reserved `demo.example.com` domain that belong to the same company as the owner's admin account, so a visitor sees the same employees, dashboard, payslips and history the owner sees. The sample data is rebuilt every night at 03:00 Cairo time; the accounts that sign in with an email and password are never touched, so the owner keeps their login, and nothing is ever emailed to a `demo.example.com` address.
 - **API documentation (Swagger UI):** `/api/docs` on the API origin. Sign in from the page itself or use the demo login, and the browser session authorizes the "Try it out" requests.
 - **Health check:** `GET /api/health` returns the service and database status (HTTP 503 when the database is unreachable).
 
@@ -153,7 +153,7 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 | server-nest | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                    | Seed script that creates the first admin                                                                                                          |
 | server-nest | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Background jobs                                                                                                                                   |
 | web         | `API_URL`                                                          | NestJS API origin used by the `/api` rewrite                                                                                                      |
-| server-nest | `DEMO_MODE`                                                        | Enables the demo accounts and the nightly demo reset, and turns off reminder emails; account emails (invitations, password resets) are still sent |
+| server-nest | `DEMO_MODE`                                                        | Enables the two "Explore as" buttons, the sample data they land in and the nightly rebuild of it, and turns off reminder emails; account emails (invitations, password resets) are still sent |
 | server-nest | `DOCUMENTS_DIR`                                                    | Where employee documents are stored on disk; defaults to `var/documents`                                                                          |
 
 ## Audit log
@@ -162,7 +162,7 @@ Admins open `/audit-log` to see who did what, to whom and when (Cairo time), wit
 
 - Only administrative actions are recorded; passwords and secrets are never stored, because only an allow-list of fields is compared.
 - Entries expire after 180 days (MongoDB TTL index).
-- Demo visitors only see demo events, and the nightly reset clears them and restores a realistic history.
+- The nightly rebuild clears what the `demo.example.com` accounts did and writes a realistic history back; what the owner's own admin account did stays.
 
 ## Leave policy (Egyptian Labor Law No. 14 of 2025)
 

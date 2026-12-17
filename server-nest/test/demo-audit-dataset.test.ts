@@ -18,7 +18,6 @@ describe('demo audit history', () => {
   });
 
   it('belongs to the demo admin only', () => {
-    expect(logs.every((log) => log.isDemo)).toBe(true);
     expect(logs.every((log) => log.actorEmail === DEMO_ADMIN_EMAIL)).toBe(true);
     expect(logs.every((log) => log.actorId.equals(dataset.users[0]._id))).toBe(
       true,

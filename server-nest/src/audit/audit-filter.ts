@@ -11,7 +11,7 @@ type AuditFilterInput = Pick<
   'action' | 'search' | 'from' | 'to'
 >;
 
-export function buildAuditFilter(query: AuditFilterInput, demo: boolean) {
+export function buildAuditFilter(query: AuditFilterInput) {
   const term = query.search?.trim();
   const pattern = term ? new RegExp(escapeRegex(term), 'i') : null;
   const createdAt = {
@@ -22,7 +22,6 @@ export function buildAuditFilter(query: AuditFilterInput, demo: boolean) {
   };
 
   return {
-    isDemo: demo,
     ...(query.action ? { action: query.action } : {}),
     ...(Object.keys(createdAt).length > 0 ? { createdAt } : {}),
     ...(pattern

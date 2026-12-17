@@ -4,7 +4,6 @@ import type { ClientSession, Model, Types } from 'mongoose';
 import { User } from './schemas/user.schema.js';
 import { Role } from '../common/enums/role.enum.js';
 import type { AdminPermission } from '../common/enums/admin-permission.enum.js';
-import { demoScope } from '../demo/demo.constants.js';
 
 type NewUser = Pick<User, 'email' | 'password' | 'role'> &
   Partial<
@@ -66,7 +65,9 @@ export class UsersService {
   }
 
   findOwnerAdmin() {
-    return this.userModel.findOne({ role: Role.ADMIN, isOwnerAdmin: true }).exec();
+    return this.userModel
+      .findOne({ role: Role.ADMIN, isOwnerAdmin: true })
+      .exec();
   }
 
   findOldestAdmin() {
@@ -76,32 +77,17 @@ export class UsersService {
       .exec();
   }
 
-  /**
-   * Admin accounts of the viewer's own company. Without a viewer it lists both
-   * companies, which only the backfill migration does.
-   */
-  listAdmins(viewerEmail?: string) {
-    const company = viewerEmail ? { email: demoScope(viewerEmail).email } : {};
-
+  /** Every admin account of the company. */
+  listAdmins() {
     return this.userModel
-      .find({ role: Role.ADMIN, ...company })
+      .find({ role: Role.ADMIN })
       .sort({ createdAt: 1, _id: 1 })
       .lean()
       .exec();
   }
 
-  /**
-   * One admin account, only when it belongs to the viewer's company: an id from
-   * the other company is not found, so no route can reach across.
-   */
-  findAdmin(id: string, viewerEmail: string) {
-    return this.userModel
-      .findOne({
-        _id: id,
-        role: Role.ADMIN,
-        email: demoScope(viewerEmail).email,
-      })
-      .exec();
+  findAdmin(id: string) {
+    return this.userModel.findOne({ _id: id, role: Role.ADMIN }).exec();
   }
 
   findByEmployeeId(employeeId: string | Types.ObjectId) {

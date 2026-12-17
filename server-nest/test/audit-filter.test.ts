@@ -18,25 +18,18 @@ describe('cairoDayStart', () => {
 });
 
 describe('buildAuditFilter', () => {
-  it('scopes the query to demo or real events', () => {
-    expect(buildAuditFilter({}, false)).toEqual({ isDemo: false });
-    expect(buildAuditFilter({}, true)).toEqual({ isDemo: true });
+  it('asks for the whole history when nothing is filtered', () => {
+    expect(buildAuditFilter({})).toEqual({});
   });
 
   it('adds the action', () => {
-    expect(
-      buildAuditFilter({ action: AuditAction.LEAVE_APPROVED }, false),
-    ).toEqual({
-      isDemo: false,
+    expect(buildAuditFilter({ action: AuditAction.LEAVE_APPROVED })).toEqual({
       action: AuditAction.LEAVE_APPROVED,
     });
   });
 
   it('turns the date range into Cairo day bounds', () => {
-    expect(
-      buildAuditFilter({ from: '2026-01-15', to: '2026-01-16' }, false),
-    ).toEqual({
-      isDemo: false,
+    expect(buildAuditFilter({ from: '2026-01-15', to: '2026-01-16' })).toEqual({
       createdAt: {
         $gte: new Date('2026-01-14T22:00:00.000Z'),
         $lt: new Date('2026-01-16T22:00:00.000Z'),
@@ -45,15 +38,12 @@ describe('buildAuditFilter', () => {
   });
 
   it('searches the actor and the target case-insensitively and escapes input', () => {
-    expect(buildAuditFilter({ search: ' a.b* ' }, false)).toEqual({
-      isDemo: false,
+    expect(buildAuditFilter({ search: ' a.b* ' })).toEqual({
       $or: [{ actorEmail: /a\.b\*/i }, { targetLabel: /a\.b\*/i }],
     });
   });
 
   it('ignores a blank search', () => {
-    expect(buildAuditFilter({ search: '   ' }, false)).toEqual({
-      isDemo: false,
-    });
+    expect(buildAuditFilter({ search: '   ' })).toEqual({});
   });
 });

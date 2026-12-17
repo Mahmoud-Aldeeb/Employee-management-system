@@ -51,8 +51,8 @@ export class EmployeesController {
     summary:
       'Every employee with just the fields a dropdown needs, without salaries (admin)',
   })
-  directory(@CurrentUser() actor: JwtPayload) {
-    return this.employees.directory(actor);
+  directory() {
+    return this.employees.directory();
   }
 
   @Get(':id/salary')
@@ -61,11 +61,8 @@ export class EmployeesController {
     summary:
       'The current salary of one employee (admin with the view salaries permission)',
   })
-  salary(
-    @Param('id', ParseObjectIdPipe) id: string,
-    @CurrentUser() actor: JwtPayload,
-  ) {
-    return this.employees.salaryOf(id, actor);
+  salary(@Param('id', ParseObjectIdPipe) id: string) {
+    return this.employees.salaryOf(id);
   }
 
   @Post()

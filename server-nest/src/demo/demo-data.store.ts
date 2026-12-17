@@ -3,12 +3,14 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
 import { AttendanceCorrection } from '../attendance/schemas/attendance-correction.schema.js';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
+import { PasswordToken } from '../auth/password-tokens/password-token.schema.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import { Payslip } from '../payslips/schemas/payslip.schema.js';
 import { Salary } from '../salaries/schemas/salary.schema.js';
 import { AuthSession } from '../sessions/schemas/auth-session.schema.js';
 import { User } from '../users/schemas/user.schema.js';
+import { Role } from '../common/enums/role.enum.js';
 import type { DemoDataset } from './demo-dataset.js';
 import { DEMO_EMAIL_PATTERN } from './demo.constants.js';
 import { AuditLog } from '../audit/schemas/audit-log.schema.js';
@@ -17,6 +19,15 @@ import { Workplace } from '../workplaces/schemas/workplace.schema.js';
 import { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 import { Holiday } from '../holidays/schemas/holiday.schema.js';
 
+/**
+ * Writes the sample data of the one company and takes it away again.
+ *
+ * The company has exactly one set of data: the employees, their shifts, leaves,
+ * payslips and documents, the locations, the holidays and the history. A
+ * rebuild replaces all of it. What it keeps is the accounts an admin signs in
+ * with: every admin account, and the employee record one of them may be linked
+ * to, so the owner never loses their own login to a rebuild.
+ */
 @Injectable()
 export class DemoDataStore {
   constructor(
@@ -32,28 +43,34 @@ export class DemoDataStore {
     @InjectModel(Payslip.name) private readonly payslips: Model<Payslip>,
     @InjectModel(AuthSession.name)
     private readonly authSessions: Model<AuthSession>,
+    @InjectModel(PasswordToken.name)
+    private readonly passwordTokens: Model<PasswordToken>,
     @InjectModel(AuditLog.name) private readonly auditLogs: Model<AuditLog>,
     @InjectModel(Notification.name)
     private readonly notifications: Model<Notification>,
-    @InjectModel(Workplace.name)
-    private readonly workplaces: Model<Workplace>,
+    @InjectModel(Workplace.name) private readonly workplaces: Model<Workplace>,
     @InjectModel(CompanySettings.name)
     private readonly companySettings: Model<CompanySettings>,
-    @InjectModel(Holiday.name)
-    private readonly holidays: Model<Holiday>,
+    @InjectModel(Holiday.name) private readonly holidays: Model<Holiday>,
   ) {}
 
   async clear(session: ClientSession) {
-    const users = await this.users
-      .find({ email: DEMO_EMAIL_PATTERN })
-      .select('_id')
+    // The seeded accounts are rebuilt from the sample data, so only the admin
+    // accounts that are not seeded survive.
+    const admins = await this.users
+      .find({ role: Role.ADMIN, email: { $not: DEMO_EMAIL_PATTERN } })
+      .select('_id email employeeId')
       .session(session)
       .lean()
       .exec();
-    const userIds = users.map((user) => user._id);
+    const keptUserIds = admins.map((admin) => admin._id);
+    const keptEmails = admins.map((admin) => admin.email);
+    const keptEmployeeIds = admins
+      .map((admin) => admin.employeeId)
+      .filter((id): id is NonNullable<typeof id> => Boolean(id));
 
     const employees = await this.employees
-      .find({ userId: { $in: userIds } })
+      .find({ _id: { $nin: keptEmployeeIds } })
       .select('_id')
       .session(session)
       .lean()
@@ -67,21 +84,35 @@ export class DemoDataStore {
     await this.payslips.deleteMany(ownedByEmployee, { session });
     await this.salaries.deleteMany(ownedByEmployee, { session });
     await this.employees.deleteMany({ _id: { $in: employeeIds } }, { session });
+
+    const goneUsers = await this.users
+      .find({ _id: { $nin: keptUserIds } })
+      .select('_id')
+      .session(session)
+      .lean()
+      .exec();
+    const goneUserIds = goneUsers.map((user) => user._id);
+
     await this.authSessions.deleteMany(
-      { userId: { $in: userIds } },
+      { userId: { $nin: keptUserIds } },
       { session },
     );
-    await this.auditLogs.deleteMany({ isDemo: true }, { session });
-    await this.notifications.deleteMany(
-      { userId: { $in: userIds } },
+    await this.passwordTokens.deleteMany(
+      { userId: { $in: goneUserIds } },
       { session },
     );
+    await this.users.deleteMany({ _id: { $in: goneUserIds } }, { session });
 
-    await this.workplaces.deleteMany({ isDemo: true }, { session });
-    await this.companySettings.deleteMany({ isDemo: true }, { session });
-    await this.holidays.deleteMany({ isDemo: true }, { session });
-
-    await this.users.deleteMany({ _id: { $in: userIds } }, { session });
+    // The history of the accounts that are about to be recreated goes with
+    // them; what the owner's own admin account did stays.
+    await this.auditLogs.deleteMany(
+      { actorEmail: { $nin: keptEmails } },
+      { session },
+    );
+    await this.notifications.deleteMany({}, { session });
+    await this.workplaces.deleteMany({}, { session });
+    await this.holidays.deleteMany({}, { session });
+    await this.companySettings.deleteMany({}, { session });
   }
 
   async insert(dataset: DemoDataset, session: ClientSession) {

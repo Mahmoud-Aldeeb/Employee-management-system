@@ -33,7 +33,7 @@ import {
 import { searchClause } from '../common/pagination/search.js';
 import { Role } from '../common/enums/role.enum.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
-import { demoScope } from '../demo/demo.constants.js';
+import { isDemoEmail } from '../demo/demo.constants.js';
 import { InngestService } from '../inngest/inngest.service.js';
 import {
   SalariesService,
@@ -119,10 +119,8 @@ export class EmployeesService {
 
   async findPage(query: ListEmployeesQueryDto, actor: JwtPayload) {
     const canViewSalaries = hasPermission(actor, AdminPermission.VIEW_SALARIES);
-    if (query.department)
-      await this.assertKnownDepartment(query.department, actor);
+    if (query.department) await this.assertKnownDepartment(query.department);
     const scope = allOf(
-      { email: demoScope(actor.email).email },
       query.department ? { department: query.department } : null,
       searchClause(query.search, EMPLOYEE_SEARCH_FIELDS),
     );
@@ -182,9 +180,9 @@ export class EmployeesService {
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
   }
 
-  async directory(actor: JwtPayload) {
+  async directory() {
     const employees = await this.employeeModel
-      .find({ email: demoScope(actor.email).email })
+      .find({})
       .select(
         'firstName lastName position department managerId employmentStatus isDeleted userId',
       )
@@ -209,9 +207,9 @@ export class EmployeesService {
     };
   }
 
-  async salaryOf(id: string, actor: JwtPayload) {
+  async salaryOf(id: string) {
     const employee = await this.employeeModel
-      .findOne({ _id: id, email: demoScope(actor.email).email })
+      .findById(id)
       .select('_id')
       .lean()
       .exec();
@@ -220,10 +218,10 @@ export class EmployeesService {
     return this.salaries.getForEmployee(employee._id);
   }
 
-  /** Ids of every employee record of the viewer's own company. */
-  async idsInScope(viewerEmail: string) {
+  /** Ids of every employee record of the company. */
+  async allIds() {
     const employees = await this.employeeModel
-      .find({ email: demoScope(viewerEmail).email })
+      .find({})
       .select('_id')
       .lean()
       .exec();
@@ -231,15 +229,12 @@ export class EmployeesService {
     return employees.map((employee) => employee._id);
   }
 
-  async findIdsByName(
-    term: string,
-    viewerEmail: string,
-  ): Promise<Types.ObjectId[]> {
+  async findIdsByName(term: string): Promise<Types.ObjectId[]> {
     const clause: MongoFilter | null = searchClause(term, NAME_SEARCH_FIELDS);
     if (!clause) return [];
 
     const matches = await this.employeeModel
-      .find(allOf(clause, { email: demoScope(viewerEmail).email }))
+      .find(allOf(clause))
       .select('_id')
       .limit(NAME_MATCH_LIMIT)
       .lean()
@@ -260,44 +255,28 @@ export class EmployeesService {
     return this.employeeModel.findOne({ _id: user.employeeId }).exec();
   }
 
-  accessSummaries(userIds: string[], employeeIds: string[], actor: JwtPayload) {
+  accessSummaries(userIds: string[], employeeIds: string[]) {
     const clauses = [];
     if (userIds.length > 0) clauses.push({ userId: { $in: userIds } });
     if (employeeIds.length > 0) clauses.push({ _id: { $in: employeeIds } });
     if (clauses.length === 0) return Promise.resolve([]);
 
     return this.employeeModel
-      .find(allOf({ email: demoScope(actor.email).email }, { $or: clauses }))
+      .find(allOf({ $or: clauses }))
       .select('userId firstName lastName position department isDeleted')
       .lean()
       .exec();
   }
 
-  /**
-   * A record by id, without a company check: for ids that came out of data the
-   * viewer already sees, such as a leave or a payslip. An id that arrives from
-   * the caller goes through findInScope instead.
-   */
   findById(id: string) {
     return this.employeeModel.findById(id).exec();
   }
 
-  /**
-   * One employee record, only when it belongs to the viewer's company: an id
-   * from the other company is not found.
-   */
-  findInScope(id: string, viewerEmail: string) {
-    return this.employeeModel
-      .findOne({ _id: id, email: demoScope(viewerEmail).email })
-      .exec();
-  }
-
-  async findActiveIdsByDepartment(department: string, viewerEmail: string) {
+  async findActiveIdsByDepartment(department: string) {
     const employees = await this.employeeModel
       .find({
         department,
         isDeleted: { $ne: true },
-        email: demoScope(viewerEmail).email,
       })
       .select('_id')
       .lean()
@@ -308,9 +287,9 @@ export class EmployeesService {
 
   async create(dto: CreateEmployeeDto, actor: JwtPayload) {
     const invited = dto.password === undefined;
-    if (invited && this.config.get<boolean>('DEMO_MODE') === true) {
+    if (invited && isDemoEmail(actor.email)) {
       throw new BadRequestException(
-        'Invitations are disabled in demo mode. Set a password instead.',
+        'The demo accounts cannot invite people. Set a password instead.',
       );
     }
 
@@ -330,11 +309,11 @@ export class EmployeesService {
     }
 
     const managerId = dto.managerId ?? null;
-    if (managerId) await this.assertValidManager(null, managerId, actor.email);
+    if (managerId) await this.assertValidManager(null, managerId);
     const managerName = managerId
       ? (await this.managerNames([managerId])).get(managerId)
       : undefined;
-    const department = await this.departmentFor(dto.department, actor);
+    const department = await this.departmentFor(dto.department);
 
     let employee: EmployeeDocument;
     try {
@@ -407,7 +386,7 @@ export class EmployeesService {
   }
 
   async resendInvite(id: string, actor: JwtPayload) {
-    const employee = await this.findInScope(id, actor.email);
+    const employee = await this.findById(id);
     if (!employee) throw new NotFoundException('Employee not found');
     if (employee.isDeleted) {
       throw new BadRequestException('This employee is deactivated');
@@ -433,7 +412,7 @@ export class EmployeesService {
   }
 
   async update(id: string, dto: UpdateEmployeeDto, actor: JwtPayload) {
-    const employee = await this.findInScope(id, actor.email);
+    const employee = await this.findById(id);
     if (!employee) throw new NotFoundException('Employee not found');
 
     const {
@@ -447,7 +426,7 @@ export class EmployeesService {
       ...fields
     } = dto;
     if (fields.department !== undefined) {
-      fields.department = await this.departmentFor(fields.department, actor);
+      fields.department = await this.departmentFor(fields.department);
     }
     const employeeChanges = {
       ...fields,
@@ -467,7 +446,7 @@ export class EmployeesService {
       ? String(employee.managerId)
       : null;
     if (managerId && managerId !== currentManagerId) {
-      await this.assertValidManager(id, managerId, actor.email);
+      await this.assertValidManager(id, managerId);
     }
     if (role) this.assertCanManageAdminAccess(actor);
     if (role === Role.ADMIN) {
@@ -545,7 +524,7 @@ export class EmployeesService {
   }
 
   async remove(id: string, actor: JwtPayload) {
-    const employee = await this.findInScope(id, actor.email);
+    const employee = await this.findById(id);
     if (!employee) throw new NotFoundException('Employee not found');
     if (employee.isDeleted) return { success: true };
     await this.assertHasNoActiveReports(
@@ -607,18 +586,15 @@ export class EmployeesService {
    * Departments live in the company settings: a new employee gets the first
    * one unless the admin picked another, and an unknown name is refused.
    */
-  private async assertKnownDepartment(name: string, actor: JwtPayload) {
-    const { departments } = await this.settings.forEmail(actor.email);
+  private async assertKnownDepartment(name: string) {
+    const { departments } = await this.settings.get();
     if (!findDepartment(departments, name)) {
       throw new BadRequestException('Unknown department');
     }
   }
 
-  private async departmentFor(
-    requested: string | undefined,
-    actor: JwtPayload,
-  ) {
-    const { departments } = await this.settings.forEmail(actor.email);
+  private async departmentFor(requested: string | undefined) {
+    const { departments } = await this.settings.get();
     if (!requested?.trim()) return departments[0];
 
     const match = findDepartment(departments, requested);
@@ -793,10 +769,9 @@ export class EmployeesService {
   private async assertValidManager(
     employeeId: string | null,
     managerId: string,
-    viewerEmail: string,
   ) {
     const manager = await this.employeeModel
-      .findOne({ _id: managerId, email: demoScope(viewerEmail).email })
+      .findById(managerId)
       .select('userId isDeleted employmentStatus')
       .lean()
       .exec();

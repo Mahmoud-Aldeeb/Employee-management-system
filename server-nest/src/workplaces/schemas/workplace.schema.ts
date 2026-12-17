@@ -28,10 +28,7 @@ export class Workplace {
 
   @Prop({ default: true })
   isActive!: boolean;
-
-  @Prop({ default: false })
-  isDemo!: boolean;
 }
 
 export const WorkplaceSchema = SchemaFactory.createForClass(Workplace);
-WorkplaceSchema.index({ isDemo: 1, name: 1 }, { unique: true });
+WorkplaceSchema.index({ name: 1 }, { unique: true });

@@ -65,7 +65,7 @@ export class AttendanceCorrectionsController {
     @CurrentUser() user: JwtPayload,
     @Query() query: ListCorrectionsQueryDto,
   ) {
-    return this.corrections.listAll(query, user);
+    return this.corrections.listAll(query);
   }
 
   @Patch(':id')

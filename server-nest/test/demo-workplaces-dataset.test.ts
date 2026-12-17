@@ -11,12 +11,11 @@ const dataset = buildDemoDataset({
 });
 
 describe('demo work locations', () => {
-  it('seeds one active location flagged as demo data', () => {
+  it('seeds the one active location the company works from', () => {
     expect(dataset.workplaces).toHaveLength(1);
     expect(dataset.workplaces[0]).toMatchObject({
       name: 'Cairo HQ',
       isActive: true,
-      isDemo: true,
     });
   });
 

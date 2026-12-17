@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model } from 'mongoose';
-import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import {
   createdAtOf,
   cursorClause,
@@ -9,7 +8,6 @@ import {
   slicePage,
 } from '../common/pagination/cursor.js';
 import { allOf } from '../common/pagination/mongo-filter.js';
-import { demoScope, isDemoEmail } from '../demo/demo.constants.js';
 import { buildAuditFilter } from './audit-filter.js';
 import type { AuditAction, AuditChange, AuditEvent } from './audit.types.js';
 import type { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto.js';
@@ -40,7 +38,6 @@ function toDocument(event: AuditEvent) {
     targetId: event.targetId ? String(event.targetId) : undefined,
     targetLabel: event.targetLabel ?? '',
     changes: event.changes ?? [],
-    isDemo: isDemoEmail(event.actor.email),
   };
 }
 
@@ -69,11 +66,8 @@ export class AuditService {
     }
   }
 
-  async list(
-    query: ListAuditLogsQueryDto,
-    viewer: JwtPayload,
-  ): Promise<AuditLogPage> {
-    const scope = buildAuditFilter(query, demoScope(viewer.email).isDemo);
+  async list(query: ListAuditLogsQueryDto): Promise<AuditLogPage> {
+    const scope = buildAuditFilter(query);
 
     const [found, total] = await Promise.all([
       this.auditModel

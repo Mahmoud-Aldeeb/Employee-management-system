@@ -68,10 +68,7 @@ export class PayslipsService {
   ) {}
 
   async create(dto: CreatePayslipDto, actor: JwtPayload) {
-    const employee = await this.employees.findInScope(
-      dto.employeeId,
-      actor.email,
-    );
+    const employee = await this.employees.findById(dto.employeeId);
     if (!employee) throw new NotFoundException('Employee not found');
 
     const salary = await this.salaries.getForEmployee(employee._id);
@@ -184,12 +181,10 @@ export class PayslipsService {
   ): Promise<MongoFilter> {
     if (this.seesEveryPayslip(user)) {
       const term = search?.trim();
-      const matches = term
-        ? await this.employees.findIdsByName(term, user.email)
-        : null;
+      const matches = term ? await this.employees.findIdsByName(term) : null;
 
       return allOf(
-        { employeeId: { $in: await this.employees.idsInScope(user.email) } },
+        { employeeId: { $in: await this.employees.allIds() } },
         matches ? { employeeId: { $in: matches } } : null,
       );
     }
@@ -218,7 +213,7 @@ export class PayslipsService {
     const payslip = await this.payslipModel
       .findOne({
         _id: id,
-        employeeId: { $in: await this.employees.idsInScope(user.email) },
+        employeeId: { $in: await this.employees.allIds() },
       })
       .populate<{ employeeId: PopulatedEmployee | null }>('employeeId')
       .lean()
@@ -250,7 +245,7 @@ export class PayslipsService {
     const employee = payslip.employee as PopulatedEmployee | null;
     if (!employee) throw new NotFoundException('Payslip not found');
 
-    const settings = await this.settings.forEmail(user.email);
+    const settings = await this.settings.get();
     const input: PayslipPdfInput = {
       companyName: settings.companyName,
       currency: settings.currency,

@@ -39,9 +39,9 @@ import type { NotificationContent } from '../notifications/notification.types.js
 import type { Notification } from '../notifications/schemas/notification.schema.js';
 import type { Workplace } from '../workplaces/schemas/workplace.schema.js';
 import { DEFAULT_COMPANY_SETTINGS } from '../company-settings/company-settings.defaults.js';
+import type { CompanySettingsValues } from '../company-settings/company-settings.defaults.js';
 import { calendarFrom, isHolidayDay } from '../holidays/holidays.rules.js';
 import type { Holiday } from '../holidays/schemas/holiday.schema.js';
-import type { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 
 type WithId<T> = T & { _id: Types.ObjectId };
 
@@ -136,7 +136,6 @@ export interface DemoDataset {
       | 'actorEmail'
       | 'targetLabel'
       | 'changes'
-      | 'isDemo'
       | 'createdAt'
     >
   >;
@@ -150,24 +149,13 @@ export interface DemoDataset {
   workplaces: Array<
     Pick<
       Workplace,
-      'name' | 'latitude' | 'longitude' | 'radiusMeters' | 'isActive' | 'isDemo'
+      'name' | 'latitude' | 'longitude' | 'radiusMeters' | 'isActive'
     >
   >;
 
-  holidays: Array<Pick<Holiday, 'name' | 'date' | 'repeatsYearly' | 'isDemo'>>;
+  holidays: Array<Pick<Holiday, 'name' | 'date' | 'repeatsYearly'>>;
 
-  companySettings: Array<
-    Pick<
-      CompanySettings,
-      | 'companyName'
-      | 'workdayStart'
-      | 'workdayEnd'
-      | 'lateGraceMinutes'
-      | 'weekendDays'
-      | 'departments'
-      | 'isDemo'
-    >
-  >;
+  companySettings: CompanySettingsValues[];
 }
 
 export interface DemoDatasetInput {
@@ -569,7 +557,6 @@ const DEMO_WORKPLACES: DemoDataset['workplaces'] = [
     longitude: 31.2357,
     radiusMeters: 150,
     isActive: true,
-    isDemo: true,
   },
 ];
 
@@ -625,7 +612,7 @@ function isWorkday(day: Date) {
   return weekday !== 5 && weekday !== 6;
 }
 
-/** The public holidays the demo company keeps, one of them a recent day off. */
+/** The public holidays the company keeps, one of them a recent day off. */
 function buildDemoHolidays(today: Date): DemoDataset['holidays'] {
   const year = today.getUTCFullYear();
   let offsite = daysFrom(today, -6);
@@ -636,25 +623,21 @@ function buildDemoHolidays(today: Date): DemoDataset['holidays'] {
       name: 'Coptic Christmas',
       date: new Date(Date.UTC(year, 0, 7)),
       repeatsYearly: true,
-      isDemo: true,
     },
     {
       name: 'Labour Day',
       date: new Date(Date.UTC(year, 4, 1)),
       repeatsYearly: true,
-      isDemo: true,
     },
     {
       name: 'Revolution Day',
       date: new Date(Date.UTC(year, 6, 23)),
       repeatsYearly: true,
-      isDemo: true,
     },
     {
       name: 'Company offsite',
       date: offsite,
       repeatsYearly: false,
-      isDemo: true,
     },
   ];
 }
@@ -950,7 +933,6 @@ function buildAuditLogs({
     actorEmail: actor.email,
     targetLabel,
     changes,
-    isDemo: true,
     createdAt: new Date(Math.min(now.getTime(), createdAt.getTime())),
   });
 
@@ -1386,6 +1368,6 @@ export function buildDemoDataset({
     notifications,
     workplaces: DEMO_WORKPLACES,
     holidays,
-    companySettings: [{ ...DEFAULT_COMPANY_SETTINGS, isDemo: true }],
+    companySettings: [{ ...DEFAULT_COMPANY_SETTINGS }],
   };
 }

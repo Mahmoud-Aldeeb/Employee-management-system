@@ -43,7 +43,7 @@ describe('Notifications in demo mode', () => {
     await ctx.close();
   });
 
-  it('seeds realistic notifications for the demo employee only', async () => {
+  it('seeds realistic notifications for the sample employee', async () => {
     expect(await pageOf(demoEmployee)).toMatchObject({
       total: 7,
       unreadCount: 5,
@@ -71,14 +71,14 @@ describe('Notifications in demo mode', () => {
     });
   });
 
-  it('restores the seeded notifications when the demo resets', async () => {
+  it('restores the seeded notifications when the company is rebuilt', async () => {
     await demoEmployee.post('/api/notifications/read-all');
     expect(await pageOf(demoEmployee)).toMatchObject({
       total: 7,
       unreadCount: 0,
     });
 
-    await ctx.app.get(DemoService, { strict: false }).reset();
+    await ctx.app.get(DemoService, { strict: false }).rebuild();
 
     const freshEmployee = await signInAsDemo('employee');
 

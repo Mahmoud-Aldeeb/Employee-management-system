@@ -15,7 +15,7 @@ NestJS 12 REST API for the Employee Management System.
 
 ## Modules
 
-`auth` · `users` · `sessions` · `employees` · `salaries` · `profile` · `attendance` · `leave` · `payslips` · `payroll` · `documents` · `dashboard` · `analytics` · `audit` · `notifications` · `workplaces` · `admin-access` · `company-settings` · `holidays` · `demo` · `inngest` · `mail` · `health` · `docs`
+`auth` · `users` · `sessions` · `employees` · `salaries` · `profile` · `attendance` · `leave` · `payslips` · `payroll` · `documents` · `dashboard` · `analytics` · `audit` · `notifications` · `workplaces` · `admin-access` · `company-settings` · `holidays` · `demo` · `maintenance` · `inngest` · `mail` · `health` · `docs`
 
 ## Endpoints
 

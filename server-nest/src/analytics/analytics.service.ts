@@ -2,11 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Attendance } from '../attendance/schemas/attendance.schema.js';
-import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { cairoDay, cairoMonthRange } from '../common/utils/cairo-time.js';
-import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 
@@ -49,14 +47,13 @@ export class AnalyticsService {
     @InjectModel(Employee.name) private readonly employeeModel: Model<Employee>,
   ) {}
 
-  async getAnalytics(viewer: JwtPayload) {
+  async getAnalytics() {
     const today = cairoDay();
     const thirtyDaysAgo = new Date(today.getTime() - 30 * DAY_MS);
     const { start: monthStart } = cairoMonthRange();
 
-    // Only the rows of the people this viewer can see are counted.
     const employees = await this.employeeModel
-      .find({ email: demoScope(viewer.email).email })
+      .find({})
       .select('_id isDeleted')
       .lean()
       .exec();

@@ -35,8 +35,8 @@ export class HolidaysController {
     summary:
       'The public holidays of the company, oldest day first (any signed-in account)',
   })
-  list(@CurrentUser() user: JwtPayload) {
-    return this.holidays.list(user);
+  list() {
+    return this.holidays.list();
   }
 
   @Post()

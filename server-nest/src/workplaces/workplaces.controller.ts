@@ -33,13 +33,15 @@ export class WorkplacesController {
 
   @Get()
   @ApiOperation({ summary: 'List the work locations (admin)' })
-  list(@CurrentUser() user: JwtPayload) {
-    return this.workplaces.list(user);
+  list() {
+    return this.workplaces.list();
   }
 
   @Post()
   @RequirePermissions(AdminPermission.EDIT_SETTINGS)
-  @ApiOperation({ summary: 'Add a work location (admin with the edit settings permission)' })
+  @ApiOperation({
+    summary: 'Add a work location (admin with the edit settings permission)',
+  })
   create(@Body() dto: CreateWorkplaceDto, @CurrentUser() actor: JwtPayload) {
     return this.workplaces.create(dto, actor);
   }

@@ -155,7 +155,7 @@ export class LeaveApprovalsService {
     const me = await this.employees.findByUserId(actor.id);
     if (!me) throw new NotFoundException('Employee not found');
 
-    const policy = await this.balances.policyFor(actor.email);
+    const policy = await this.balances.policy();
     const decidedSteps = {
       $elemMatch: {
         approverId: me._id,

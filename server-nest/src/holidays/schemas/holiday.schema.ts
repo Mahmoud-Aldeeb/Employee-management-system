@@ -16,12 +16,9 @@ export class Holiday {
   @Prop({ default: false })
   repeatsYearly!: boolean;
 
-  @Prop({ default: false })
-  isDemo!: boolean;
-
   createdAt!: Date;
   updatedAt!: Date;
 }
 
 export const HolidaySchema = SchemaFactory.createForClass(Holiday);
-HolidaySchema.index({ isDemo: 1, date: 1 }, { unique: true });
+HolidaySchema.index({ date: 1 }, { unique: true });

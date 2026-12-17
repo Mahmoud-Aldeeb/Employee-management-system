@@ -37,11 +37,8 @@ export class PayrollController {
     summary:
       "What a month's run would pay every employee, with the reasons for each deduction (admin with the view salaries permission)",
   })
-  preview(
-    @Query() query: PayrollQueryDto,
-    @CurrentUser() actor: JwtPayload,
-  ) {
-    return this.payroll.preview(query, actor);
+  preview(@Query() query: PayrollQueryDto) {
+    return this.payroll.preview(query);
   }
 
   @Get('export')
@@ -52,12 +49,9 @@ export class PayrollController {
     summary:
       'The month as one Excel sheet: a row per employee and a total row (admin with the view salaries permission)',
   })
-  async export(
-    @Query() query: PayrollQueryDto,
-    @CurrentUser() actor: JwtPayload,
-  ) {
+  async export(@Query() query: PayrollQueryDto) {
     const { month, year, companyName, rules, lines, totals } =
-      await this.payroll.preview(query, actor);
+      await this.payroll.preview(query);
     const period = { month, year };
     const sheet = buildPayrollSheet({
       period,

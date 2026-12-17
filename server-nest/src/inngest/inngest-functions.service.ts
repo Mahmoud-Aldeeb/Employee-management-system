@@ -58,7 +58,7 @@ export class InngestFunctionsService {
       this.leaveApplicationReminder(),
       this.attendanceReminderCron(),
       this.absenceMarkingCron(),
-      this.demoReset(),
+      this.nightlyRebuild(),
       ...this.account.getFunctions(),
     ];
   }
@@ -123,7 +123,7 @@ export class InngestFunctionsService {
             .exec();
           if (!employee) return false;
 
-          const { workdayEnd } = await this.settings.forEmail(employee.email);
+          const { workdayEnd } = await this.settings.get();
           const checkOut = cairoInstant(attendance.date, workdayEnd);
           // A check-in at or after the workday end leaves no check-out to
           // write, so the day stays open for the employee to correct.
@@ -317,14 +317,18 @@ export class InngestFunctionsService {
     );
   }
 
-  private demoReset() {
+  /**
+   * Puts the company's sample data back every night, dated from the new day, so
+   * a visitor always finds today's shifts and this month's payslips.
+   */
+  private nightlyRebuild() {
     return this.inngest.client.createFunction(
       { id: 'demo-reset', triggers: [{ cron: 'TZ=Africa/Cairo 0 3 * * *' }] },
       async ({ step }) => {
         if (!this.demo.isEnabled()) return { skipped: true };
 
-        const summary = await step.run('reset-demo-data', () =>
-          this.demo.reset(),
+        const summary = await step.run('rebuild-company-data', () =>
+          this.demo.rebuild(),
         );
         return { skipped: false, ...summary };
       },

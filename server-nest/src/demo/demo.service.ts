@@ -9,6 +9,7 @@ import bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import type { Connection } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
+import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { UsersService } from '../users/users.service.js';
 import { identityOf } from '../auth/admin-access.js';
 import { buildDemoDataset } from './demo-dataset.js';
@@ -27,6 +28,7 @@ export class DemoService {
     private readonly config: ConfigService,
     private readonly users: UsersService,
     private readonly store: DemoDataStore,
+    private readonly settings: CompanySettingsService,
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
@@ -34,13 +36,19 @@ export class DemoService {
     return this.config.get<boolean>('DEMO_MODE') === true;
   }
 
+  /** Puts the sample data in place the first time a visitor arrives. */
   async ensureSeeded() {
     this.assertEnabled();
     const admin = await this.users.findByEmail(DEMO_ADMIN_EMAIL);
-    if (!admin) await this.reset();
+    if (!admin) await this.rebuild();
   }
 
-  async reset() {
+  /**
+   * Rebuilds the company from the sample data: the same employees, shifts,
+   * leaves, payslips and history every time, dated from today. Admin accounts
+   * survive, so the owner keeps signing in with the same email and password.
+   */
+  async rebuild() {
     this.assertEnabled();
     const passwordHash = await bcrypt.hash(randomUUID(), 10);
     const dataset = buildDemoDataset({ now: new Date(), passwordHash });
@@ -55,7 +63,8 @@ export class DemoService {
       await session.endSession();
     }
 
-    this.logger.log(`Demo data reset: ${dataset.employees.length} employees`);
+    this.settings.invalidate();
+    this.logger.log(`Demo data rebuilt: ${dataset.employees.length} employees`);
     return { employees: dataset.employees.length };
   }
 
@@ -69,8 +78,9 @@ export class DemoService {
   }
 
   /**
-   * Demo rows are only ever written from here, so the flag is checked here too:
-   * a caller's own check would leave the next caller free to wipe a real database.
+   * The sample rows are only ever written from here, so the flag is checked
+   * here too: a caller's own check would leave the next caller free to wipe the
+   * company's data with the demo switched off.
    */
   private assertEnabled() {
     if (!this.isEnabled())

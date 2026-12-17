@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Model, Types } from 'mongoose';
-import { isDemoEmail } from '../demo/demo.constants.js';
 import { UsersService } from '../users/users.service.js';
 import type { NotificationContent } from './notification.types.js';
 import { Notification } from './schemas/notification.schema.js';
@@ -34,16 +33,13 @@ export class NotificationPublisher {
     }
   }
 
-  async notifyAdmins(
-    content: NotificationContent,
-    scope: { demo: boolean },
-    session?: ClientSession,
-  ) {
+  async notifyAdmins(content: NotificationContent, session?: ClientSession) {
     const admins = await this.users.findAdmins();
-    const recipients = admins
-      .filter((admin) => isDemoEmail(admin.email) === scope.demo)
-      .map((admin) => admin._id);
 
-    await this.notify(recipients, content, session);
+    await this.notify(
+      admins.map((admin) => admin._id),
+      content,
+      session,
+    );
   }
 }

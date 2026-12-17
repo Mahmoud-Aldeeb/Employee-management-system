@@ -4,20 +4,30 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog } from '../src/audit/schemas/audit-log.schema.js';
 import { Role } from '../src/common/enums/role.enum.js';
+import {
+  DEMO_ADMIN_EMAIL,
+  DEMO_EMAIL_PATTERN,
+} from '../src/demo/demo.constants.js';
 import { DemoService } from '../src/demo/demo.service.js';
 import { createTestContext } from './utils/test-app.js';
 
 const ADMIN = { email: 'admin@test.local', password: 'Admin#12345' };
-const DEMO_DOMAIN = '@demo.example.com';
 
 interface AuditPage {
   total: number;
   data: { actorEmail: string }[];
 }
 
-describe('Audit log in demo mode', () => {
+describe('Audit log with the demo data', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
   let auditModel: Model<AuditLog>;
+
+  const demoLogin = async () => {
+    const agent = request.agent(ctx.server);
+    const login = await agent.post('/api/demo/login').send({ role: 'admin' });
+    expect(login.status).toBe(200);
+    return agent;
+  };
 
   beforeAll(async () => {
     ctx = await createTestContext({ demoMode: true });
@@ -31,38 +41,61 @@ describe('Audit log in demo mode', () => {
     await ctx.close();
   });
 
-  it('shows demo visitors only demo events and real admins only real ones', async () => {
-    const demo = request.agent(ctx.server);
-    const login = await demo.post('/api/demo/login').send({ role: 'admin' });
-    expect(login.status).toBe(200);
-    const real = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
+  it('shows the whole history of the company to the owner and to a visitor', async () => {
+    const demo = await demoLogin();
+    const owner = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
 
     const demoPage = (await demo.get('/api/audit-logs?limit=50'))
       .body as AuditPage;
-    const realPage = (await real.get('/api/audit-logs?limit=50'))
+    const ownerPage = (await owner.get('/api/audit-logs?limit=50'))
       .body as AuditPage;
 
     expect(demoPage.total).toBeGreaterThan(20);
+    expect(ownerPage.total).toBe(demoPage.total);
+    expect(ownerPage.data.some((row) => row.actorEmail === ADMIN.email)).toBe(
+      true,
+    );
     expect(
-      demoPage.data.every((row) => row.actorEmail.endsWith(DEMO_DOMAIN)),
+      ownerPage.data.some((row) =>
+        row.actorEmail.endsWith('@demo.example.com'),
+      ),
     ).toBe(true);
-    expect(realPage.total).toBe(1);
-    expect(realPage.data[0].actorEmail).toBe(ADMIN.email);
   });
 
-  it('restores the seeded history and drops demo activity on reset', async () => {
+  it('drops what the demo accounts did and keeps the owner activity on a rebuild', async () => {
+    const demo = await demoLogin();
+    const owner = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
     expect(
-      await auditModel.countDocuments({ isDemo: true, action: 'ADMIN_LOGIN' }),
-    ).toBe(1);
+      await auditModel.countDocuments({
+        actorEmail: DEMO_EMAIL_PATTERN,
+        action: 'ADMIN_LOGIN',
+      }),
+    ).toBeGreaterThan(0);
 
-    await ctx.app.get(DemoService, { strict: false }).reset();
+    await ctx.app.get(DemoService, { strict: false }).rebuild();
 
     expect(
-      await auditModel.countDocuments({ isDemo: true, action: 'ADMIN_LOGIN' }),
+      await auditModel.countDocuments({
+        actorEmail: DEMO_EMAIL_PATTERN,
+        action: 'ADMIN_LOGIN',
+      }),
     ).toBe(0);
-    expect(await auditModel.countDocuments({ isDemo: true })).toBeGreaterThan(
-      20,
-    );
-    expect(await auditModel.countDocuments({ isDemo: false })).toBe(1);
+    expect(await auditModel.countDocuments({})).toBeGreaterThan(20);
+    expect(
+      await auditModel.countDocuments({ actorEmail: ADMIN.email }),
+    ).toBeGreaterThan(0);
+    expect(
+      await auditModel.countDocuments({ actorEmail: DEMO_ADMIN_EMAIL }),
+    ).toBeGreaterThan(20);
+
+    const page = (await owner.get('/api/audit-logs?limit=50'))
+      .body as AuditPage;
+    expect(page.data.some((row) => row.actorEmail === ADMIN.email)).toBe(true);
+
+    // A visitor whose account was recreated signs in again and reads the same
+    // history.
+    expect((await demo.get('/api/audit-logs?limit=50')).status).toBe(401);
+    const fresh = await demoLogin();
+    expect((await fresh.get('/api/audit-logs?limit=50')).status).toBe(200);
   });
 });

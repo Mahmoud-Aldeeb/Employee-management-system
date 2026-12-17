@@ -226,15 +226,13 @@ describe('Holidays', () => {
   });
 
   it('changes a holiday and writes the audit entry', async () => {
-    const res = await owner
-      .put(`/api/holidays/${offsiteId}`)
-      .send(
-        body({
-          name: 'Company offsite',
-          date: '2027-12-10',
-          repeatsYearly: true,
-        }),
-      );
+    const res = await owner.put(`/api/holidays/${offsiteId}`).send(
+      body({
+        name: 'Company offsite',
+        date: '2027-12-10',
+        repeatsYearly: true,
+      }),
+    );
 
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
@@ -264,15 +262,13 @@ describe('Holidays', () => {
   });
 
   it('keeps a holiday repeating every year', async () => {
-    const res = await owner
-      .post('/api/holidays')
-      .send(
-        body({
-          name: 'Coptic Christmas',
-          date: '2026-01-07',
-          repeatsYearly: true,
-        }),
-      );
+    const res = await owner.post('/api/holidays').send(
+      body({
+        name: 'Coptic Christmas',
+        date: '2026-01-07',
+        repeatsYearly: true,
+      }),
+    );
 
     expect(res.status).toBe(201);
     expect(res.body.data.repeatsYearly).toBe(true);
@@ -382,20 +378,20 @@ describe('Holidays', () => {
     expect(entry.targetLabel).toBe('Company offsite');
   });
 
-  it('keeps the demo holidays away from the real company', async () => {
+  it('lists every holiday of the company, whoever added it', async () => {
     const holidays = ctx.app.get<Model<Holiday>>(getModelToken(Holiday.name));
     await holidays.create({
-      name: 'Demo only day',
+      name: 'A day added straight to the database',
       date: new Date('2027-03-03T00:00:00.000Z'),
       repeatsYearly: false,
-      isDemo: true,
     });
 
     const list = await owner.get('/api/holidays');
     expect(
       list.body.some(
-        (holiday: { name: string }) => holiday.name === 'Demo only day',
+        (holiday: { name: string }) =>
+          holiday.name === 'A day added straight to the database',
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 });

@@ -27,7 +27,7 @@ describe('Invitations in demo mode', () => {
       .send(employeePayload('demo.invite@test.local', { password: undefined }));
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toContain('Invitations are disabled in demo mode');
+    expect(res.body.error).toContain('The demo accounts cannot invite people');
   });
 
   it('never sends reset links to demo accounts', async () => {

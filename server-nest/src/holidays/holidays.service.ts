@@ -13,7 +13,6 @@ import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
-import { isDemoEmail } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import type { CreateHolidayDto } from './dto/create-holiday.dto.js';
 import type { UpdateHolidayDto } from './dto/update-holiday.dto.js';
@@ -57,35 +56,28 @@ export class HolidaysService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(viewer: JwtPayload): Promise<HolidayView[]> {
-    const holidays = await this.forCompany(isDemoEmail(viewer.email));
+  async list(): Promise<HolidayView[]> {
+    const holidays = await this.all();
     return holidays.map(toView);
   }
 
-  /** The holidays of the company the given account belongs to. */
-  async calendarFor(email: string): Promise<HolidayCalendar> {
-    return this.calendarForCompany(isDemoEmail(email));
-  }
-
-  /** The holidays of the demo company or of the real one. */
-  async calendarForCompany(isDemo: boolean): Promise<HolidayCalendar> {
-    return calendarFrom(await this.forCompany(isDemo));
+  /** The company's holidays, as the leave and attendance rules read them. */
+  async calendar(): Promise<HolidayCalendar> {
+    return calendarFrom(await this.all());
   }
 
   async create(dto: CreateHolidayDto, actor: JwtPayload) {
-    const isDemo = isDemoEmail(actor.email);
     const draft = this.draft(dto);
-    const problem = holidayProblem(draft, await this.forCompany(isDemo));
+    const problem = holidayProblem(draft, await this.all());
     if (problem) throw new BadRequestException(problem);
 
     try {
       const created = await withTransaction(
         this.connection,
         async (session) => {
-          const [holiday] = await this.holidayModel.create(
-            [{ ...draft, isDemo }],
-            { session },
-          );
+          const [holiday] = await this.holidayModel.create([{ ...draft }], {
+            session,
+          });
           await this.audit.record(
             {
               action: AuditAction.HOLIDAY_CREATED,
@@ -100,7 +92,7 @@ export class HolidaysService {
             },
             session,
           );
-          await this.clearAbsencesOn(dayKey(draft.date), isDemo, session);
+          await this.clearAbsencesOn(dayKey(draft.date), session);
           return holiday;
         },
       );
@@ -112,15 +104,14 @@ export class HolidaysService {
   }
 
   async update(id: string, dto: UpdateHolidayDto, actor: JwtPayload) {
-    const isDemo = isDemoEmail(actor.email);
-    const holiday = await this.findOwned(id, isDemo);
+    const holiday = await this.findOwned(id);
     const before: HolidayLike = {
       name: holiday.name,
       date: holiday.date,
       repeatsYearly: holiday.repeatsYearly,
     };
     const draft = this.draft(dto);
-    const others = (await this.forCompany(isDemo)).filter(
+    const others = (await this.all()).filter(
       (other) => String((other as { _id: unknown })._id) !== String(id),
     );
     const problem = holidayProblem(draft, others);
@@ -148,7 +139,7 @@ export class HolidaysService {
         }
 
         if (dayKey(before.date) !== dayKey(draft.date)) {
-          await this.clearAbsencesOn(dayKey(draft.date), isDemo, session);
+          await this.clearAbsencesOn(dayKey(draft.date), session);
         }
       });
     } catch (error) {
@@ -159,7 +150,7 @@ export class HolidaysService {
   }
 
   async remove(id: string, actor: JwtPayload) {
-    const holiday = await this.findOwned(id, isDemoEmail(actor.email));
+    const holiday = await this.findOwned(id);
 
     await withTransaction(this.connection, async (session) => {
       await this.holidayModel.deleteOne({ _id: id }, { session }).exec();
@@ -190,9 +181,9 @@ export class HolidaysService {
   }
 
   /** Every holiday of the company, oldest day first. */
-  private async forCompany(isDemo: boolean) {
+  private async all() {
     const holidays = await this.holidayModel
-      .find({ isDemo })
+      .find({})
       .sort({ date: 1 })
       .lean()
       .exec();
@@ -200,8 +191,8 @@ export class HolidaysService {
     return holidays as Array<HolidayLike & { _id: unknown }>;
   }
 
-  private async findOwned(id: string, isDemo: boolean) {
-    const holiday = await this.holidayModel.findOne({ _id: id, isDemo }).exec();
+  private async findOwned(id: string) {
+    const holiday = await this.holidayModel.findOne({ _id: id }).exec();
     if (!holiday) throw new NotFoundException('Holiday not found');
     return holiday;
   }
@@ -210,19 +201,13 @@ export class HolidaysService {
    * A day that becomes a holiday is not an absence any more, so the absence
    * rows already written for it go. Days someone actually worked keep theirs.
    */
-  private async clearAbsencesOn(
-    day: string,
-    isDemo: boolean,
-    session: ClientSession,
-  ) {
+  private async clearAbsencesOn(day: string, session: ClientSession) {
     const employees = await this.employeeModel
       .find({ isDeleted: false })
-      .select('_id email')
+      .select('_id')
       .lean()
       .exec();
-    const employeeIds = employees
-      .filter((employee) => isDemoEmail(employee.email) === isDemo)
-      .map((employee) => employee._id);
+    const employeeIds = employees.map((employee) => employee._id);
 
     if (employeeIds.length === 0) return;
 

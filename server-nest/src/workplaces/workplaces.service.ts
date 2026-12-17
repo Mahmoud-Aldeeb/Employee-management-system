@@ -11,7 +11,6 @@ import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
-import { isDemoEmail } from '../demo/demo.constants.js';
 import type { CreateWorkplaceDto } from './dto/create-workplace.dto.js';
 import type { UpdateWorkplaceDto } from './dto/update-workplace.dto.js';
 import { Workplace } from './schemas/workplace.schema.js';
@@ -58,9 +57,9 @@ export class WorkplacesService {
     private readonly audit: AuditService,
   ) {}
 
-  async list(viewer: JwtPayload) {
+  async list() {
     const workplaces = await this.workplaceModel
-      .find({ isDemo: isDemoEmail(viewer.email) })
+      .find({})
       .sort({ createdAt: 1 })
       .lean()
       .exec();
@@ -69,10 +68,7 @@ export class WorkplacesService {
   }
 
   findActive() {
-    return this.workplaceModel
-      .find({ isActive: true, isDemo: false })
-      .lean()
-      .exec();
+    return this.workplaceModel.find({ isActive: true }).lean().exec();
   }
 
   async create(dto: CreateWorkplaceDto, actor: JwtPayload) {
@@ -80,10 +76,9 @@ export class WorkplacesService {
       const created = await withTransaction(
         this.connection,
         async (session) => {
-          const [workplace] = await this.workplaceModel.create(
-            [{ ...dto, isDemo: isDemoEmail(actor.email) }],
-            { session },
-          );
+          const [workplace] = await this.workplaceModel.create([{ ...dto }], {
+            session,
+          });
           await this.audit.record(
             {
               action: AuditAction.WORKPLACE_CREATED,
@@ -109,7 +104,7 @@ export class WorkplacesService {
   }
 
   async update(id: string, dto: UpdateWorkplaceDto, actor: JwtPayload) {
-    const workplace = await this.findOwned(id, actor);
+    const workplace = await this.findOwned(id);
     const changes = diffFields(workplace.toObject(), dto, AUDITED_FIELDS);
 
     try {
@@ -138,7 +133,7 @@ export class WorkplacesService {
   }
 
   async remove(id: string, actor: JwtPayload) {
-    const workplace = await this.findOwned(id, actor);
+    const workplace = await this.findOwned(id);
 
     await withTransaction(this.connection, async (session) => {
       await this.workplaceModel.deleteOne({ _id: id }, { session }).exec();
@@ -157,10 +152,8 @@ export class WorkplacesService {
     return { success: true };
   }
 
-  private async findOwned(id: string, actor: JwtPayload) {
-    const workplace = await this.workplaceModel
-      .findOne({ _id: id, isDemo: isDemoEmail(actor.email) })
-      .exec();
+  private async findOwned(id: string) {
+    const workplace = await this.workplaceModel.findOne({ _id: id }).exec();
     if (!workplace) throw new NotFoundException('Work location not found');
     return workplace;
   }

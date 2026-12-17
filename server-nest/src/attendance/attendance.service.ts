@@ -75,8 +75,8 @@ export class AttendanceService {
       }
 
       const [company, holidays] = await Promise.all([
-        this.settings.forEmail(employee.email),
-        this.holidays.calendarFor(employee.email),
+        this.settings.get(),
+        this.holidays.calendar(),
       ]);
       const proof = await this.location.verifyCheckIn(employee, sample, now);
       const flag =

@@ -6,7 +6,6 @@ import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { isDuplicateKeyError } from '../common/utils/mongo-errors.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
-import { isDemoEmail } from '../demo/demo.constants.js';
 import {
   DEFAULT_COMPANY_SETTINGS,
   type CompanySettingsValues,
@@ -25,10 +24,7 @@ const CACHE_TTL_MS = 30_000;
 
 @Injectable()
 export class CompanySettingsService {
-  private readonly cache = new Map<
-    boolean,
-    { value: CompanySettingsValues; at: number }
-  >();
+  private cache?: { value: CompanySettingsValues; at: number };
 
   constructor(
     @InjectModel(CompanySettings.name)
@@ -37,28 +33,27 @@ export class CompanySettingsService {
     private readonly audit: AuditService,
   ) {}
 
-  /** The settings of the company the given account belongs to. */
-  forEmail(email: string) {
-    return this.get(isDemoEmail(email));
-  }
+  async get(): Promise<CompanySettingsValues> {
+    if (this.cache && Date.now() - this.cache.at < CACHE_TTL_MS)
+      return this.cache.value;
 
-  async get(isDemo = false): Promise<CompanySettingsValues> {
-    const cached = this.cache.get(isDemo);
-    if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
-
-    const value = await this.load(isDemo);
-    this.cache.set(isDemo, { value, at: Date.now() });
+    const value = await this.load();
+    this.cache = { value, at: Date.now() };
     return value;
   }
 
   /** Creates the record from the shipped defaults when it does not exist yet. */
-  async ensureSeeded(isDemo = false) {
-    return this.get(isDemo);
+  async ensureSeeded() {
+    return this.get();
+  }
+
+  /** Drops the cached copy, so the next read sees what is stored now. */
+  invalidate() {
+    this.cache = undefined;
   }
 
   async update(dto: UpdateCompanySettingsDto, actor: JwtPayload) {
-    const isDemo = isDemoEmail(actor.email);
-    const record = await this.storedRecord(isDemo);
+    const record = await this.storedRecord();
     const current = withDefaults(record.toObject());
 
     const next = normalizeSettings({
@@ -97,37 +92,51 @@ export class CompanySettingsService {
       });
     }
 
-    this.cache.delete(isDemo);
+    this.invalidate();
     return { success: true, data: changes.length > 0 ? next : current };
   }
 
   /** The stored record, seeding it first when the install has none. */
-  private async storedRecord(isDemo: boolean) {
-    const found = await this.settingsModel.findOne({ isDemo }).exec();
+  private async storedRecord() {
+    const found = await this.settingsModel
+      .findOne({})
+      .sort({ createdAt: 1, _id: 1 })
+      .exec();
     if (found) return found;
 
-    await this.load(isDemo);
-    const seeded = await this.settingsModel.findOne({ isDemo }).exec();
+    await this.load();
+    const seeded = await this.settingsModel
+      .findOne({})
+      .sort({ createdAt: 1, _id: 1 })
+      .exec();
     if (!seeded) {
       throw new BadRequestException('The company settings are not set up yet');
     }
     return seeded;
   }
 
-  private async load(isDemo: boolean): Promise<CompanySettingsValues> {
-    const stored = await this.settingsModel.findOne({ isDemo }).lean().exec();
+  private async load(): Promise<CompanySettingsValues> {
+    const stored = await this.settingsModel
+      .findOne({})
+      .sort({ createdAt: 1, _id: 1 })
+      .lean()
+      .exec();
     if (stored) return withDefaults(stored);
 
     try {
       const [created] = await this.settingsModel.create([
-        { ...DEFAULT_COMPANY_SETTINGS, isDemo },
+        { ...DEFAULT_COMPANY_SETTINGS },
       ]);
       return withDefaults(created.toObject());
     } catch (error) {
       if (!isDuplicateKeyError(error)) throw error;
 
       // Another instance seeded it first; take theirs.
-      const raced = await this.settingsModel.findOne({ isDemo }).lean().exec();
+      const raced = await this.settingsModel
+        .findOne({})
+        .sort({ createdAt: 1, _id: 1 })
+        .lean()
+        .exec();
       if (!raced) throw error;
       return withDefaults(raced);
     }

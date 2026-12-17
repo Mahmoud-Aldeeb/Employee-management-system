@@ -6,7 +6,6 @@ import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import { Role } from '../common/enums/role.enum.js';
 import { cairoDay, cairoMonthRange } from '../common/utils/cairo-time.js';
-import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import { Salary } from '../salaries/schemas/salary.schema.js';
@@ -39,20 +38,14 @@ export class AdminDashboardService {
     private readonly leaveBalances: LeaveBalanceService,
   ) {}
 
-  async getDashboard(
-    canViewSalaries: boolean,
-    viewerEmail: string,
-  ): Promise<AdminDashboard> {
+  async getDashboard(canViewSalaries: boolean): Promise<AdminDashboard> {
     const today = cairoDay();
-    const policy = await this.leaveBalances.policyFor(viewerEmail);
+    const policy = await this.leaveBalances.policy();
     const { start: monthStart, end: monthEnd } = cairoMonthRange();
     const trendStart = new Date(today.getTime() - (TREND_DAYS - 1) * DAY_MS);
 
     const employees = await this.employeeModel
-      .find({
-        isDeleted: { $ne: true },
-        email: demoScope(viewerEmail).email,
-      })
+      .find({ isDeleted: { $ne: true } })
       .select('department joinDate')
       .lean()
       .exec();
@@ -80,7 +73,11 @@ export class AdminDashboardService {
                 // An absence is not a day someone came in.
                 checkedIn: {
                   $sum: {
-                    $cond: [{ $ne: ['$status', AttendanceStatus.ABSENT] }, 1, 0],
+                    $cond: [
+                      { $ne: ['$status', AttendanceStatus.ABSENT] },
+                      1,
+                      0,
+                    ],
                   },
                 },
                 late: {

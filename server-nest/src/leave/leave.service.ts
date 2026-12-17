@@ -135,16 +135,14 @@ export class LeaveService {
 
   async findAll(user: JwtPayload, query: ListLeavesQueryDto) {
     const status = query.status ? { status: query.status } : null;
-    const policy = await this.balances.policyFor(user.email);
+    const policy = await this.balances.policy();
 
     if (user.role === Role.ADMIN) {
       const term = query.search?.trim();
-      const matches = term
-        ? await this.employees.findIdsByName(term, user.email)
-        : null;
+      const matches = term ? await this.employees.findIdsByName(term) : null;
       const scope = allOf(
         status,
-        { employeeId: { $in: await this.employees.idsInScope(user.email) } },
+        { employeeId: { $in: await this.employees.allIds() } },
         matches ? { employeeId: { $in: matches } } : null,
       );
 

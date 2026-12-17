@@ -38,11 +38,11 @@ describe('Demo mode (disabled)', () => {
     expect(res.body.error).toBe('Demo mode is disabled');
   });
 
-  it('refuses to seed or reset the demo data and writes no demo rows', async () => {
+  it('refuses to seed or rebuild the company and writes no demo rows', async () => {
     const demo = ctx.app.get(DemoService);
 
     await expect(demo.ensureSeeded()).rejects.toThrow('Demo mode is disabled');
-    await expect(demo.reset()).rejects.toThrow('Demo mode is disabled');
+    await expect(demo.rebuild()).rejects.toThrow('Demo mode is disabled');
     expect(await demoUsers()).toBe(0);
   });
 });

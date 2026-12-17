@@ -6,8 +6,9 @@ import { DEFAULT_COMPANY_SETTINGS } from '../company-settings.defaults.js';
 export type CompanySettingsDocument = HydratedDocument<CompanySettings>;
 
 /**
- * One record per installation: `isDemo` false for the real company and true
- * for the demo accounts, so a demo visitor cannot change the real settings.
+ * One record per installation: the company's own settings. Everything the app
+ * reads lives on that single record, and the nightly rebuild puts the shipped
+ * defaults back.
  */
 @Schema({ timestamps: true })
 export class CompanySettings {
@@ -63,14 +64,9 @@ export class CompanySettings {
   @Prop({ type: Number, required: true, min: 1, max: 31, default: 30 })
   payrollDaysPerMonth!: number;
 
-  @Prop({ default: false })
-  isDemo!: boolean;
-
   createdAt!: Date;
   updatedAt!: Date;
 }
 
 export const CompanySettingsSchema =
   SchemaFactory.createForClass(CompanySettings);
-
-CompanySettingsSchema.index({ isDemo: 1 }, { unique: true });

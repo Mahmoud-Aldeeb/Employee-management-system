@@ -6,7 +6,6 @@ import { AuditService } from '../audit/audit.service.js';
 import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
-import { demoScope } from '../demo/demo.constants.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
@@ -99,8 +98,8 @@ export class PayrollService {
     private readonly notifications: NotificationPublisher,
   ) {}
 
-  async preview(query: PayrollQueryDto, actor: JwtPayload) {
-    const plan = await this.plan(query, actor);
+  async preview(query: PayrollQueryDto) {
+    const plan = await this.plan(query);
 
     return {
       month: plan.period.month,
@@ -116,7 +115,7 @@ export class PayrollService {
 
   /** Writes the month's payslips, leaving every decided payslip untouched. */
   async run(dto: RunPayrollDto, actor: JwtPayload) {
-    const plan = await this.plan(dto, actor);
+    const plan = await this.plan(dto);
     const docs = plan.pending;
 
     if (docs.length === 0) {
@@ -172,17 +171,14 @@ export class PayrollService {
   }
 
   /** Everything the preview, the run and the export share. */
-  async plan(period: MonthPeriod, actor: JwtPayload): Promise<PayrollPlan> {
-    const settings = await this.settings.forEmail(actor.email);
+  async plan(period: MonthPeriod): Promise<PayrollPlan> {
+    const settings = await this.settings.get();
     const rules = rulesFromSettings(settings);
     const { start, end } = monthRange(period);
 
     const [employees, attendance] = await Promise.all([
       this.employeeModel
-        .find({
-          isDeleted: { $ne: true },
-          email: demoScope(actor.email).email,
-        })
+        .find({ isDeleted: { $ne: true } })
         .select(
           'firstName lastName position department employmentStatus joinDate userId email',
         )
@@ -341,7 +337,9 @@ export class PayrollService {
 
       return {
         count: inserted.length,
-        employeeIds: new Set(inserted.map((payslip) => String(payslip.employeeId))),
+        employeeIds: new Set(
+          inserted.map((payslip) => String(payslip.employeeId)),
+        ),
       };
     } catch (error) {
       if (!isDuplicateKeyError(error)) throw error;

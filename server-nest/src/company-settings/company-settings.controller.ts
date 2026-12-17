@@ -24,8 +24,8 @@ export class CompanySettingsController {
     summary:
       'The company name, workday hours, weekend days and departments (any signed-in account)',
   })
-  read(@CurrentUser() user: JwtPayload) {
-    return this.settings.forEmail(user.email);
+  read() {
+    return this.settings.get();
   }
 
   @Put()

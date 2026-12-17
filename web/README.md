@@ -42,4 +42,4 @@ proxy.ts               redirects visitors without a session cookie to /login
 
 ## Audit log
 
-Admins can review every administrative action at `/audit-log`: employee changes, salary updates, leave decisions, payslips and payroll runs, documents, company settings, holidays, work locations, admin access, admin sign-ins and password changes. Each entry shows who did it, to whom, when (Cairo time) and the values before and after. Passwords and secrets are never stored. Filters (event type, search, date range) and pagination run on the server (`GET /api/audit-logs`). Entries expire after 180 days, and demo visitors only see demo events.
+Admins can review every administrative action at `/audit-log`: employee changes, salary updates, leave decisions, payslips and payroll runs, documents, company settings, holidays, work locations, admin access, admin sign-ins and password changes. Each entry shows who did it, to whom, when (Cairo time) and the values before and after. Passwords and secrets are never stored. Filters (event type, search, date range) and pagination run on the server (`GET /api/audit-logs`). Entries expire after 180 days.

@@ -134,8 +134,13 @@ describe('Demo mode (enabled)', () => {
   it('restores the original data on reset', async () => {
     const { agent } = await demoAgent('admin');
     const before = await agent.get('/api/employees');
-    const rows = before.body.data as Array<{ id: string; managerId: string | null }>;
-    const leaf = rows.find((row) => !rows.some((other) => other.managerId === row.id));
+    const rows = before.body.data as Array<{
+      id: string;
+      managerId: string | null;
+    }>;
+    const leaf = rows.find(
+      (row) => !rows.some((other) => other.managerId === row.id),
+    );
     await agent.delete(`/api/employees/${leaf?.id}`);
 
     const afterDelete = await agent.get('/api/employees');
@@ -145,7 +150,7 @@ describe('Demo mode (enabled)', () => {
       ),
     ).toHaveLength(1);
 
-    await ctx.app.get(DemoService).reset();
+    await ctx.app.get(DemoService).rebuild();
 
     const { agent: fresh } = await demoAgent('admin');
     const restored = await fresh.get('/api/employees');

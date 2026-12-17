@@ -29,14 +29,11 @@ export class LeaveBalanceService {
     private readonly holidays: HolidaysService,
   ) {}
 
-  /**
-   * The statutory policy with the weekend days and public holidays of the
-   * account's company.
-   */
-  async policyFor(email: string): Promise<LeavePolicy> {
+  /** The statutory policy with the company's weekend days and holidays. */
+  async policy(): Promise<LeavePolicy> {
     const [company, holidays] = await Promise.all([
-      this.settings.forEmail(email),
-      this.holidays.calendarFor(email),
+      this.settings.get(),
+      this.holidays.calendar(),
     ]);
 
     return leavePolicyFrom(company, holidays);
@@ -48,7 +45,7 @@ export class LeaveBalanceService {
   ) {
     const [leaves, policy] = await Promise.all([
       this.loadBooked(employee._id),
-      this.policyFor(employee.email),
+      this.policy(),
     ]);
 
     return computeBalance({
@@ -67,7 +64,7 @@ export class LeaveBalanceService {
   ) {
     const [existing, policy] = await Promise.all([
       this.loadBooked(employee._id, excludeLeaveId),
-      this.policyFor(employee.email),
+      this.policy(),
     ]);
     const problem = findBookingProblem(request, {
       joinDate: employee.joinDate,

@@ -6,7 +6,6 @@ import { AttendanceStatus } from '../../common/enums/attendance-status.enum.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
 import { cairoDay } from '../../common/utils/cairo-time.js';
 import { isDuplicateKeyError } from '../../common/utils/mongo-errors.js';
-import { isDemoEmail } from '../../demo/demo.constants.js';
 import { Employee } from '../../employees/schemas/employee.schema.js';
 import { HolidaysService } from '../../holidays/holidays.service.js';
 import { dayKey, startOfUtcDay } from '../../holidays/holidays.rules.js';
@@ -56,30 +55,28 @@ export class AbsenceService {
       return { date: dayKey(target), marked: 0, skipped: null };
     }
 
-    const [employees, records, leaves, realRules, demoRules] =
-      await Promise.all([
-        this.employeeModel
-          .find({ isDeleted: { $ne: true } })
-          .select('email employmentStatus joinDate isDeleted')
-          .lean()
-          .exec(),
-        this.attendanceModel
-          .find({ date: target })
-          .select('employeeId')
-          .lean()
-          .exec(),
-        this.leaveModel
-          .find({
-            status: LeaveStatus.APPROVED,
-            startDate: { $lte: target },
-            endDate: { $gte: target },
-          })
-          .select('employeeId')
-          .lean()
-          .exec(),
-        this.rulesFor(false),
-        this.rulesFor(true),
-      ]);
+    const [employees, records, leaves, rules] = await Promise.all([
+      this.employeeModel
+        .find({ isDeleted: { $ne: true } })
+        .select('email employmentStatus joinDate isDeleted')
+        .lean()
+        .exec(),
+      this.attendanceModel
+        .find({ date: target })
+        .select('employeeId')
+        .lean()
+        .exec(),
+      this.leaveModel
+        .find({
+          status: LeaveStatus.APPROVED,
+          startDate: { $lte: target },
+          endDate: { $gte: target },
+        })
+        .select('employeeId')
+        .lean()
+        .exec(),
+      this.rules(),
+    ]);
 
     const attended = new Set(
       records.map((record) => String(record.employeeId)),
@@ -91,7 +88,6 @@ export class AbsenceService {
     const skipped = new Set<AbsenceReason>();
 
     for (const employee of employees) {
-      const rules = isDemoEmail(employee.email) ? demoRules : realRules;
       const dayOff = dayOffReason(target, rules);
       if (dayOff) {
         skipped.add(dayOff);
@@ -167,10 +163,10 @@ export class AbsenceService {
     return { date: dayKey(target), marked, skipped: only };
   }
 
-  private async rulesFor(isDemo: boolean): Promise<WorkingDayRules> {
+  private async rules(): Promise<WorkingDayRules> {
     const [settings, holidays] = await Promise.all([
-      this.settings.get(isDemo),
-      this.holidays.calendarForCompany(isDemo),
+      this.settings.get(),
+      this.holidays.calendar(),
     ]);
 
     return {

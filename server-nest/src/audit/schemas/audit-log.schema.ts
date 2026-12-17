@@ -26,9 +26,6 @@ export class AuditLog {
   @Prop({ type: [mongoose.Schema.Types.Mixed], default: [] })
   changes!: AuditChange[];
 
-  @Prop({ default: false })
-  isDemo!: boolean;
-
   createdAt!: Date;
 }
 
@@ -37,4 +34,4 @@ AuditLogSchema.index(
   { createdAt: 1 },
   { expireAfterSeconds: AUDIT_RETENTION_SECONDS },
 );
-AuditLogSchema.index({ isDemo: 1, createdAt: -1 });
+AuditLogSchema.index({ createdAt: -1 });
