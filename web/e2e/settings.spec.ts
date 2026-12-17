@@ -91,9 +91,14 @@ test("adds a public holiday, keeps it and removes it", async () => {
   await section.getByRole("checkbox", { name: "Repeats every year" }).check();
   await section.getByRole("button", { name: "Add holiday" }).click();
 
-  await expect(page.getByText("Holiday added")).toBeVisible();
-  await expect(section.getByText("E2E Founders Day")).toBeVisible();
-  await expect(section.getByText("Every year", { exact: true })).toBeVisible();
+  // The company keeps the sample holidays too, so every check names its own row
+  // instead of matching whatever else is in the section.
+  const added = section
+    .getByRole("listitem")
+    .filter({ hasText: "E2E Founders Day" });
+  await expect(added).toBeVisible();
+  await expect(added.getByText("Every year", { exact: true })).toBeVisible();
+  await expect(page.getByText("Holiday added").first()).toBeVisible();
 
   await page.reload();
   const reloaded = page.getByRole("region", { name: "Public holidays" });

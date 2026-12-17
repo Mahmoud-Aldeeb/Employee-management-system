@@ -14,6 +14,9 @@ const sara = employeePayload(uniqueEmail("sara"), {
   firstName: "Sara",
   lastName: "Ali",
   position: "Designer",
+  // The company has a work location of its own, so this account clocks in
+  // without one instead of depending on where the browser says it is.
+  canCheckInAnywhere: true,
 });
 const omar = employeePayload(uniqueEmail("omar"), {
   firstName: "Omar",

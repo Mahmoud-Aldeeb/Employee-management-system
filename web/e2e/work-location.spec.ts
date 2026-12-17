@@ -63,8 +63,10 @@ test("the admin adds a work location from settings", async () => {
   await dialog.getByRole("button", { name: "Save location" }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(section.getByText(NAME)).toBeVisible();
-  await expect(section.getByText(/150 m radius/)).toBeVisible();
+  // The company keeps the sample location too, so the check names its own row.
+  const row = section.getByRole("listitem").filter({ hasText: NAME });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/150 m radius/)).toBeVisible();
 });
 
 test("an employee far from the office is refused with the distance", async () => {
