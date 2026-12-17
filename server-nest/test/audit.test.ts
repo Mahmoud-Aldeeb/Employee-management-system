@@ -3,6 +3,7 @@ import type { Model } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog } from '../src/audit/schemas/audit-log.schema.js';
+import { ADMIN_PERMISSIONS } from '../src/common/enums/admin-permission.enum.js';
 import type { LeaveType } from '../src/common/enums/leave-type.enum.js';
 import { Role } from '../src/common/enums/role.enum.js';
 import { LeaveApplication } from '../src/leave/schemas/leave-application.schema.js';
@@ -277,5 +278,18 @@ describe('Audit log', () => {
     expect(
       indexes.some((index) => index.expireAfterSeconds === 180 * 24 * 60 * 60),
     ).toBe(true);
+  });
+
+  it('stays with the owner, even for an admin granted every permission', async () => {
+    const email = 'second-admin@test.local';
+    await ctx.createUser(email, 'Second#12345', Role.ADMIN, {
+      isOwnerAdmin: false,
+      permissions: [...ADMIN_PERMISSIONS],
+    });
+    const second = await ctx.login(email, 'Second#12345', 'admin');
+
+    const res = await second.get('/api/audit-logs');
+    expect(res.status).toBe(403);
+    expect(res.body.error).toBe('Only the company owner can do this.');
   });
 });
