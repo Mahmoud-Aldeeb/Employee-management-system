@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -13,8 +15,11 @@ import {
   MaxLength,
   IsBoolean,
   IsMongoId,
+  ValidateNested,
 } from 'class-validator';
 import { Role } from '../../common/enums/role.enum.js';
+import { SalaryComponentDto } from '../../salaries/dto/salary-component.dto.js';
+import { MAX_COMPONENTS } from '../../salaries/salary-components.js';
 
 export class CreateEmployeeDto {
   @ApiProperty({ example: 'Mona' })
@@ -58,14 +63,42 @@ export class CreateEmployeeDto {
   @Min(0)
   basicSalary?: number;
 
-  @ApiPropertyOptional({ type: Number, minimum: 0, example: 500, default: 0 })
+  @ApiPropertyOptional({
+    type: [SalaryComponentDto],
+    description:
+      'Everything the pay is made of beyond the basic salary, each line named: allowances, insurance, tax, a loan. Send this instead of allowances and deductions.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_COMPONENTS)
+  @ValidateNested({ each: true })
+  @Type(() => SalaryComponentDto)
+  components?: SalaryComponentDto[];
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    example: 500,
+    default: 0,
+    deprecated: true,
+    description:
+      'Kept for older clients: read as one earning component called "Allowances". Use components instead.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
   @Min(0)
   allowances?: number;
 
-  @ApiPropertyOptional({ type: Number, minimum: 0, example: 200, default: 0 })
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 0,
+    example: 200,
+    default: 0,
+    deprecated: true,
+    description:
+      'Kept for older clients: read as one deduction component called "Deductions on record". Use components instead.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsNumber()

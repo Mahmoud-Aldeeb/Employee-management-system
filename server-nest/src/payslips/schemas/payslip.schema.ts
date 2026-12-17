@@ -3,9 +3,9 @@ import mongoose, { type HydratedDocument } from 'mongoose';
 
 export type PayslipDocument = HydratedDocument<Payslip>;
 
-/** One reason on a payslip, with the amount it took off. */
+/** One line of a payslip: what it is for, the working, and the money. */
 @Schema({ _id: false })
-export class PayslipDeductionLine {
+export class PayslipLine {
   @Prop({ required: true })
   label!: string;
 
@@ -16,8 +16,7 @@ export class PayslipDeductionLine {
   amount!: number;
 }
 
-export const PayslipDeductionLineSchema =
-  SchemaFactory.createForClass(PayslipDeductionLine);
+export const PayslipLineSchema = SchemaFactory.createForClass(PayslipLine);
 
 @Schema({ timestamps: true })
 export class Payslip {
@@ -37,6 +36,7 @@ export class Payslip {
   @Prop({ required: true })
   basicSalary!: number;
 
+  /** What the earning lines came to. */
   @Prop({ default: 0 })
   allowances!: number;
 
@@ -62,8 +62,16 @@ export class Payslip {
   @Prop({ type: Number, default: 0 })
   lateMinutes!: number;
 
-  @Prop({ type: [PayslipDeductionLineSchema], default: [] })
-  deductionLines!: PayslipDeductionLine[];
+  /**
+   * The earning side of the pay, one named line per component, so a payslip
+   * says what the money was for instead of one "allowances" figure.
+   */
+  @Prop({ type: [PayslipLineSchema], default: [] })
+  earningLines!: PayslipLine[];
+
+  /** Every reason money was taken off, the salary's own lines included. */
+  @Prop({ type: [PayslipLineSchema], default: [] })
+  deductionLines!: PayslipLine[];
 
   /** `payroll-run` for a monthly run, `manual` for one typed in. */
   @Prop({ type: String, default: 'manual' })

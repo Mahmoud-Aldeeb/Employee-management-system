@@ -1,4 +1,4 @@
-import { formatMoney, type DeductionLine } from '../payroll/payroll-rules.js';
+import { formatMoney, type PayslipLine } from '../payroll/payroll-rules.js';
 
 /**
  * The PDF an employee keeps. It is written here rather than printed from the
@@ -27,7 +27,9 @@ export interface PayslipPdfInput {
     allowances: number;
     deductions: number;
     netSalary: number;
-    deductionLines: DeductionLine[];
+    /** The salary's named earning lines; empty on a payslip older than them. */
+    earningLines: PayslipLine[];
+    deductionLines: PayslipLine[];
   };
   generatedAt: Date;
 }
@@ -181,6 +183,7 @@ function pageValues(input: PayslipPdfInput) {
     input.employee.position,
     input.employee.department ?? '',
     input.employee.email,
+    ...input.pay.earningLines.flatMap((line) => [line.label, line.detail]),
     ...input.pay.deductionLines.flatMap((line) => [line.label, line.detail]),
     formatDate(input.generatedAt),
   ];
@@ -270,17 +273,30 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
   const pay = input.pay;
   const name = `${employee.firstName} ${employee.lastName}`;
 
+  const earningRows: TableRow[] =
+    pay.earningLines.length > 0
+      ? pay.earningLines.map((line) => ({
+          label: line.label,
+          detail: line.detail,
+          amount: `+ ${money(line.amount, input.currency)}`,
+        }))
+      : pay.allowances > 0
+        ? [
+            {
+              label: 'Allowances',
+              detail: '',
+              amount: `+ ${money(pay.allowances, input.currency)}`,
+            },
+          ]
+        : [];
+
   const rows: TableRow[] = [
     {
       label: 'Basic salary',
       detail: '',
       amount: money(pay.basicSalary, input.currency),
     },
-    {
-      label: 'Allowances',
-      detail: '',
-      amount: `+ ${money(pay.allowances, input.currency)}`,
-    },
+    ...earningRows,
     ...pay.deductionLines.map((line) => ({
       label: line.label,
       detail: line.detail,

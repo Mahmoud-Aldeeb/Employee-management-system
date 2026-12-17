@@ -9,6 +9,7 @@ import { cairoDay, cairoMonthRange } from '../common/utils/cairo-time.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import { Salary } from '../salaries/schemas/salary.schema.js';
+import { toSalaryView } from '../salaries/salaries.service.js';
 import {
   buildAttendanceTrend,
   countByDepartment,
@@ -160,7 +161,9 @@ export class AdminDashboardService {
             )
           : 0,
       pendingLeaves,
-      monthlyPayroll: salaries ? sumNetSalaries(salaries) : null,
+      monthlyPayroll: salaries
+        ? sumNetSalaries(salaries.map(toSalaryView))
+        : null,
       attendanceTrend: buildAttendanceTrend(trendRows, today, TREND_DAYS),
       departments,
       pendingRequests: pending.map((leave) =>

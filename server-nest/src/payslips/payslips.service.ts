@@ -32,6 +32,17 @@ import { EmployeesService } from '../employees/employees.service.js';
 import type { Employee } from '../employees/schemas/employee.schema.js';
 import { periodName } from '../payroll/payroll-rules.js';
 import { SalariesService } from '../salaries/salaries.service.js';
+import { SalaryComponentKind } from '../common/enums/salary-component-kind.enum.js';
+import {
+  componentProblem,
+  componentTotals,
+  componentsFromTotals,
+  describeComponent,
+  normalizeComponents,
+  resolveComponents,
+  roundMoney,
+  type SalaryComponent,
+} from '../salaries/salary-components.js';
 import { CreatePayslipDto } from './dto/create-payslip.dto.js';
 import {
   buildPayslipPdf,
@@ -73,9 +84,12 @@ export class PayslipsService {
 
     const salary = await this.salaries.getForEmployee(employee._id);
     const basicSalary = dto.basicSalary ?? salary.basicSalary;
-    const allowances = dto.allowances ?? salary.allowances ?? 0;
-    const deductions = dto.deductions ?? salary.deductions ?? 0;
-    const netSalary = basicSalary + allowances - deductions;
+    const components = this.componentsFor(dto, salary.components);
+    const resolved = resolveComponents(basicSalary, components);
+    const totals = componentTotals(resolved);
+    const allowances = totals.earnings;
+    const deductions = totals.deductions;
+    const netSalary = roundMoney(basicSalary + allowances - deductions);
     const period = `${String(dto.month).padStart(2, '0')}/${dto.year}`;
 
     try {
@@ -93,16 +107,11 @@ export class PayslipsService {
                 deductions,
                 netSalary,
                 source: 'manual',
-                deductionLines:
-                  deductions > 0
-                    ? [
-                        {
-                          label: 'Deductions on record',
-                          detail: 'Entered with the payslip',
-                          amount: deductions,
-                        },
-                      ]
-                    : [],
+                earningLines: linesOfKind(resolved, SalaryComponentKind.EARNING),
+                deductionLines: linesOfKind(
+                  resolved,
+                  SalaryComponentKind.DEDUCTION,
+                ),
               },
             ],
             { session },
@@ -120,6 +129,9 @@ export class PayslipsService {
                 allowances,
                 deductions,
                 netSalary,
+                ...(components.length > 0
+                  ? { components: components.map(describeComponent).join(', ') }
+                  : {}),
               }),
             },
             session,
@@ -262,6 +274,7 @@ export class PayslipsService {
         allowances: payslip.allowances,
         deductions: payslip.deductions,
         netSalary: payslip.netSalary,
+        earningLines: payslip.earningLines ?? [],
         deductionLines: payslip.deductionLines ?? [],
       },
       generatedAt: new Date(),
@@ -281,6 +294,37 @@ export class PayslipsService {
       buffer: buildPayslipPdf(input),
       filename: pdfFileName(employee, payslip.month, payslip.year),
     };
+  }
+
+  /**
+   * The lines a manual payslip is built from: the ones the request names, the
+   * two figures an older client still sends, or the employee's current salary.
+   */
+  private componentsFor(
+    dto: CreatePayslipDto,
+    current: readonly SalaryComponent[],
+  ): SalaryComponent[] {
+    if (dto.components !== undefined) {
+      if (dto.allowances !== undefined || dto.deductions !== undefined) {
+        throw new BadRequestException(
+          'Send either the salary components or the allowances and deductions, not both',
+        );
+      }
+
+      const components = normalizeComponents(dto.components);
+      const problem = componentProblem(components);
+      if (problem) throw new BadRequestException(problem);
+      return components;
+    }
+
+    if (dto.allowances !== undefined || dto.deductions !== undefined) {
+      return componentsFromTotals(
+        dto.allowances ?? 0,
+        dto.deductions ?? 0,
+      );
+    }
+
+    return normalizeComponents(current);
   }
 
   private async page(scope: MongoFilter, query: PageQueryDto) {
@@ -307,4 +351,18 @@ export class PayslipsService {
 
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
   }
+}
+
+/** The payslip lines of one side of the pay, in the order the salary lists them. */
+function linesOfKind(
+  components: ReturnType<typeof resolveComponents>,
+  kind: SalaryComponentKind,
+) {
+  return components
+    .filter((component) => component.kind === kind)
+    .map((component) => ({
+      label: component.name,
+      detail: component.detail,
+      amount: component.amount,
+    }));
 }

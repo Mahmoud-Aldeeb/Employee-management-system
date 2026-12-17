@@ -6,6 +6,7 @@ import { configureApp } from './app.setup.js';
 import { InngestFunctionsService } from './inngest/inngest-functions.service.js';
 import { InngestService } from './inngest/inngest.service.js';
 import { OneCompanyMigration } from './maintenance/one-company.migration.js';
+import { SalaryComponentsMigration } from './maintenance/salary-components.migration.js';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -29,6 +30,12 @@ async function bootstrap() {
   // background: a slow or unhappy database can never keep the API from
   // answering, and a failure is logged and retried on the next start.
   void app.get(OneCompanyMigration).start();
+
+  // The same rule for the salary components: a salary stored as three figures
+  // is turned into named lines once the API is already answering, and a
+  // failure is logged and tried again on the next start. Reading a legacy
+  // salary never depends on it.
+  void app.get(SalaryComponentsMigration).start();
 }
 
 bootstrap().catch((error: unknown) => {

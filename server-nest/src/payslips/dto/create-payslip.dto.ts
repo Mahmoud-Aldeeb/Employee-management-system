@@ -1,13 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsInt,
   IsMongoId,
   IsNumber,
   IsOptional,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { SalaryComponentDto } from '../../salaries/dto/salary-component.dto.js';
+import { MAX_COMPONENTS } from '../../salaries/salary-components.js';
 
 export class CreatePayslipDto {
   @ApiProperty({ example: '64b7f0c2e1d3a4b5c6d7e8f9' })
@@ -40,9 +45,23 @@ export class CreatePayslipDto {
   basicSalary?: number;
 
   @ApiPropertyOptional({
+    type: [SalaryComponentDto],
+    description:
+      "The salary's named lines for this payslip. Defaults to the current salary.",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_COMPONENTS)
+  @ValidateNested({ each: true })
+  @Type(() => SalaryComponentDto)
+  components?: SalaryComponentDto[];
+
+  @ApiPropertyOptional({
     type: Number,
     minimum: 0,
-    description: 'Defaults to the current salary',
+    deprecated: true,
+    description:
+      'Kept for older clients: read as one earning component called "Allowances". Defaults to the current salary.',
   })
   @IsOptional()
   @Type(() => Number)
@@ -53,7 +72,9 @@ export class CreatePayslipDto {
   @ApiPropertyOptional({
     type: Number,
     minimum: 0,
-    description: 'Defaults to the current salary',
+    deprecated: true,
+    description:
+      'Kept for older clients: read as one deduction component called "Deductions on record". Defaults to the current salary.',
   })
   @IsOptional()
   @Type(() => Number)

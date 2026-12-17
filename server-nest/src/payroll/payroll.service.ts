@@ -23,9 +23,9 @@ import {
   skipReasonFor,
   tallyAttendance,
   type AttendanceRow,
-  type DeductionLine,
   type MonthPeriod,
   type PayrollRules,
+  type PayslipLine,
 } from './payroll-rules.js';
 import type { PayrollLine, PayrollTotals } from './payroll.types.js';
 
@@ -43,7 +43,8 @@ export interface PlannedPayslip {
   absentDays: number;
   lateDays: number;
   lateMinutes: number;
-  deductionLines: DeductionLine[];
+  earningLines: PayslipLine[];
+  deductionLines: PayslipLine[];
   source: 'payroll-run';
 }
 
@@ -71,7 +72,8 @@ interface IssuedPayslip {
   absentDays?: number;
   lateDays?: number;
   lateMinutes?: number;
-  deductionLines?: DeductionLine[];
+  earningLines?: PayslipLine[];
+  deductionLines?: PayslipLine[];
 }
 
 /**
@@ -197,7 +199,7 @@ export class PayrollService {
       this.payslipModel
         .find({ month: period.month, year: period.year })
         .select(
-          'employeeId basicSalary allowances deductions netSalary absenceDeduction latenessDeduction absentDays lateDays lateMinutes deductionLines',
+          'employeeId basicSalary allowances deductions netSalary absenceDeduction latenessDeduction absentDays lateDays lateMinutes earningLines deductionLines',
         )
         .lean()
         .exec(),
@@ -246,6 +248,7 @@ export class PayrollService {
           skipReason,
           payslipId: null,
           basicSalary: 0,
+          earnings: 0,
           allowances: 0,
           salaryDeductions: 0,
           absentDays: 0,
@@ -255,6 +258,7 @@ export class PayrollService {
           latenessDeduction: 0,
           deductions: 0,
           netSalary: 0,
+          earningLines: [],
           deductionLines: [],
         });
         continue;
@@ -264,8 +268,7 @@ export class PayrollService {
       const pay = calculatePay(
         {
           basicSalary: salary?.basicSalary ?? 0,
-          allowances: salary?.allowances ?? 0,
-          salaryDeductions: salary?.deductions ?? 0,
+          components: salary?.components ?? [],
           tally,
         },
         rules,
@@ -277,6 +280,7 @@ export class PayrollService {
         skipReason: null,
         payslipId: null,
         basicSalary: pay.basicSalary,
+        earnings: pay.earnings,
         allowances: pay.allowances,
         salaryDeductions: pay.salaryDeductions,
         absentDays: tally.absentDays,
@@ -286,6 +290,7 @@ export class PayrollService {
         latenessDeduction: pay.latenessDeduction,
         deductions: pay.deductions,
         netSalary: pay.netSalary,
+        earningLines: pay.earningLines,
         deductionLines: pay.deductionLines,
       });
 
@@ -302,6 +307,7 @@ export class PayrollService {
         absentDays: tally.absentDays,
         lateDays: tally.lateDays,
         lateMinutes: tally.lateMinutes,
+        earningLines: pay.earningLines,
         deductionLines: pay.deductionLines,
         source: 'payroll-run',
       });
@@ -382,6 +388,7 @@ function storedAmounts(payslip: IssuedPayslip) {
 
   return {
     basicSalary: payslip.basicSalary,
+    earnings: payslip.allowances,
     allowances: payslip.allowances,
     salaryDeductions: round2(
       Math.max(0, deductions - absenceDeduction - latenessDeduction),
@@ -393,6 +400,7 @@ function storedAmounts(payslip: IssuedPayslip) {
     latenessDeduction,
     deductions,
     netSalary: payslip.netSalary,
+    earningLines: payslip.earningLines ?? [],
     deductionLines:
       lines.length > 0
         ? lines

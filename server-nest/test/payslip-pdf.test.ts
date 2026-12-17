@@ -24,10 +24,14 @@ const input = (overrides: Record<string, unknown> = {}) =>
       allowances: 600,
       deductions: 1000,
       netSalary: 5600,
+      earningLines: [
+        { label: 'Housing allowance', detail: '', amount: 400 },
+        { label: 'Transport allowance', detail: '', amount: 200 },
+      ],
       deductionLines: [
         {
-          label: 'Deductions on record',
-          detail: 'Recorded on the salary',
+          label: 'Social insurance',
+          detail: '5% of basic',
           amount: 300,
         },
         {
@@ -115,6 +119,33 @@ describe('payslip PDF', () => {
     expect(text).toContain('Total deductions');
     expect(text).toContain('2 days × 1 day pay at EGP 200.00 a day');
     expect(text).toContain('ISSUED');
+  });
+
+  it('gives every named earning and deduction its own line', () => {
+    const text = pdf().toString('latin1');
+
+    expect(text).toContain('Housing allowance');
+    expect(text).toContain('Transport allowance');
+    expect(text).toContain('Social insurance');
+    expect(text).toContain('5% of basic');
+    expect(text).toContain('EGP 400.00');
+    expect(text).toContain('EGP 300.00');
+  });
+
+  it('keeps the one allowances line on a payslip written before components', () => {
+    const text = pdf({
+      pay: {
+        basicSalary: 6000,
+        allowances: 600,
+        deductions: 300,
+        netSalary: 6300,
+        earningLines: [],
+        deductionLines: [],
+      },
+    }).toString('latin1');
+
+    expect(text).toContain('Allowances');
+    expect(text).toContain('+ EGP 600.00');
   });
 
   it('escapes the characters a PDF string treats specially', () => {

@@ -18,6 +18,13 @@ import type { Employee } from '../employees/schemas/employee.schema.js';
 import type { LeaveApplication } from '../leave/schemas/leave-application.schema.js';
 import type { Payslip } from '../payslips/schemas/payslip.schema.js';
 import type { Salary } from '../salaries/schemas/salary.schema.js';
+import { SalaryComponentBasis } from '../common/enums/salary-component-basis.enum.js';
+import { SalaryComponentKind } from '../common/enums/salary-component-kind.enum.js';
+import {
+  resolveComponents,
+  roundMoney,
+  type SalaryComponent,
+} from '../salaries/salary-components.js';
 import type { User } from '../users/schemas/user.schema.js';
 import { DEMO_ADMIN_EMAIL, DEMO_EMAIL_DOMAIN } from './demo.constants.js';
 import { describeValues } from '../audit/audit-diff.js';
@@ -69,7 +76,7 @@ export interface DemoDataset {
     >
   >;
   salaries: Array<
-    Pick<Salary, 'employeeId' | 'basicSalary' | 'allowances' | 'deductions'>
+    Pick<Salary, 'employeeId' | 'basicSalary' | 'components'>
   >;
   attendance: Array<
     Pick<
@@ -126,6 +133,8 @@ export interface DemoDataset {
       | 'allowances'
       | 'deductions'
       | 'netSalary'
+      | 'earningLines'
+      | 'deductionLines'
     > & { createdAt: Date }
   >;
   auditLogs: Array<
@@ -333,6 +342,70 @@ const PEOPLE: DemoPerson[] = [
     managerIndex: 0,
   },
 ];
+
+/**
+ * The demo salaries as the accountant would write them: the allowances split
+ * into the two things they pay for, and the deductions into the insurance
+ * share and the tax. The totals are the figures the demo always showed, so
+ * every screen and test that knew them still reads the same money, and the
+ * payslip now says what each part is for.
+ */
+function demoComponents(person: DemoPerson): SalaryComponent[] {
+  const housing = roundMoney(person.allowances * 0.6);
+  const transport = roundMoney(person.allowances - housing);
+  const insurancePercent =
+    Math.round((person.deductions * 0.6 * 1000) / person.basicSalary) / 10;
+  const insurance = roundMoney((person.basicSalary * insurancePercent) / 100);
+  const tax = roundMoney(person.deductions - insurance);
+
+  return [
+    {
+      name: 'Housing allowance',
+      kind: SalaryComponentKind.EARNING,
+      basis: SalaryComponentBasis.FIXED,
+      value: housing,
+    },
+    {
+      name: 'Transport allowance',
+      kind: SalaryComponentKind.EARNING,
+      basis: SalaryComponentBasis.FIXED,
+      value: transport,
+    },
+    {
+      name: 'Social insurance',
+      kind: SalaryComponentKind.DEDUCTION,
+      basis: SalaryComponentBasis.PERCENT_OF_BASIC,
+      value: insurancePercent,
+    },
+    {
+      name: 'Income tax',
+      kind: SalaryComponentKind.DEDUCTION,
+      basis: SalaryComponentBasis.FIXED,
+      value: tax,
+    },
+  ];
+}
+
+/** The two sides of a demo payslip, ready to store. */
+function payslipLines(person: DemoPerson) {
+  const resolved = resolveComponents(
+    person.basicSalary,
+    demoComponents(person),
+  );
+  const lines = (kind: SalaryComponentKind) =>
+    resolved
+      .filter((component) => component.kind === kind)
+      .map((component) => ({
+        label: component.name,
+        detail: component.detail,
+        amount: component.amount,
+      }));
+
+  return {
+    earningLines: lines(SalaryComponentKind.EARNING),
+    deductionLines: lines(SalaryComponentKind.DEDUCTION),
+  };
+}
 
 const LEAVE_TEMPLATES: LeaveTemplate[] = [
   {
@@ -1189,8 +1262,7 @@ export function buildDemoDataset({
     ({ person, employeeId }) => ({
       employeeId,
       basicSalary: person.basicSalary,
-      allowances: person.allowances,
-      deductions: person.deductions,
+      components: demoComponents(person),
     }),
   );
 
@@ -1329,6 +1401,7 @@ export function buildDemoDataset({
         allowances: person.allowances,
         deductions: person.deductions,
         netSalary: person.basicSalary + person.allowances - person.deductions,
+        ...payslipLines(person),
         createdAt: new Date(
           Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 1, 10),
         ),

@@ -4,6 +4,15 @@ import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { LatenessPolicy } from '../common/enums/lateness-policy.enum.js';
 import { cairoMinutesOfDay } from '../common/utils/cairo-time.js';
+import { SalaryComponentKind } from '../common/enums/salary-component-kind.enum.js';
+import {
+  componentTotals,
+  resolveComponents,
+  roundMoney,
+  type SalaryComponent,
+} from '../salaries/salary-components.js';
+
+export { roundMoney };
 
 /** A month of payroll, 1 = January. */
 export interface MonthPeriod {
@@ -36,31 +45,39 @@ export interface AttendanceTally {
   lateMinutes: number;
 }
 
-/** One reason on a payslip, with the amount it took off. */
-export interface DeductionLine {
+/** One line of a payslip: what it is for, the working, and the money. */
+export interface PayslipLine {
   label: string;
   detail: string;
   amount: number;
 }
 
+/** The same line, under the name it had when only deductions had lines. */
+export type DeductionLine = PayslipLine;
+
 export interface PayInput {
   basicSalary: number;
-  allowances: number;
-  salaryDeductions: number;
+  /** The salary's named lines; their amounts are worked out here. */
+  components: readonly SalaryComponent[];
   tally: AttendanceTally;
 }
 
 export interface PayCalculation {
   basicSalary: number;
+  /** What the earning components come to. */
+  earnings: number;
+  /** The same figure under the name the payslip has always carried. */
   allowances: number;
+  /** What the deduction components come to, before absence and lateness. */
   salaryDeductions: number;
   absenceDeduction: number;
   latenessDeduction: number;
-  /** Every deduction, the salary record's included. */
+  /** Every deduction, the salary's own lines included. */
   deductions: number;
   netSalary: number;
   dailyRate: number;
-  deductionLines: DeductionLine[];
+  earningLines: PayslipLine[];
+  deductionLines: PayslipLine[];
 }
 
 /** Employees a run leaves alone, and why. */
@@ -100,10 +117,6 @@ export function periodName(period: MonthPeriod) {
     year: 'numeric',
     timeZone: 'UTC',
   }).format(new Date(Date.UTC(period.year, period.month - 1, 1)));
-}
-
-export function roundMoney(value: number) {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
 /**
@@ -186,23 +199,47 @@ function daysLabel(days: number) {
   return `${days} ${days === 1 ? 'day' : 'days'}`;
 }
 
+/** The salary's own deduction lines, in the order the salary lists them. */
+function salaryDeductionLines(
+  components: readonly SalaryComponent[],
+  basicSalary: number,
+): PayslipLine[] {
+  return resolveComponents(basicSalary, components)
+    .filter((component) => component.kind === SalaryComponentKind.DEDUCTION)
+    .map((component) => ({
+      label: component.name,
+      detail: component.detail,
+      amount: component.amount,
+    }));
+}
+
+/** The salary's earning lines, in the order the salary lists them. */
+function salaryEarningLines(
+  components: readonly SalaryComponent[],
+  basicSalary: number,
+): PayslipLine[] {
+  return resolveComponents(basicSalary, components)
+    .filter((component) => component.kind === SalaryComponentKind.EARNING)
+    .map((component) => ({
+      label: component.name,
+      detail: component.detail,
+      amount: component.amount,
+    }));
+}
+
 /** The reasons behind the deductions, in the order a payslip lists them. */
 function linesOf(
   input: PayInput,
   rules: PayrollRules,
   dailyRate: number,
+  salaryDeductions: number,
   absenceDeduction: number,
   latenessDeduction: number,
-): DeductionLine[] {
-  const lines: DeductionLine[] = [];
-
-  if (input.salaryDeductions > 0) {
-    lines.push({
-      label: 'Deductions on record',
-      detail: 'Recorded on the salary',
-      amount: roundMoney(input.salaryDeductions),
-    });
-  }
+): PayslipLine[] {
+  const lines: PayslipLine[] = salaryDeductionLines(
+    input.components,
+    input.basicSalary,
+  );
 
   if (absenceDeduction > 0) {
     lines.push({
@@ -233,8 +270,8 @@ export function calculatePay(
   rules: PayrollRules,
 ): PayCalculation {
   const basicSalary = roundMoney(input.basicSalary);
-  const allowances = roundMoney(input.allowances);
-  const salaryDeductions = roundMoney(input.salaryDeductions);
+  const components = resolveComponents(basicSalary, input.components);
+  const totals = componentTotals(components);
   const dailyRate = dailyRateOf(basicSalary, rules);
 
   const absenceDeduction = roundMoney(
@@ -242,22 +279,25 @@ export function calculatePay(
   );
   const latenessDeduction = latenessCharge(input.tally, rules, dailyRate);
   const deductions = roundMoney(
-    salaryDeductions + absenceDeduction + latenessDeduction,
+    totals.deductions + absenceDeduction + latenessDeduction,
   );
 
   return {
     basicSalary,
-    allowances,
-    salaryDeductions,
+    earnings: totals.earnings,
+    allowances: totals.earnings,
+    salaryDeductions: totals.deductions,
     absenceDeduction,
     latenessDeduction,
     deductions,
-    netSalary: roundMoney(basicSalary + allowances - deductions),
+    netSalary: roundMoney(basicSalary + totals.earnings - deductions),
     dailyRate,
+    earningLines: salaryEarningLines(components, basicSalary),
     deductionLines: linesOf(
       input,
       rules,
       dailyRate,
+      totals.deductions,
       absenceDeduction,
       latenessDeduction,
     ),

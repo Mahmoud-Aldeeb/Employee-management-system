@@ -1,4 +1,4 @@
-import type { DeductionLine } from './payroll-rules.js';
+import type { PayslipLine } from './payroll-rules.js';
 
 /** Where a line of a payroll preview stands. */
 export type PayrollLineStatus = 'ready' | 'issued' | 'skipped';
@@ -16,6 +16,9 @@ export interface PayrollLine {
   /** The payslip that already covers the month, when there is one. */
   payslipId: string | null;
   basicSalary: number;
+  /** What the salary's earning components come to. */
+  earnings: number;
+  /** The same figure under the name the payslip has always carried. */
   allowances: number;
   salaryDeductions: number;
   absentDays: number;
@@ -25,7 +28,9 @@ export interface PayrollLine {
   latenessDeduction: number;
   deductions: number;
   netSalary: number;
-  deductionLines: DeductionLine[];
+  /** The salary's named earning lines, with their amounts. */
+  earningLines: PayslipLine[];
+  deductionLines: PayslipLine[];
 }
 
 export interface PayrollTotals {

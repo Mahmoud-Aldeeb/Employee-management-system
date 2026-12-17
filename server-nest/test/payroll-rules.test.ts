@@ -3,6 +3,8 @@ import { DEFAULT_COMPANY_SETTINGS } from '../src/company-settings/company-settin
 import { AttendanceStatus } from '../src/common/enums/attendance-status.enum.js';
 import { EmploymentStatus } from '../src/common/enums/employment-status.enum.js';
 import { LatenessPolicy } from '../src/common/enums/lateness-policy.enum.js';
+import { SalaryComponentBasis } from '../src/common/enums/salary-component-basis.enum.js';
+import { SalaryComponentKind } from '../src/common/enums/salary-component-kind.enum.js';
 import {
   calculatePay,
   formatMoney,
@@ -22,6 +24,20 @@ const rules = (overrides: Partial<PayrollRules> = {}): PayrollRules => ({
   ...overrides,
 });
 
+const earning = (name: string, value: number) => ({
+  name,
+  kind: SalaryComponentKind.EARNING,
+  basis: SalaryComponentBasis.FIXED,
+  value,
+});
+
+const deduction = (name: string, value: number) => ({
+  name,
+  kind: SalaryComponentKind.DEDUCTION,
+  basis: SalaryComponentBasis.FIXED,
+  value,
+});
+
 const tally = (overrides = {}) => ({
   absentDays: 0,
   lateDays: 0,
@@ -39,8 +55,7 @@ describe('payroll rules', () => {
     const pay = calculatePay(
       {
         basicSalary: 5000,
-        allowances: 500,
-        salaryDeductions: 200,
+        components: [earning('Allowances', 500), deduction('Deductions on record', 200)],
         tally: tally({ absentDays: 3, lateDays: 2, lateMinutes: 90 }),
       },
       rules(),
@@ -50,15 +65,42 @@ describe('payroll rules', () => {
     expect(pay.latenessDeduction).toBe(0);
     expect(pay.deductions).toBe(200);
     expect(pay.netSalary).toBe(5300);
+    expect(pay.earningLines).toHaveLength(1);
     expect(pay.deductionLines).toHaveLength(1);
+  });
+
+  it('prices a percentage component against the basic salary', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 8000,
+        components: [
+          earning('Housing allowance', 1000),
+          {
+            name: 'Social insurance',
+            kind: SalaryComponentKind.DEDUCTION,
+            basis: SalaryComponentBasis.PERCENT_OF_BASIC,
+            value: 11,
+          },
+        ],
+        tally: tally(),
+      },
+      rules(),
+    );
+
+    expect(pay.earnings).toBe(1000);
+    expect(pay.salaryDeductions).toBe(880);
+    expect(pay.deductions).toBe(880);
+    expect(pay.netSalary).toBe(8120);
+    expect(pay.deductionLines).toEqual([
+      { label: 'Social insurance', detail: '11% of basic', amount: 880 },
+    ]);
   });
 
   it('charges a day of absence at the daily rate the settings give', () => {
     const pay = calculatePay(
       {
         basicSalary: 6000,
-        allowances: 600,
-        salaryDeductions: 300,
+        components: [earning('Allowances', 600), deduction('Social insurance', 300)],
         tally: tally({ absentDays: 2 }),
       },
       rules({ absencePayDays: 1, payrollDaysPerMonth: 30 }),
@@ -69,7 +111,7 @@ describe('payroll rules', () => {
     expect(pay.deductions).toBe(700);
     expect(pay.netSalary).toBe(5900);
     expect(pay.deductionLines.map((line) => line.label)).toEqual([
-      'Deductions on record',
+      'Social insurance',
       'Absence',
     ]);
     expect(pay.deductionLines[1].detail).toContain('2 days');
@@ -79,8 +121,7 @@ describe('payroll rules', () => {
     const pay = calculatePay(
       {
         basicSalary: 6000,
-        allowances: 0,
-        salaryDeductions: 0,
+        components: [],
         tally: tally({ lateDays: 3, lateMinutes: 135 }),
       },
       rules({
@@ -98,8 +139,7 @@ describe('payroll rules', () => {
     const pay = calculatePay(
       {
         basicSalary: 6000,
-        allowances: 0,
-        salaryDeductions: 0,
+        components: [],
         tally: tally({ lateDays: 3, lateMinutes: 135 }),
       },
       rules({ latenessPolicy: LatenessPolicy.PRORATED }),
@@ -137,8 +177,7 @@ describe('payroll rules', () => {
     const pay = calculatePay(
       {
         basicSalary: 3000,
-        allowances: 0,
-        salaryDeductions: 0,
+        components: [],
         tally: tally({ absentDays: 1 }),
       },
       rules({ absencePayDays: 0.25, payrollDaysPerMonth: 30 }),

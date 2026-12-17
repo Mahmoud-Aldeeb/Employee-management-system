@@ -39,7 +39,15 @@ import {
   SalariesService,
   toSalaryView,
   type SalaryAmounts,
+  type SalaryView,
 } from '../salaries/salaries.service.js';
+import {
+  componentProblem,
+  componentsFromTotals,
+  describeComponent,
+  normalizeComponents,
+  type SalaryComponent,
+} from '../salaries/salary-components.js';
 import { SessionsService } from '../sessions/sessions.service.js';
 import { UsersService } from '../users/users.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
@@ -78,12 +86,6 @@ const EMPLOYEE_SEARCH_FIELDS = [
 const NAME_SEARCH_FIELDS = ['firstName', 'lastName'] as const;
 const NAME_MATCH_LIMIT = 1000;
 const DIRECTORY_LIMIT = 5000;
-
-const SALARY_AUDIT_FIELDS = [
-  'basicSalary',
-  'allowances',
-  'deductions',
-] as const;
 
 export type InviteStatus = 'NOT_REQUIRED' | 'QUEUED' | 'FAILED';
 
@@ -163,6 +165,7 @@ export class EmployeesService {
         ...(canViewSalaries
           ? {
               basicSalary: salary.basicSalary,
+              components: salary.components,
               allowances: salary.allowances,
               deductions: salary.deductions,
             }
@@ -299,12 +302,10 @@ export class EmployeesService {
     );
     const role = dto.role ?? Role.EMPLOYEE;
     if (role === Role.ADMIN) this.assertCanManageAdminAccess(actor);
-    const salary = {
-      basicSalary: dto.basicSalary ?? 0,
-      allowances: dto.allowances ?? 0,
-      deductions: dto.deductions ?? 0,
-    };
-    if (Object.values(salary).some((amount) => amount !== 0)) {
+    const salary = this.salaryFrom(dto);
+    // A form that may not show salaries still sends the fields, empty. That is
+    // not a salary write; a figure in any of them is.
+    if (hasSalaryFigures(salary)) {
       this.assertCanEditSalaries(actor);
     }
 
@@ -367,7 +368,7 @@ export class EmployeesService {
               department: created.department,
               joinDate: created.joinDate,
               ...(managerName ? { manager: managerName } : {}),
-              ...salary,
+              ...salaryAuditValues(salary),
             }),
           },
           session,
@@ -420,6 +421,7 @@ export class EmployeesService {
       role,
       joinDate,
       basicSalary,
+      components,
       allowances,
       deductions,
       managerId,
@@ -433,13 +435,21 @@ export class EmployeesService {
       ...(joinDate ? { joinDate: new Date(joinDate) } : {}),
       ...(managerId !== undefined ? { managerId } : {}),
     };
-    const salaryChanges: Partial<SalaryAmounts> = {
-      ...(basicSalary !== undefined ? { basicSalary } : {}),
-      ...(allowances !== undefined ? { allowances } : {}),
-      ...(deductions !== undefined ? { deductions } : {}),
-    };
+    const salaryChanges = this.salaryFrom({
+      basicSalary,
+      components,
+      allowances,
+      deductions,
+    });
     if (Object.keys(salaryChanges).length > 0) {
-      this.assertCanEditSalaries(actor);
+      if (hasSalaryFigures(salaryChanges)) {
+        this.assertCanEditSalaries(actor);
+      } else {
+        // Sending zeros is how a form that may not show salaries saves the
+        // rest of a record. It may only do that to a salary with nothing in
+        // it, so it can never empty one it was not allowed to see.
+        await this.assertSalaryIsEmpty(employee._id, actor);
+      }
     }
 
     const currentManagerId = employee.managerId
@@ -583,6 +593,41 @@ export class EmployeesService {
   }
 
   /**
+   * The salary a request asks to write. Named components are the shape the
+   * screens send; the two figures older clients still send are read as the
+   * lines they stood for, and the two shapes are never mixed in one request.
+   */
+  private salaryFrom(dto: {
+    basicSalary?: number;
+    components?: SalaryComponent[];
+    allowances?: number;
+    deductions?: number;
+  }): SalaryAmounts {
+    const changes: SalaryAmounts = {};
+    if (dto.basicSalary !== undefined) changes.basicSalary = dto.basicSalary;
+
+    if (dto.components !== undefined) {
+      if (dto.allowances !== undefined || dto.deductions !== undefined) {
+        throw new BadRequestException(
+          'Send either the salary components or the allowances and deductions, not both',
+        );
+      }
+
+      const components = normalizeComponents(dto.components);
+      const problem = componentProblem(components);
+      if (problem) throw new BadRequestException(problem);
+      changes.components = components;
+    } else if (dto.allowances !== undefined || dto.deductions !== undefined) {
+      changes.components = componentsFromTotals(
+        dto.allowances ?? 0,
+        dto.deductions ?? 0,
+      );
+    }
+
+    return changes;
+  }
+
+  /**
    * Departments live in the company settings: a new employee gets the first
    * one unless the admin picked another, and an unknown name is refused.
    */
@@ -611,6 +656,16 @@ export class EmployeesService {
       throw new ForbiddenException(
         'Only the owner admin can change who has admin access.',
       );
+    }
+  }
+
+  private async assertSalaryIsEmpty(
+    employeeId: Types.ObjectId,
+    actor: JwtPayload,
+  ) {
+    const current = await this.salaries.getForEmployee(employeeId);
+    if (current.basicSalary !== 0 || current.components.length > 0) {
+      this.assertCanEditSalaries(actor);
     }
   }
 
@@ -668,11 +723,7 @@ export class EmployeesService {
 
     if (Object.keys(input.salaryChanges).length > 0) {
       const current = await this.salaries.getForEmployee(employee._id);
-      const salaryDiff = diffFields(
-        { ...current },
-        input.salaryChanges,
-        SALARY_AUDIT_FIELDS,
-      );
+      const salaryDiff = describeSalaryChange(current, input.salaryChanges);
       if (salaryDiff.length > 0) {
         events.push({
           action: AuditAction.SALARY_UPDATED,
@@ -847,4 +898,61 @@ export class EmployeesService {
     }
     return error;
   }
+}
+
+/** The salary figures a create writes into its audit entry. */
+function salaryAuditValues(salary: SalaryAmounts): Record<string, unknown> {
+  return {
+    ...(salary.basicSalary !== undefined
+      ? { basicSalary: salary.basicSalary }
+      : {}),
+    ...(salary.components ? { components: componentsText(salary.components) } : {}),
+  };
+}
+
+/** `Social insurance -11%, Housing allowance +800`, in the order stored. */
+function componentsText(components: readonly SalaryComponent[]) {
+  return components.map(describeComponent).join(', ');
+}
+
+/**
+ * What changed between the stored salary and the figures a request writes. The
+ * components are compared as the lines they read as, so the audit log says
+ * "Social insurance -11%" instead of dumping a list of objects.
+ */
+function describeSalaryChange(
+  current: SalaryView,
+  changes: SalaryAmounts,
+): AuditChange[] {
+  const diff: AuditChange[] = [];
+
+  if (
+    changes.basicSalary !== undefined &&
+    changes.basicSalary !== current.basicSalary
+  ) {
+    diff.push({
+      field: 'basicSalary',
+      from: current.basicSalary,
+      to: changes.basicSalary,
+    });
+  }
+
+  if (changes.components !== undefined) {
+    const before = componentsText(current.components);
+    const after = componentsText(changes.components);
+    if (before !== after) {
+      diff.push({ field: 'components', from: before, to: after });
+    }
+  }
+
+  return diff;
+}
+
+/** Whether a salary write carries a figure, rather than clearing the record. */
+function hasSalaryFigures(changes: SalaryAmounts) {
+  if (changes.basicSalary !== undefined && changes.basicSalary !== 0) {
+    return true;
+  }
+
+  return (changes.components ?? []).some((component) => component.value !== 0);
 }
