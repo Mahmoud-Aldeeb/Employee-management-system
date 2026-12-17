@@ -5,7 +5,7 @@ import type { Connection, Model } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CompanySettings } from '../src/company-settings/schemas/company-settings.schema.js';
-import { startBackgroundWork } from '../src/main.js';
+import { startBackgroundWork } from '../src/maintenance/background-work.js';
 import { OneCompanyMigration } from '../src/maintenance/one-company.migration.js';
 import { SalaryComponentsMigration } from '../src/maintenance/salary-components.migration.js';
 import { createTestContext } from './utils/test-app.js';
