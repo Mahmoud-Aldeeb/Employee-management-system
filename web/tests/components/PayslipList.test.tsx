@@ -48,6 +48,35 @@ describe('PayslipList', () => {
     expect(saveBlob.mock.calls[0][1]).toBe('payslip-sara-ali-11-2026.pdf');
   });
 
+  it('offers the print view instead of the PDF for an Arabic name', async () => {
+    renderWithClient(
+      <PayslipList
+        payslips={[
+          {
+            ...payslip,
+            employee: {
+              ...(payslip.employee as Payslip['employee']),
+              firstName: 'محمد',
+              lastName: 'علي',
+            } as Payslip['employee'],
+          },
+        ]}
+        isAdmin
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', {
+        name: 'Download the PDF of the payslip for November 2026',
+      }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText('Print only')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Print/ })).toHaveAttribute(
+      'href',
+      '/print/payslips/p1',
+    );
+  });
+
   it('keeps the print view reachable', async () => {
     renderWithClient(<PayslipList payslips={[payslip]} isAdmin={false} />);
 

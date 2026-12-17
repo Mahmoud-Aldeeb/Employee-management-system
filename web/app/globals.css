@@ -127,3 +127,31 @@
     transform: translateY(0);
   }
 }
+
+/* ─── Printed payslip ───────────────────────────────────────── */
+/* The payslip is printed from the browser, which is the only route that draws
+   Arabic: the system fonts do the shaping the hand-written PDF writer cannot. */
+@media print {
+  @page {
+    size: A4;
+    margin: 18mm;
+  }
+
+  .print-sheet {
+    background: #fff !important;
+  }
+
+  .print-sheet .animate-fade-in {
+    max-width: none;
+    padding: 0;
+    animation: none;
+  }
+
+  .print-sheet thead {
+    display: table-header-group;
+  }
+
+  .print-sheet tr {
+    break-inside: avoid;
+  }
+}

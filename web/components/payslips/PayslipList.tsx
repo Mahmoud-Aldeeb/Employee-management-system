@@ -8,6 +8,7 @@ import { useCurrency } from '@/components/CurrencyProvider';
 import { useDownloadPayslipPdf } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
+import { printsAsPdf } from '@/lib/printable';
 import type { Payslip } from '@/types';
 
 interface PayslipListProps {
@@ -71,23 +72,35 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                   </td>
                   <td>
                     <div className="flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleDownload(payslip)}
-                        disabled={downloadPdf.isPending}
-                        aria-label={`Download the PDF of the payslip for ${format(
-                          new Date(payslip.year, payslip.month - 1),
-                          'MMMM yyyy',
-                        )}`}
-                        className={`${actionClass} disabled:opacity-50`}
-                      >
-                        {downloadPdf.isPending ? (
-                          <Loader2Icon className="mr-1.5 size-3 animate-spin" />
-                        ) : (
-                          <DownloadIcon className="mr-1.5 size-3" />
-                        )}
-                        PDF
-                      </button>
+                      {printsAsPdf([
+                        payslip.employee?.firstName,
+                        payslip.employee?.lastName,
+                      ]) ? (
+                        <button
+                          type="button"
+                          onClick={() => void handleDownload(payslip)}
+                          disabled={downloadPdf.isPending}
+                          aria-label={`Download the PDF of the payslip for ${format(
+                            new Date(payslip.year, payslip.month - 1),
+                            'MMMM yyyy',
+                          )}`}
+                          className={`${actionClass} disabled:opacity-50`}
+                        >
+                          {downloadPdf.isPending ? (
+                            <Loader2Icon className="mr-1.5 size-3 animate-spin" />
+                          ) : (
+                            <DownloadIcon className="mr-1.5 size-3" />
+                          )}
+                          PDF
+                        </button>
+                      ) : (
+                        <span
+                          className="text-xs text-slate-400"
+                          title="The downloaded PDF cannot print Arabic letters"
+                        >
+                          Print only
+                        </span>
+                      )}
                       <Link
                         href={`/print/payslips/${payslip._id}`}
                         target="_blank"

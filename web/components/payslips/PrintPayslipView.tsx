@@ -1,14 +1,17 @@
 'use client';
 
 import { format } from 'date-fns';
-import { DownloadIcon, Loader2Icon } from 'lucide-react';
+import { DownloadIcon, Loader2Icon, PrinterIcon } from 'lucide-react';
 import { useParams } from 'next/navigation';
+import { useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
 import Loading from '@/components/Loading';
+import { useCompanySettings } from '@/hooks/use-company-settings';
 import { useDownloadPayslipPdf, usePayslip } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
+import { printsAsPdf } from '@/lib/printable';
 
 const labelClass = 'mb-1 text-xs uppercase tracking-wider text-slate-400';
 const valueClass = 'break-words font-semibold text-slate-900';
@@ -18,7 +21,21 @@ export default function PrintPayslipView() {
   const { id } = useParams<{ id: string }>();
   const currency = useCurrency();
   const { data: payslip, isPending } = usePayslip(id);
+  const { data: settings } = useCompanySettings();
   const downloadPdf = useDownloadPayslipPdf();
+
+  const period = new Date(payslip?.year ?? 0, (payslip?.month ?? 1) - 1);
+  const name = payslip
+    ? `${payslip.employee?.firstName ?? ''} ${payslip.employee?.lastName ?? ''}`.trim()
+    : '';
+
+  // The browser names a saved page after its title, so the file that comes out
+  // of Print is named like the one the server sends.
+  const title = payslip ? `Payslip ${name} ${format(period, 'MM-yyyy')}` : '';
+
+  useEffect(() => {
+    if (title) document.title = title;
+  }, [title]);
 
   if (isPending) return <Loading />;
 
@@ -26,8 +43,17 @@ export default function PrintPayslipView() {
     return <p className="py-12 text-center text-slate-500">Payslip not found</p>;
   }
 
-  const period = new Date(payslip.year, payslip.month - 1);
   const reasons = payslip.deductionLines ?? [];
+
+  // The downloaded PDF is written with the standard PDF faces, which cannot
+  // draw Arabic. When the slip holds such text it is printed from here instead.
+  const canDownload = printsAsPdf([
+    settings?.companyName,
+    name,
+    payslip.employee?.position,
+    payslip.employee?.department,
+    ...reasons.flatMap((reason) => [reason.label, reason.detail]),
+  ]);
 
   const handleDownload = async () => {
     try {
@@ -38,23 +64,34 @@ export default function PrintPayslipView() {
   };
 
   return (
-    <div className="min-h-dvh bg-white">
+    <div className="print-sheet min-h-dvh bg-white">
       <div className="animate-fade-in mx-auto max-w-2xl p-4 sm:p-8">
         <div className="mb-6 border-b border-slate-200 pb-6 text-center sm:mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">PAYSLIP</h1>
-          <p className="mt-1 text-sm text-slate-500">{format(period, 'MMM yyyy')}</p>
+          {settings?.companyName && (
+            <p className="text-sm font-medium text-slate-500" dir="auto">
+              {settings.companyName}
+            </p>
+          )}
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            PAYSLIP
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {format(period, 'MMM yyyy')}
+          </p>
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:mb-8 sm:grid-cols-2 sm:gap-6">
           <div>
             <p className={labelClass}>Employee Name</p>
-            <p className={valueClass}>
+            <p className={valueClass} dir="auto">
               {payslip.employee?.firstName} {payslip.employee?.lastName}
             </p>
           </div>
           <div>
             <p className={labelClass}>Position</p>
-            <p className={valueClass}>{payslip.employee?.position}</p>
+            <p className={valueClass} dir="auto">
+              {payslip.employee?.position}
+            </p>
           </div>
           <div>
             <p className={labelClass}>Email</p>
@@ -121,20 +158,31 @@ export default function PrintPayslipView() {
         <div className="flex flex-col items-center justify-center gap-3 print:hidden sm:flex-row">
           <button
             type="button"
-            onClick={() => void handleDownload()}
-            disabled={downloadPdf.isPending}
-            className="btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
+            className="btn-primary flex items-center justify-center gap-2"
+            onClick={() => window.print()}
           >
-            {downloadPdf.isPending ? (
-              <Loader2Icon className="size-4 animate-spin" />
-            ) : (
-              <DownloadIcon className="size-4" />
-            )}
-            Download PDF
+            <PrinterIcon className="size-4" /> Print or save as PDF
           </button>
-          <button type="button" className="btn-primary" onClick={() => window.print()}>
-            Print Payslip
-          </button>
+          {canDownload ? (
+            <button
+              type="button"
+              onClick={() => void handleDownload()}
+              disabled={downloadPdf.isPending}
+              className="btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {downloadPdf.isPending ? (
+                <Loader2Icon className="size-4 animate-spin" />
+              ) : (
+                <DownloadIcon className="size-4" />
+              )}
+              Download PDF
+            </button>
+          ) : (
+            <p className="max-w-md text-center text-xs text-slate-500">
+              This payslip holds Arabic letters, which the downloaded PDF cannot
+              draw. Use Print and choose Save as PDF in the print dialog.
+            </p>
+          )}
         </div>
       </div>
     </div>
