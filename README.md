@@ -196,7 +196,7 @@ See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/R
 - Public holidays excluded from leave: a company holiday is never a working day and never consumes leave
 - Company settings: work start time, late grace, weekend days, departments and the currency every amount is written in
 - Employee document upload by admins
-- Payslip PDF download and print
+- Payslip PDF download and print; a payslip with Arabic letters is printed from its browser page, and the downloaded PDF says so instead of printing question marks
 - Excel export for payroll and payslips
 - Admin permissions, and the link between an admin account and an employee record
 - Admin access removal, with guards for the owner and the last admin
