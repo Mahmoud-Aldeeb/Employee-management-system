@@ -33,7 +33,11 @@ import type { Employee } from '../employees/schemas/employee.schema.js';
 import { periodName } from '../payroll/payroll-rules.js';
 import { SalariesService } from '../salaries/salaries.service.js';
 import { CreatePayslipDto } from './dto/create-payslip.dto.js';
-import { buildPayslipPdf } from './payslip-pdf.js';
+import {
+  buildPayslipPdf,
+  unprintableValues,
+  type PayslipPdfInput,
+} from './payslip-pdf.js';
 import { Payslip } from './schemas/payslip.schema.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
@@ -247,7 +251,7 @@ export class PayslipsService {
     if (!employee) throw new NotFoundException('Payslip not found');
 
     const settings = await this.settings.forEmail(user.email);
-    const buffer = buildPayslipPdf({
+    const input: PayslipPdfInput = {
       companyName: settings.companyName,
       currency: settings.currency,
       periodName: periodName({ month: payslip.month, year: payslip.year }),
@@ -266,10 +270,20 @@ export class PayslipsService {
         deductionLines: payslip.deductionLines ?? [],
       },
       generatedAt: new Date(),
-    });
+    };
+
+    // The file uses the standard PDF faces, which cannot draw Arabic. Sending
+    // question marks where a name belongs would be worse than saying so: the
+    // payslip page prints the same slip with the system fonts instead.
+    const unprintable = unprintableValues(input);
+    if (unprintable.length > 0) {
+      throw new BadRequestException(
+        `The downloaded PDF cannot print "${unprintable[0]}", which is not Latin text, so it would come out as question marks. Open the payslip and use Print, then choose Save as PDF.`,
+      );
+    }
 
     return {
-      buffer,
+      buffer: buildPayslipPdf(input),
       filename: pdfFileName(employee, payslip.month, payslip.year),
     };
   }

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildPayslipPdf, pdfText, textWidth } from '../src/payslips/payslip-pdf.js';
+import {
+  buildPayslipPdf,
+  pdfText,
+  textWidth,
+  unprintableValues,
+  type PayslipPdfInput,
+} from '../src/payslips/payslip-pdf.js';
 
-const pdf = (overrides: Record<string, unknown> = {}) =>
-  buildPayslipPdf({
+const input = (overrides: Record<string, unknown> = {}) =>
+  ({
     companyName: 'Northwind Trading',
     currency: 'EGP',
     periodName: 'November 2026',
@@ -38,7 +44,10 @@ const pdf = (overrides: Record<string, unknown> = {}) =>
     },
     generatedAt: new Date('2026-12-01T09:00:00.000Z'),
     ...overrides,
-  });
+  }) as PayslipPdfInput;
+
+const pdf = (overrides: Record<string, unknown> = {}) =>
+  buildPayslipPdf(input(overrides));
 
 /** The byte offset the trailer points at, which has to be the xref table. */
 function startXrefOffset(buffer: Buffer) {
@@ -48,6 +57,27 @@ function startXrefOffset(buffer: Buffer) {
 }
 
 describe('payslip PDF', () => {
+  it('names the values the two standard faces cannot print', () => {
+    const latin = input();
+    expect(unprintableValues(latin)).toEqual([]);
+
+    expect(
+      unprintableValues({
+        ...latin,
+        employee: { ...latin.employee, firstName: 'محمد' },
+      }),
+    ).toEqual(['محمد']);
+
+    expect(
+      unprintableValues({
+        ...latin,
+        pay: {
+          ...latin.pay,
+          deductionLines: [{ label: 'غياب', detail: 'x', amount: 10 }],
+        },
+      }),
+    ).toEqual(['غياب']);
+  });
   it('writes a PDF whose trailer points at its own xref table', () => {
     const buffer = pdf();
     const text = buffer.toString('latin1');

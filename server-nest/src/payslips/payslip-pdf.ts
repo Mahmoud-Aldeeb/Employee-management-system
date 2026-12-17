@@ -171,6 +171,39 @@ function detailPair(
   page.text(fit(value, 11, width), x, y - 16, 11);
 }
 
+/** Every value the page writes, in the order it writes them. */
+function pageValues(input: PayslipPdfInput) {
+  return [
+    input.companyName,
+    input.periodName,
+    input.employee.firstName,
+    input.employee.lastName,
+    input.employee.position,
+    input.employee.department ?? '',
+    input.employee.email,
+    ...input.pay.deductionLines.flatMap((line) => [line.label, line.detail]),
+    formatDate(input.generatedAt),
+  ];
+}
+
+/** The two standard faces carry Latin-1 only. */
+function printable(character: string) {
+  const code = character.codePointAt(0) ?? 0;
+  return code >= 32 && code <= 255;
+}
+
+/**
+ * The values the page cannot print, such as an Arabic name. The page uses the
+ * standard Helvetica faces, which carry nothing outside Latin-1, so a value
+ * listed here would come out as question marks. A payslip with one is printed
+ * from the browser page instead, where the system fonts draw it.
+ */
+export function unprintableValues(input: PayslipPdfInput) {
+  return pageValues(input).filter(
+    (value) => value !== '' && ![...value].every(printable),
+  );
+}
+
 /** Money as the page prints it, with a figure even when a stored value is not a number. */
 function money(value: number | null | undefined, currency: string) {
   return formatMoney(

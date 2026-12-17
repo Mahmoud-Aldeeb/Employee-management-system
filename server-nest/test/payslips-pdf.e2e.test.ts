@@ -13,6 +13,11 @@ const SARA = employeePayload('sara.pdf@test.local', {
   deductions: 300,
 });
 const BOB = employeePayload('bob.pdf@test.local');
+const ARABIC = employeePayload('mohamed.pdf@test.local', {
+  firstName: 'محمد',
+  lastName: 'علي',
+  position: 'محاسب',
+});
 
 /** Everything between `stream` and `endstream`: the page the reader draws. */
 function contentStream(pdf: Buffer) {
@@ -35,6 +40,7 @@ describe('Payslip PDF', () => {
   let sara: Awaited<ReturnType<typeof ctx.login>>;
   let bob: Awaited<ReturnType<typeof ctx.login>>;
   let payslipId: string;
+  let arabicPayslipId: string;
 
   beforeAll(async () => {
     ctx = await createTestContext();
@@ -44,6 +50,7 @@ describe('Payslip PDF', () => {
     const created = await admin.post('/api/employees').send(SARA);
     const employeeId = created.body.employee._id;
     await admin.post('/api/employees').send(BOB);
+    const arabic = await admin.post('/api/employees').send(ARABIC);
 
     sara = await ctx.login(SARA.email, SARA.password, 'employee');
     bob = await ctx.login(BOB.email, BOB.password, 'employee');
@@ -58,6 +65,17 @@ describe('Payslip PDF', () => {
     });
     expect(payslip.status).toBe(201);
     payslipId = payslip.body.data._id;
+
+    const arabicPayslip = await admin.post('/api/payslips').send({
+      employeeId: arabic.body.employee._id,
+      month: 11,
+      year: 2026,
+      basicSalary: 5000,
+      allowances: 500,
+      deductions: 200,
+    });
+    expect(arabicPayslip.status).toBe(201);
+    arabicPayslipId = arabicPayslip.body.data._id;
   });
 
   afterAll(async () => {
@@ -112,6 +130,15 @@ describe('Payslip PDF', () => {
       expect(x!).toBeGreaterThan(400);
       expect(x!).toBeLessThan(539);
     }
+  });
+
+  it('refuses the PDF when the slip holds letters the writer cannot draw', async () => {
+    const res = await admin.get(`/api/payslips/${arabicPayslipId}/pdf`);
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('محمد');
+    expect(res.body.error).toContain('not Latin text');
+    expect(res.body.error).toContain('Print');
   });
 
   it('lets the employee download their own payslip, and nobody else', async () => {
