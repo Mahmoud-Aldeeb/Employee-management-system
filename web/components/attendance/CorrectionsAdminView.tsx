@@ -13,7 +13,7 @@ import {
 } from '@/hooks/use-corrections';
 import { useDebounce } from '@/hooks/use-debounce';
 import { LEAVE_STATUS_BADGE, statusDetail } from '@/lib/approvals';
-import { CORRECTION_TYPE_LABELS, describeProposal } from '@/lib/corrections';
+import { correctionTypeLabel, describeProposal } from '@/lib/corrections';
 import { dayFromKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import type { CorrectionOverview, LeaveStatus } from '@/types';
@@ -160,7 +160,7 @@ export default function CorrectionsAdminView() {
                           {format(dayFromKey(correction.date), 'MMM dd, yyyy')}
                         </td>
                         <td className="hidden text-slate-600 md:table-cell">
-                          {CORRECTION_TYPE_LABELS[correction.type]}
+                          {correctionTypeLabel(correction.type)}
                         </td>
                         <td className="hidden whitespace-nowrap text-xs text-slate-500 md:table-cell">
                           {describeProposal(correction)}
@@ -234,7 +234,7 @@ export default function CorrectionsAdminView() {
         open={rejecting !== null}
         subtitle={
           rejecting
-            ? `${rejecting.employee?.name ?? 'Employee'} · ${CORRECTION_TYPE_LABELS[rejecting.type]} · ${format(dayFromKey(rejecting.date), 'MMM dd, yyyy')}`
+            ? `${rejecting.employee?.name ?? 'Employee'} · ${correctionTypeLabel(rejecting.type)} · ${format(dayFromKey(rejecting.date), 'MMM dd, yyyy')}`
             : undefined
         }
         pending={decide.isPending}

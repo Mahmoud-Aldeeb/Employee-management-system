@@ -8,6 +8,7 @@ import {
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import type { ReactNode } from 'react';
 import { Toaster } from 'react-hot-toast';
+import LocaleProvider from '@/components/i18n/LocaleProvider';
 
 function makeQueryClient() {
   return new QueryClient({
@@ -30,9 +31,11 @@ export default function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {children}
-      <Toaster />
-      <ReactQueryDevtools initialIsOpen={false} />
+      <LocaleProvider>
+        {children}
+        <Toaster />
+        <ReactQueryDevtools initialIsOpen={false} />
+      </LocaleProvider>
     </QueryClientProvider>
   );
 }

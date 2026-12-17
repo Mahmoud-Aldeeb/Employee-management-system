@@ -6,13 +6,14 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useCreateCorrection } from '@/hooks/use-corrections';
 import { useLeaveApprovers } from '@/hooks/use-leaves';
 import {
-  CORRECTION_TYPE_LABELS,
   CORRECTION_TYPES,
+  correctionTypeLabel,
   describeCorrectionRoute,
   fieldsFor,
   isWeekendKey,
@@ -21,50 +22,51 @@ import {
 } from '@/lib/corrections';
 import { cairoDateKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
+import type { Display } from '@/lib/i18n/display';
 import type { CorrectionInput, CorrectionType } from '@/types';
 
-function buildSchema(today: string) {
+function buildSchema(today: string, { t }: Display) {
   const earliest = windowStart(today);
   const visible = (type: CorrectionType, date: string) => fieldsFor(type, date === today);
 
   return z
     .object({
       type: z.enum(CORRECTION_TYPES),
-      date: z.string().min(1, 'Select the day to correct'),
+      date: z.string().min(1, t('correctionForm.error.selectDay')),
       checkIn: z.string(),
       checkOut: z.string(),
       reason: z
         .string()
         .trim()
-        .min(1, 'Please explain what happened')
-        .max(500, 'Use 500 characters or fewer'),
+        .min(1, t('correctionForm.error.explain'))
+        .max(500, t('correctionForm.error.tooLong')),
       evidenceUrl: z
         .string()
         .trim()
         .refine((value) => value === '' || /^https?:\/\/\S+$/i.test(value), {
-          error: 'Enter a link that starts with http:// or https://',
+          error: t('correctionForm.error.link'),
         }),
     })
     .refine((value) => !value.date || (value.date >= earliest && value.date <= today), {
-      error: 'Pick a day from the last 14 days',
+      error: t('correctionForm.error.window'),
       path: ['date'],
     })
     .refine((value) => !value.date || !isWeekendKey(value.date), {
-      error: 'That day is a weekend',
+      error: t('correctionForm.error.weekend'),
       path: ['date'],
     })
     .refine(
       (value) => visible(value.type, value.date).checkIn !== 'required' || value.checkIn !== '',
-      { error: 'Enter the time you arrived', path: ['checkIn'] },
+      { error: t('correctionForm.error.arrival'), path: ['checkIn'] },
     )
     .refine(
       (value) => visible(value.type, value.date).checkOut !== 'required' || value.checkOut !== '',
-      { error: 'Enter the time you left', path: ['checkOut'] },
+      { error: t('correctionForm.error.departure'), path: ['checkOut'] },
     )
     .refine(
       (value) =>
         value.type !== 'WRONG_TIME' || value.checkIn !== '' || value.checkOut !== '',
-      { error: 'Enter the time you want to change', path: ['checkIn'] },
+      { error: t('correctionForm.error.change'), path: ['checkIn'] },
     )
     .refine(
       (value) => {
@@ -72,7 +74,7 @@ function buildSchema(today: string) {
         const both = shown.checkIn !== 'hidden' && shown.checkOut !== 'hidden';
         return !both || value.checkIn === '' || value.checkOut === '' || value.checkOut > value.checkIn;
       },
-      { error: 'The check-out must be after the check-in', path: ['checkOut'] },
+      { error: t('correctionForm.error.order'), path: ['checkOut'] },
     );
 }
 
@@ -98,8 +100,10 @@ interface CorrectionFormProps {
 }
 
 function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormProps) {
+  const display = useDisplay();
+  const { t } = display;
   const [today] = useState(() => cairoDateKey());
-  const schema = useMemo(() => buildSchema(today), [today]);
+  const schema = useMemo(() => buildSchema(today, display), [today, display]);
   const create = useCreateCorrection();
   const { data: route } = useLeaveApprovers(true);
 
@@ -126,7 +130,9 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
   const onSubmit = handleSubmit(async (values) => {
     try {
       const result = await create.mutateAsync(toInput(values, today));
-      toast.success(result.status === 'APPROVED' ? 'Correction applied' : 'Correction requested');
+      toast.success(
+        result.status === 'APPROVED' ? t('correctionForm.applied') : t('correctionForm.sent'),
+      );
       onClose();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -137,19 +143,19 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
     <form onSubmit={onSubmit} noValidate className="space-y-5 text-sm text-slate-700">
       {route && (
         <p className="rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
-          {describeCorrectionRoute(route)}
+          {describeCorrectionRoute(route, display)}
         </p>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Day" htmlFor="date" error={errors.date?.message}>
+        <Field label={t('correctionForm.day')} htmlFor="date" error={errors.date?.message}>
           <input id="date" type="date" min={windowStart(today)} max={today} {...register('date')} />
         </Field>
-        <Field label="What happened?" htmlFor="type" error={errors.type?.message}>
+        <Field label={t('correctionForm.type')} htmlFor="type" error={errors.type?.message}>
           <select id="type" {...register('type')}>
             {CORRECTION_TYPES.map((value) => (
               <option key={value} value={value}>
-                {CORRECTION_TYPE_LABELS[value]}
+                {correctionTypeLabel(value, display)}
               </option>
             ))}
           </select>
@@ -160,7 +166,11 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {shown.checkIn !== 'hidden' && (
             <Field
-              label={shown.checkIn === 'optional' ? 'Arrived at (optional)' : 'Arrived at'}
+              label={
+                shown.checkIn === 'optional'
+                  ? t('correctionForm.arrivedAtOptional')
+                  : t('correctionForm.arrivedAt')
+              }
               htmlFor="checkIn"
               error={errors.checkIn?.message}
             >
@@ -169,28 +179,36 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
           )}
           {shown.checkOut !== 'hidden' && (
             <Field
-              label={shown.checkOut === 'optional' ? 'Left at (optional)' : 'Left at'}
+              label={
+                shown.checkOut === 'optional'
+                  ? t('correctionForm.leftAtOptional')
+                  : t('correctionForm.leftAt')
+              }
               htmlFor="checkOut"
               error={errors.checkOut?.message}
             >
               <input id="checkOut" type="time" {...register('checkOut')} />
             </Field>
           )}
-          <p className="text-xs text-slate-400 sm:col-span-2">Times are in Cairo time.</p>
+          <p className="text-xs text-slate-400 sm:col-span-2">{t('correctionForm.cairoTime')}</p>
         </div>
       )}
 
-      <Field label="Reason" htmlFor="reason" error={errors.reason?.message}>
+      <Field label={t('correctionForm.reason')} htmlFor="reason" error={errors.reason?.message}>
         <textarea
           id="reason"
           rows={3}
-          placeholder="Briefly explain what went wrong..."
+          placeholder={t('correctionForm.reasonPlaceholder')}
           className="resize-none"
           {...register('reason')}
         />
       </Field>
 
-      <Field label="Link that backs it up (optional)" htmlFor="evidenceUrl" error={errors.evidenceUrl?.message}>
+      <Field
+        label={t('correctionForm.evidence')}
+        htmlFor="evidenceUrl"
+        error={errors.evidenceUrl?.message}
+      >
         <input
           id="evidenceUrl"
           type="url"
@@ -201,7 +219,7 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
 
       <div className="flex gap-3 pt-2">
         <button type="button" onClick={onClose} className="btn-secondary flex-1">
-          Cancel
+          {t('correctionForm.cancel')}
         </button>
         <button
           type="submit"
@@ -211,9 +229,9 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
           {create.isPending ? (
             <Loader2Icon className="size-4 animate-spin" />
           ) : (
-            <SendIcon className="size-4" />
+            <SendIcon className="size-4 rtl:rotate-180" />
           )}
-          {create.isPending ? 'Sending...' : 'Send request'}
+          {create.isPending ? t('correctionForm.sending') : t('correctionForm.send')}
         </button>
       </div>
     </form>
@@ -233,12 +251,14 @@ export default function CorrectionModal({
   initialDate,
   initialType,
 }: CorrectionModalProps) {
+  const { t } = useDisplay();
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title="Request a correction"
-      subtitle="Your manager reviews it before attendance changes"
+      title={t('correctionForm.title')}
+      subtitle={t('correctionForm.subtitle')}
       maxWidth="max-w-lg"
     >
       <CorrectionForm initialDate={initialDate} initialType={initialType} onClose={onClose} />

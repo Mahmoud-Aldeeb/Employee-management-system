@@ -5,6 +5,10 @@
   * {
     font-family: var(--font-outfit), "Inter", sans-serif;
   }
+  /* Arabic gets the font drawn for it; every other language keeps Outfit. */
+  html[lang="ar"] * {
+    font-family: var(--font-cairo), var(--font-outfit), "Segoe UI", sans-serif;
+  }
   input,
   select,
   textarea {
@@ -54,7 +58,7 @@
 
   /* Table */
   .table-modern {
-    @apply w-full text-left text-sm;
+    @apply w-full text-start text-sm;
   }
   .table-modern thead {
     @apply text-xs font-semibold text-slate-500 uppercase tracking-wider;

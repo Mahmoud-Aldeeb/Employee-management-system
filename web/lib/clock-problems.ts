@@ -1,46 +1,55 @@
-import { getErrorCode, getErrorMessage } from "@/lib/errors";
-import { LocationRequestError, type LocationFailure } from "@/lib/geolocation";
+import { ENGLISH_DISPLAY, type Display } from '@/lib/i18n/display';
+import type { MessageKey } from '@/lib/i18n/messages';
+import { getErrorCode, getErrorMessage } from '@/lib/errors';
+import { LocationRequestError, type LocationFailure } from '@/lib/geolocation';
 
 export interface ClockProblem {
   title: string;
   detail: string;
 }
 
-const DEVICE_PROBLEMS: Record<LocationFailure, ClockProblem> = {
+const DEVICE_KEYS: Record<LocationFailure, { title: MessageKey; detail: MessageKey }> = {
   PERMISSION_DENIED: {
-    title: "Location access is blocked",
-    detail:
-      "Allow location for this site in your browser settings, then try again.",
+    title: 'clockProblem.PERMISSION_DENIED.title',
+    detail: 'clockProblem.PERMISSION_DENIED.detail',
   },
   UNAVAILABLE: {
-    title: "Your location is unavailable",
-    detail: "Turn on GPS or Wi-Fi, then try again.",
+    title: 'clockProblem.UNAVAILABLE.title',
+    detail: 'clockProblem.UNAVAILABLE.detail',
   },
   TIMEOUT: {
-    title: "Finding your location took too long",
-    detail: "Move near a window or outdoors and try again.",
+    title: 'clockProblem.TIMEOUT.title',
+    detail: 'clockProblem.TIMEOUT.detail',
   },
   UNSUPPORTED: {
-    title: "This browser cannot share a location",
-    detail: "Open the app on your phone or in an up-to-date browser.",
+    title: 'clockProblem.UNSUPPORTED.title',
+    detail: 'clockProblem.UNSUPPORTED.detail',
   },
 };
 
-const SERVER_TITLES: Record<string, string> = {
-  LOCATION_REQUIRED: "Location access is required",
-  LOCATION_LOW_ACCURACY: "Your location is not precise enough",
-  LOCATION_STALE: "Your device clock looks wrong",
-  OUTSIDE_WORKPLACE: "You are not at a work location",
+const SERVER_TITLE_KEYS: Record<string, MessageKey> = {
+  LOCATION_REQUIRED: 'clockProblem.LOCATION_REQUIRED.title',
+  LOCATION_LOW_ACCURACY: 'clockProblem.LOCATION_LOW_ACCURACY.title',
+  LOCATION_STALE: 'clockProblem.LOCATION_STALE.title',
+  OUTSIDE_WORKPLACE: 'clockProblem.OUTSIDE_WORKPLACE.title',
 };
 
-export function describeClockError(error: unknown): ClockProblem {
+/**
+ * Why a clock in or out did not happen. The title is ours and translated; the
+ * detail of a server refusal is the server's own sentence, which is English.
+ */
+export function describeClockError(
+  error: unknown,
+  display: Display = ENGLISH_DISPLAY,
+): ClockProblem {
   if (error instanceof LocationRequestError) {
-    return DEVICE_PROBLEMS[error.reason];
+    const keys = DEVICE_KEYS[error.reason];
+    return { title: display.t(keys.title), detail: display.t(keys.detail) };
   }
 
   const code = getErrorCode(error);
   return {
-    title: (code && SERVER_TITLES[code]) || "Could not record your attendance",
+    title: display.t((code && SERVER_TITLE_KEYS[code]) || 'clockProblem.UNKNOWN.title'),
     detail: getErrorMessage(error),
   };
 }

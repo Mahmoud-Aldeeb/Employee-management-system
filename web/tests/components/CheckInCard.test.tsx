@@ -178,4 +178,30 @@ describe('CheckInCard', () => {
     expect(screen.getByText('Work Day Completed')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('says the same things in Arabic when the app is in Arabic', async () => {
+    const user = userEvent.setup();
+    stubPositionError(1);
+    server.use(required);
+    renderWithClient(<CheckInCard />, 'ar');
+
+    expect(await screen.findByText(/سجّل الحضور من Main Office/)).toBeVisible();
+    expect(screen.getByText('لم تسجّل حضورك اليوم')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'تسجيل الحضور' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('الوصول إلى الموقع محظور');
+    expect(alert).toHaveTextContent('اسمح بالوصول إلى الموقع');
+  });
+
+  it('closes the day in Arabic too', () => {
+    renderWithClient(
+      <CheckInCard todayRecord={{ ...checkedIn, checkOut: '2026-11-26T14:30:00.000Z' }} />,
+      'ar',
+    );
+
+    expect(screen.getByText('انتهى يوم العمل')).toBeInTheDocument();
+    expect(screen.getByText('أحسنت! نراك غدًا.')).toBeInTheDocument();
+  });
 });

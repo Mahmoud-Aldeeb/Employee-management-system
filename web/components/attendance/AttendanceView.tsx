@@ -3,6 +3,7 @@
 import { CalendarIcon, DownloadIcon, ListIcon, PlusIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { isMissingEmployeeError, useAttendance } from '@/hooks/use-attendance';
@@ -11,6 +12,7 @@ import { canCorrectDay, pendingDayKeys, suggestedType } from '@/lib/corrections'
 import { cairoDateKey, dayKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
+import type { Display } from '@/lib/i18n/display';
 import type { AttendanceRecord, CorrectionType } from '@/types';
 import AttendanceCalendar from './AttendanceCalendar';
 import AttendanceHistory from './AttendanceHistory';
@@ -29,14 +31,16 @@ interface CorrectionRequest {
   type?: CorrectionType;
 }
 
-const EXPORT_COLUMNS: CsvColumn[] = [
-  { label: 'Date', key: 'date' },
-  { label: 'Status', key: 'status' },
-  { label: 'Check In', key: 'checkIn' },
-  { label: 'Check Out', key: 'checkOut' },
-  { label: 'Working Hours', key: 'workingHours' },
-  { label: 'Day Type', key: 'dayType' },
-];
+function exportColumns({ t }: Display): CsvColumn[] {
+  return [
+    { label: t('history.date'), key: 'date' },
+    { label: t('history.status'), key: 'status' },
+    { label: t('history.checkIn'), key: 'checkIn' },
+    { label: t('history.checkOut'), key: 'checkOut' },
+    { label: t('history.workingHours'), key: 'workingHours' },
+    { label: t('history.dayType'), key: 'dayType' },
+  ];
+}
 
 const toggleClass = (active: boolean) =>
   `flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-all ${active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'
@@ -71,20 +75,24 @@ function ListFooter({ list }: { list: FooterList }) {
 }
 
 function NoEmployeeProfile() {
+  const { t } = useDisplay();
+
   return (
     <div className="animate-fade-in">
       <div className="mb-6 sm:mb-8">
-        <h1 className="page-title">Attendance</h1>
-        <p className="page-subtitle">Track your work hours and daily check-ins</p>
+        <h1 className="page-title">{t('attendance.title')}</h1>
+        <p className="page-subtitle">{t('attendance.subtitle')}</p>
       </div>
       <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
-        Administrator accounts do not have an employee profile, so there is no attendance to show.
+        {t('attendance.noProfile')}
       </p>
     </div>
   );
 }
 
 export default function AttendanceView() {
+  const display = useDisplay();
+  const { t } = display;
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [chosenSection, setChosenSection] = useState<Section>('attendance');
   const [correcting, setCorrecting] = useState<CorrectionRequest | null>(null);
@@ -98,16 +106,16 @@ export default function AttendanceView() {
 
   useEffect(() => {
     if (isError && !noEmployeeProfile) {
-      toast.error(getErrorMessage(error, 'Failed to load attendance'));
+      toast.error(getErrorMessage(error, t('attendance.loadFailed')));
     }
-  }, [isError, noEmployeeProfile, error]);
+  }, [isError, noEmployeeProfile, error, t]);
 
   if (isPending) return <Loading fullScreen={false} />;
 
   if (noEmployeeProfile) return <NoEmployeeProfile />;
 
   if (!data) {
-    return <p className="py-12 text-center text-slate-500">Failed to load attendance</p>;
+    return <p className="py-12 text-center text-slate-500">{t('attendance.loadFailed')}</p>;
   }
 
   const today = cairoDateKey();
@@ -130,8 +138,8 @@ export default function AttendanceView() {
   );
 
   const handleExport = () => {
-    if (!exportToCSV(history, 'attendance_history', EXPORT_COLUMNS)) {
-      toast.error('No attendance records to export');
+    if (!exportToCSV(history, t('attendance.exportFilename'), exportColumns(display))) {
+      toast.error(t('attendance.exportEmpty'));
     }
   };
 
@@ -144,8 +152,8 @@ export default function AttendanceView() {
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Attendance</h1>
-          <p className="page-subtitle">Track your work hours and daily check-ins</p>
+          <h1 className="page-title">{t('attendance.title')}</h1>
+          <p className="page-subtitle">{t('attendance.subtitle')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {!isDeleted && (
@@ -154,7 +162,7 @@ export default function AttendanceView() {
               onClick={() => setCorrecting({})}
               className="btn-primary flex items-center gap-2"
             >
-              <PlusIcon className="size-4" /> Request correction
+              <PlusIcon className="size-4" /> {t('attendance.requestCorrection')}
             </button>
           )}
           {section === 'attendance' && (
@@ -164,7 +172,7 @@ export default function AttendanceView() {
                 onClick={handleExport}
                 className="btn-secondary flex items-center gap-2"
               >
-                <DownloadIcon className="size-4" /> Export CSV
+                <DownloadIcon className="size-4" /> {t('attendance.exportCsv')}
               </button>
               <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-1">
                 <button
@@ -172,14 +180,14 @@ export default function AttendanceView() {
                   onClick={() => setViewMode('table')}
                   className={toggleClass(viewMode === 'table')}
                 >
-                  <ListIcon className="size-3.5" /> Table
+                  <ListIcon className="size-3.5" /> {t('attendance.view.table')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setViewMode('calendar')}
                   className={toggleClass(viewMode === 'calendar')}
                 >
-                  <CalendarIcon className="size-3.5" /> Calendar
+                  <CalendarIcon className="size-3.5" /> {t('attendance.view.calendar')}
                 </button>
               </div>
             </>
@@ -189,10 +197,7 @@ export default function AttendanceView() {
 
       {isDeleted ? (
         <div className="mb-8 rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center">
-          <p className="text-rose-600">
-            You can no longer clock in or out because your employee records have been marked as
-            deleted.
-          </p>
+          <p className="text-rose-600">{t('attendance.deleted')}</p>
         </div>
       ) : (
         <div className="mb-6 sm:mb-8">
@@ -202,7 +207,7 @@ export default function AttendanceView() {
 
       <div
         role="tablist"
-        aria-label="Attendance sections"
+        aria-label={t('attendance.sections')}
         className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-slate-100 p-1 sm:w-fit"
       >
         <button
@@ -212,7 +217,7 @@ export default function AttendanceView() {
           onClick={() => setChosenSection('attendance')}
           className={tabClass(section === 'attendance')}
         >
-          Attendance
+          {t('attendance.tab.attendance')}
         </button>
         <button
           type="button"
@@ -221,7 +226,7 @@ export default function AttendanceView() {
           onClick={() => setChosenSection('corrections')}
           className={tabClass(section === 'corrections')}
         >
-          My corrections
+          {t('attendance.tab.corrections')}
           {pendingCount > 0 && (
             <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] leading-none text-white">
               {pendingCount}
@@ -236,7 +241,7 @@ export default function AttendanceView() {
             onClick={() => setChosenSection('approvals')}
             className={tabClass(section === 'approvals')}
           >
-            Needs my approval
+            {t('attendance.tab.approvals')}
             {waiting > 0 && (
               <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] leading-none text-white">
                 {waiting}

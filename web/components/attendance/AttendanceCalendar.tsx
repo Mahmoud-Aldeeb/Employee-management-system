@@ -12,36 +12,52 @@ import {
 } from 'date-fns';
 import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { dayKey } from '@/lib/dates';
+import {
+  formatDayNumber,
+  formatMonth,
+  formatNumber,
+  formatWeekday,
+} from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
 import type { AttendanceRecord, AttendanceStatus } from '@/types';
-
-const WEEK_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 const STATUS_STYLES: Record<
   AttendanceStatus,
-  { cell: string; badge: string; dot: string; label: string }
+  { cell: string; badge: string; dot: string; label: MessageKey }
 > = {
   PRESENT: {
     cell: 'border border-emerald-200/80 bg-emerald-50/60',
     badge: 'bg-emerald-100 text-emerald-700',
     dot: 'bg-emerald-500',
-    label: 'Present',
+    label: 'status.PRESENT',
   },
   LATE: {
     cell: 'border border-amber-200/80 bg-amber-50/60',
     badge: 'bg-amber-100 text-amber-700',
     dot: 'bg-amber-500',
-    label: 'Late',
+    label: 'status.LATE',
   },
   ABSENT: {
     cell: 'border border-rose-200/80 bg-rose-50/60',
     badge: 'bg-rose-100 text-rose-700',
     dot: 'bg-rose-500',
-    label: 'Absent',
+    label: 'status.ABSENT',
   },
 };
 
+/** The seven column headings, taken from the first week of the shown month. */
+function weekHeadings(monthStart: Date) {
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(monthStart);
+    day.setDate(day.getDate() - getDay(monthStart) + index);
+    return day;
+  });
+}
+
 export default function AttendanceCalendar({ history }: { history: AttendanceRecord[] }) {
+  const { t, locale } = useDisplay();
   const [today] = useState(() => new Date());
   const [currentMonth, setCurrentMonth] = useState(today);
 
@@ -58,38 +74,38 @@ export default function AttendanceCalendar({ history }: { history: AttendanceRec
             <CalendarIcon className="size-5" />
           </div>
           <div>
-            <h2 className="text-base font-semibold text-slate-900">Attendance Calendar</h2>
-            <p className="text-xs text-slate-400">{format(currentMonth, 'MMMM yyyy')}</p>
+            <h2 className="text-base font-semibold text-slate-900">{t('calendar.title')}</h2>
+            <p className="text-xs text-slate-400">{formatMonth(locale, currentMonth)}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
           <button
             type="button"
-            aria-label="Previous month"
+            aria-label={t('calendar.previousMonth')}
             onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
             className="flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50"
           >
-            <ChevronLeftIcon className="size-4" />
+            <ChevronLeftIcon className="size-4 rtl:rotate-180" />
           </button>
           <button
             type="button"
-            aria-label="Next month"
+            aria-label={t('calendar.nextMonth')}
             onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
             className="flex size-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:bg-slate-50"
           >
-            <ChevronRightIcon className="size-4" />
+            <ChevronRightIcon className="size-4 rtl:rotate-180" />
           </button>
         </div>
       </div>
 
       <div className="mb-2 grid grid-cols-7 gap-1 text-center">
-        {WEEK_DAYS.map((day) => (
+        {weekHeadings(monthStart).map((day) => (
           <div
-            key={day}
-            className="py-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-xs"
+            key={day.toISOString()}
+            className="py-2 text-[10px] font-semibold text-slate-400 ltr:tracking-wider sm:text-xs"
           >
-            <span className="sm:hidden">{day[0]}</span>
-            <span className="hidden sm:inline">{day}</span>
+            <span className="sm:hidden">{formatWeekday(locale, day, 'narrow')}</span>
+            <span className="hidden sm:inline">{formatWeekday(locale, day, 'short')}</span>
           </div>
         ))}
       </div>
@@ -108,7 +124,7 @@ export default function AttendanceCalendar({ history }: { history: AttendanceRec
           return (
             <div
               key={key}
-              title={style ? style.label : undefined}
+              title={style ? t(style.label) : undefined}
               className={`flex h-14 flex-col justify-between rounded-lg p-1.5 transition-all sm:h-20 sm:p-2 ${style?.cell ?? 'bg-slate-50 hover:bg-slate-100/70'
                 } ${isToday ? 'ring-2 ring-indigo-500' : ''}`}
             >
@@ -116,19 +132,20 @@ export default function AttendanceCalendar({ history }: { history: AttendanceRec
                 className={`text-xs font-semibold ${isToday ? 'font-bold text-indigo-600' : 'text-slate-700'
                   }`}
               >
-                {format(day, 'd')}
+                {formatDayNumber(locale, day)}
               </span>
               {record && style ? (
                 <div>
                   <span
                     className={`hidden rounded px-1.5 py-0.5 text-[10px] font-medium sm:inline-block ${style.badge}`}
                   >
-                    {style.label}
+                    {t(style.label)}
                   </span>
                   <span className={`block size-2 rounded-full sm:hidden ${style.dot}`} />
                   {(record.workingHours ?? 0) > 0 && (
                     <p className="mt-1 hidden text-[10px] font-medium text-slate-500 sm:block">
-                      {record.workingHours}h
+                      {formatNumber(locale, record.workingHours ?? 0)}
+                      {locale === 'ar' ? ' س' : 'h'}
                     </p>
                   )}
                 </div>
@@ -144,7 +161,7 @@ export default function AttendanceCalendar({ history }: { history: AttendanceRec
         {Object.values(STATUS_STYLES).map((style) => (
           <span key={style.label} className="flex items-center gap-1.5">
             <span className={`size-2 rounded-full ${style.dot}`} />
-            {style.label}
+            {t(style.label)}
           </span>
         ))}
       </div>

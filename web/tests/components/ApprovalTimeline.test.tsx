@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import ApprovalTimeline from '@/components/leave/ApprovalTimeline';
 import type { ApprovalStep } from '@/types';
+import { renderWithLocale as render } from '../utils/render';
 
 const step = (overrides: Partial<ApprovalStep> = {}): ApprovalStep => ({
   level: 1,

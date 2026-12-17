@@ -17,15 +17,18 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
+import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 import { useLogout } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
+import type { MessageKey } from '@/lib/i18n/messages';
 import { hasPermission } from '@/lib/permissions';
 import type { SessionUser } from '@/types';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import NotificationBell from '@/components/notifications/NotificationBell';
 
 interface NavItem {
-  name: string;
+  name: MessageKey;
   href: string;
   icon: LucideIcon;
 }
@@ -40,28 +43,32 @@ function getNavItems(user: SessionUser): NavItem[] {
   const showsPayslips =
     !isAdmin || hasPermission(user, 'VIEW_SALARIES') || alsoEmployee;
 
-  return [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutGridIcon },
-    ...(isAdmin
-      ? [
-        { name: 'Employees', href: '/employees', icon: UserIcon },
-        { name: 'Analytics', href: '/analytics', icon: FileSignalIcon },
-        ...(isOwnerAdmin
-          ? [{ name: 'Audit Log', href: '/audit-log', icon: ScrollTextIcon }]
-          : []),
-        { name: 'Corrections', href: '/corrections', icon: ClockIcon },
-        ...(alsoEmployee
-          ? [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]
-          : []),
-      ]
-      : [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]),
-    { name: 'Leave', href: '/leave', icon: FileSignalIcon },
-    { name: 'Team Calendar', href: '/team-calendar', icon: CalendarDaysIcon },
-    ...(showsPayslips
-      ? [{ name: 'Payslips', href: '/payslips', icon: DollarSignIcon }]
-      : []),
-    { name: 'Settings', href: '/settings', icon: SettingsIcon },
+  const items: NavItem[] = [
+    { name: 'nav.dashboard', href: '/dashboard', icon: LayoutGridIcon },
   ];
+
+  if (isAdmin) {
+    items.push({ name: 'nav.employees', href: '/employees', icon: UserIcon });
+    items.push({ name: 'nav.analytics', href: '/analytics', icon: FileSignalIcon });
+    if (isOwnerAdmin) {
+      items.push({ name: 'nav.auditLog', href: '/audit-log', icon: ScrollTextIcon });
+    }
+    items.push({ name: 'nav.corrections', href: '/corrections', icon: ClockIcon });
+    if (alsoEmployee) {
+      items.push({ name: 'nav.attendance', href: '/attendance', icon: CalendarHeartIcon });
+    }
+  } else {
+    items.push({ name: 'nav.attendance', href: '/attendance', icon: CalendarHeartIcon });
+  }
+
+  items.push({ name: 'nav.leave', href: '/leave', icon: FileSignalIcon });
+  items.push({ name: 'nav.teamCalendar', href: '/team-calendar', icon: CalendarDaysIcon });
+  if (showsPayslips) {
+    items.push({ name: 'nav.payslips', href: '/payslips', icon: DollarSignIcon });
+  }
+  items.push({ name: 'nav.settings', href: '/settings', icon: SettingsIcon });
+
+  return items;
 }
 
 interface SidebarProps {
@@ -75,6 +82,7 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
   const router = useRouter();
   const profile = useProfile();
   const logout = useLogout();
+  const { t } = useDisplay();
 
   const userName = profile.data
     ? `${profile.data.firstName} ${profile.data.lastName}`.trim()
@@ -93,8 +101,8 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
           <div className="flex items-center gap-3">
             <UserIcon className="text-white size-7" />
             <div>
-              <p className="font-semibold text-[13px] text-white tracking-wide">Employee MS</p>
-              <p className="text-[11px] text-slate-500 font-medium">Management System</p>
+              <p className="font-semibold text-[13px] text-white tracking-wide">{t('app.brand')}</p>
+              <p className="text-[11px] text-slate-500 font-medium">{t('app.brandSubtitle')}</p>
             </div>
           </div>
           <div className="flex items-center gap-1">
@@ -105,7 +113,7 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
             </div>
             <button
               onClick={onClose}
-              aria-label="Close menu"
+              aria-label={t('app.closeMenu')}
               className="lg:hidden text-slate-400 hover:text-white p-1"
             >
               <XIcon size={20} />
@@ -125,7 +133,7 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
             <div className="min-w-0">
               <p className="text-[13px] font-medium text-slate-200 truncate">{userName}</p>
               <p className="text-[11px] text-slate-500 truncate">
-                {user.role === 'ADMIN' ? 'Administrator' : 'Employee'}
+                {user.role === 'ADMIN' ? t('app.role.admin') : t('app.role.employee')}
               </p>
             </div>
           </div>
@@ -133,8 +141,8 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
       )}
 
       <div className="px-5 pt-5 pb-2">
-        <p className="font-semibold text-[10px] uppercase tracking-[0.12em] text-slate-500">
-          Navigation
+        <p className="font-semibold text-[10px] text-slate-500 ltr:uppercase ltr:tracking-[0.12em]">
+          {t('app.navigation')}
         </p>
       </div>
 
@@ -148,26 +156,27 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
               className={`group flex items-center gap-3 px-3 py-2.5 rounded-md text-[13px] font-medium transition-all duration-150 relative ${isActive ? 'bg-indigo-500/12 text-indigo-300' : 'text-slate-300 hover:text-white hover:bg-white/4'}`}
             >
               {isActive && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.75 h-5 rounded-r-full bg-indigo-500" />
+                <div className="absolute start-0 top-1/2 -translate-y-1/2 w-0.75 h-5 rounded-e-full bg-indigo-500" />
               )}
               <item.icon
                 className={`w-4.25 h-4.25 shrink-0 ${isActive ? 'text-indigo-300' : 'text-slate-400 group-hover:text-slate-300'}`}
               />
-              <span className="flex-1">{item.name}</span>
-              {isActive && <ChevronRightIcon />}
+              <span className="flex-1">{t(item.name)}</span>
+              {isActive && <ChevronRightIcon className="rtl:rotate-180" />}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-3 border-t border-white/6">
+      <div className="p-3 border-t border-white/6 space-y-0.5">
+        <LanguageSwitcher />
         <button
           onClick={handleLogout}
           disabled={logout.isPending}
           className="flex items-center gap-3 w-full px-3 py-2.5 rounded-md text-[13px] font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-500/8 transition-all duration-150 disabled:opacity-50"
         >
           <LogOutIcon className="w-4.25 h-4.25" />
-          <span>Log out</span>
+          <span>{t('app.logout')}</span>
         </button>
       </div>
     </>
@@ -182,11 +191,11 @@ export default function Sidebar({ user, mobileOpen, onClose }: SidebarProps) {
           onClick={onClose}
         />
       )}
-      <aside className="hidden lg:flex flex-col h-full w-65 bg-linear-to-b from-slate-900 via-slate-900 to-slate-950 text-white shrink-0 border-r border-white/4">
+      <aside className="hidden lg:flex flex-col h-full w-65 bg-linear-to-b from-slate-900 via-slate-900 to-slate-950 text-white shrink-0 border-e border-white/4">
         {sidebarContent}
       </aside>
       <aside
-        className={`lg:hidden fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-linear-to-b from-slate-900 via-slate-900 to-slate-950 text-white z-50 flex flex-col transform transition-transform duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}
+        className={`lg:hidden fixed inset-y-0 start-0 w-72 max-w-[85vw] bg-linear-to-b from-slate-900 via-slate-900 to-slate-950 text-white z-50 flex flex-col transform transition-transform duration-300 ${mobileOpen ? 'translate-x-0' : '-translate-x-full rtl:translate-x-full'}`}
       >
         {sidebarContent}
       </aside>

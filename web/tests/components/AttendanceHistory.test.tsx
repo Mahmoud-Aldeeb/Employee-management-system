@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import AttendanceHistory from '@/components/attendance/AttendanceHistory';
 import type { AttendanceRecord } from '@/types';
+import { renderWithLocale as render } from '../utils/render';
 
 const base: AttendanceRecord = {
   _id: 'a1',

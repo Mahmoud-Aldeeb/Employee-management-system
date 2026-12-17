@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAttendancePolicy, useClockInOut } from "@/hooks/use-attendance";
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
 import { describeClockError, type ClockProblem } from "@/lib/clock-problems";
 import { getErrorCode } from "@/lib/errors";
 import { requestPosition, type DeviceLocation } from "@/lib/geolocation";
@@ -17,7 +18,7 @@ async function optionalPosition() {
   }
 }
 
-export function useClockFlow(checkedIn: boolean) {
+export function useClockFlow(checkedIn: boolean, display: Display = ENGLISH_DISPLAY) {
   const policy = useAttendancePolicy();
   const clock = useClockInOut();
   const [phase, setPhase] = useState<ClockPhase>("idle");
@@ -52,7 +53,7 @@ export function useClockFlow(checkedIn: boolean) {
       setPhase("submitting");
       await submit(location);
     } catch (error) {
-      setProblem(describeClockError(error));
+      setProblem(describeClockError(error, display));
     } finally {
       setPhase("idle");
     }

@@ -1,6 +1,5 @@
 'use client';
 
-import { format } from 'date-fns';
 import {
   AlertCircleIcon,
   CheckIcon,
@@ -9,18 +8,23 @@ import {
   LogOutIcon,
   MapPinIcon,
 } from 'lucide-react';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useClockFlow, type ClockPhase } from '@/hooks/use-clock-flow';
+import { formatClock } from '@/lib/i18n/format';
+import type { Display } from '@/lib/i18n/display';
 import type { AttendanceRecord } from '@/types';
 
-const BUSY_LABELS: Record<Exclude<ClockPhase, 'idle'>, string> = {
-  locating: 'Getting your location…',
-  submitting: 'Processing...',
-};
+function busyLabel(phase: Exclude<ClockPhase, 'idle'>, { t }: Display) {
+  return phase === 'locating' ? t('clock.locating') : t('clock.submitting');
+}
 
 export default function CheckInCard({ todayRecord }: { todayRecord?: AttendanceRecord }) {
+  const display = useDisplay();
+  const { t, locale } = display;
   const checkedInAt = todayRecord?.checkIn ? new Date(todayRecord.checkIn) : null;
   const { run, phase, problem, locationRequired, workplaces } = useClockFlow(
     checkedInAt !== null,
+    display,
   );
 
   if (todayRecord?.checkOut) {
@@ -30,30 +34,34 @@ export default function CheckInCard({ todayRecord }: { todayRecord?: AttendanceR
           <CheckIcon className="size-5" />
         </div>
         <div>
-          <h3 className="text-lg font-semibold text-slate-900">Work Day Completed</h3>
-          <p className="text-sm text-slate-500">Great job! See you tomorrow.</p>
+          <h3 className="text-lg font-semibold text-slate-900">{t('clock.completed')}</h3>
+          <p className="text-sm text-slate-500">{t('clock.completedBody')}</p>
         </div>
       </div>
     );
   }
 
   const busy = phase !== 'idle';
-  const placeNames = workplaces.map((workplace) => workplace.name).join(', ');
+  const placeNames = workplaces
+    .map((workplace) => workplace.name)
+    .join(locale === 'ar' ? '، ' : ', ');
   const hint = !locationRequired
     ? null
     : checkedInAt
-      ? 'Your location is also recorded when you clock out.'
-      : `Clock in from ${placeNames}. Your browser will ask to share your location.`;
+      ? t('clock.hintOut')
+      : t('clock.hintIn', { places: placeNames });
 
   return (
     <div className="card p-4 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-sm text-slate-500">
-            {checkedInAt ? 'You are checked in' : "You haven't checked in today"}
+            {checkedInAt ? t('clock.checkedIn') : t('clock.notCheckedIn')}
           </p>
           <p className="text-lg font-medium text-slate-900">
-            {checkedInAt ? `Since ${format(checkedInAt, 'hh:mm a')}` : 'Start your work day'}
+            {checkedInAt
+              ? t('clock.since', { time: formatClock(locale, checkedInAt) })
+              : t('clock.startDay')}
           </p>
           {hint && (
             <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
@@ -79,7 +87,11 @@ export default function CheckInCard({ todayRecord }: { todayRecord?: AttendanceR
             <LogInIcon className="size-5" />
           )}
           <span className="font-medium">
-            {phase === 'idle' ? (checkedInAt ? 'Clock Out' : 'Clock In') : BUSY_LABELS[phase]}
+            {phase === 'idle'
+              ? checkedInAt
+                ? t('clock.out')
+                : t('clock.in')
+              : busyLabel(phase, display)}
           </span>
         </button>
       </div>

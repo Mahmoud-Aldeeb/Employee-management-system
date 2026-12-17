@@ -1,3 +1,4 @@
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
 import type {
   ApprovalRequest,
   ApprovalStep,
@@ -50,10 +51,13 @@ export function stepStates(
   });
 }
 
-export function statusDetail(leave: {
-  status: LeaveStatus;
-  approvals?: readonly ApprovalStep[];
-}) {
+export function statusDetail(
+  leave: {
+    status: LeaveStatus;
+    approvals?: readonly ApprovalStep[];
+  },
+  display: Display = ENGLISH_DISPLAY,
+) {
   const steps = leave.approvals ?? [];
 
   if (leave.status === "CANCELLED") {
@@ -61,13 +65,17 @@ export function statusDetail(leave: {
   }
   if (leave.status === "PENDING") {
     const waiting = steps.find((step) => step.status === "PENDING");
-    return waiting ? `Waiting for ${waiting.approverName}` : null;
+    return waiting
+      ? display.t("approvalDetail.waiting", { name: waiting.approverName })
+      : null;
   }
   if (leave.status === "REJECTED") {
     const rejected = steps.find((step) => step.status === "REJECTED");
-    return rejected ? `Rejected by ${rejected.approverName}` : null;
+    return rejected
+      ? display.t("approvalDetail.rejectedBy", { name: rejected.approverName })
+      : null;
   }
-  return steps.some((step) => step.auto) ? "Approved automatically" : null;
+  return steps.some((step) => step.auto) ? display.t("approvalDetail.auto") : null;
 }
 
 /** What is happening to a leave nobody is approving right now. */
