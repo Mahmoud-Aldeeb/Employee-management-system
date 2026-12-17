@@ -1,6 +1,7 @@
 'use client';
 
-import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react';
+import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon, UploadIcon } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
@@ -113,6 +114,12 @@ export default function EmployeesView() {
           <p className="page-subtitle">Manage your team members</p>
         </div>
         <div className="flex w-full gap-3 sm:w-auto">
+          <Link
+            href="/employees/import"
+            className="btn-secondary flex flex-1 items-center justify-center gap-2 sm:flex-none"
+          >
+            <UploadIcon size={16} /> Import from Excel
+          </Link>
           <button
             type="button"
             onClick={handleExport}

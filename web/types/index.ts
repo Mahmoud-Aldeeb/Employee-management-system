@@ -546,6 +546,7 @@ export type AuditAction =
   | "EMPLOYEE_DEACTIVATED"
   | "EMPLOYEE_PASSWORD_RESET"
   | "EMPLOYEE_INVITED"
+  | "EMPLOYEES_IMPORTED"
   | "SALARY_UPDATED"
   | "LEAVE_APPROVED"
   | "LEAVE_REJECTED"
@@ -663,3 +664,45 @@ export interface EmployeeDocument {
   downloadUrl: string;
 }
 
+
+/** One row of an import sheet, as the preview reports it. */
+export interface EmployeeImportRow {
+  rowNumber: number;
+  values: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+    position: string;
+    department: string;
+    joinDate: string;
+    basicSalary: number;
+    managerEmail: string;
+  };
+  errors: string[];
+}
+
+/** What importing a sheet would do, before anything is written. */
+export interface EmployeeImportPreview {
+  batchId: string;
+  fileName: string;
+  canInvite: boolean;
+  rows: EmployeeImportRow[];
+  summary: { rows: number; ready: number; blocked: number };
+  ignoredColumns: string[];
+}
+
+/** What importing the previewed sheet did. */
+export interface EmployeeImportResult {
+  batchId: string;
+  status: "COMMITTED";
+  created: number;
+  invitations: { queued: number; failed: number };
+  employees: {
+    rowNumber: number;
+    employeeId: string;
+    email: string;
+    invite: InviteStatus;
+  }[];
+  alreadyCommitted: boolean;
+}
