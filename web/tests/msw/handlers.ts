@@ -87,6 +87,12 @@ export const employeeDirectory = (data: unknown[] = []) =>
   http.get("/api/employees/directory", () => HttpResponse.json({ data }));
 
 export const defaultHandlers = [
+  // Every screen that reads the session finds an answer, so a component test
+  // never leaks a request out of the mock. Without a test signing anyone in it
+  // is the answer the API gives a stranger, which is what a component that only
+  // reads the session already assumed; a test that needs a user passes
+  // signedIn(user).
+  ...signedOut,
   companySettings(),
   holidays(),
   employeeDirectory(),
