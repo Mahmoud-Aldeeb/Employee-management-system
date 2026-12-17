@@ -20,10 +20,15 @@ export const LOCALE_NAME: Record<Locale, string> = {
   ar: 'العربية',
 };
 
-/** The locale a date or number is formatted in. */
+/**
+ * The locale a date or number is formatted in.
+ *
+ * Arabic keeps Arabic month names and words but writes digits the way the
+ * customer expects to read a number: 0123, not ٠١٢٣.
+ */
 export const LOCALE_TAG: Record<Locale, string> = {
   en: 'en-GB',
-  ar: 'ar-EG',
+  ar: 'ar-EG-u-nu-latn',
 };
 
 export function isLocale(value: unknown): value is Locale {

@@ -93,21 +93,40 @@ describe('dates and numbers', () => {
     expect(formatDistance('en', 1100)).toBe('1.1 km');
   });
 
-  it('writes Arabic with Arabic month names and Arabic-Indic digits', () => {
-    expect(formatDayLabel('ar', day)).toBe('١٧ ديسمبر ٢٠٢٦');
-    expect(formatClock('ar', day)).toBe('٠٩:١٥ ص');
-    expect(formatMonth('ar', day)).toBe('ديسمبر ٢٠٢٦');
-    expect(formatNumber('ar', 8)).toBe('٨');
-    expect(formatDecimal('ar', 8.5)).toBe('٨٫٥');
-    expect(formatDistance('ar', 420)).toBe('٤٢٠ م');
-    expect(formatDistance('ar', 1100)).toBe('١٫١ كم');
+  it('writes Arabic words with Latin digits', () => {
+    expect(formatDayLabel('ar', day)).toBe('17 ديسمبر 2026');
+    expect(formatClock('ar', day)).toBe('09:15 ص');
+    expect(formatMonth('ar', day)).toBe('ديسمبر 2026');
+    expect(formatNumber('ar', 8)).toBe('8');
+    expect(formatDecimal('ar', 8.5)).toBe('8.5');
+    expect(formatDistance('ar', 420)).toBe('420 م');
+    expect(formatDistance('ar', 1100)).toBe('1.1 كم');
+  });
+
+  it('never writes Arabic-Indic digits, and keeps the Arabic words around them', () => {
+    const shown = [
+      formatDayLabel('ar', day),
+      formatClock('ar', day),
+      formatMonth('ar', day),
+      formatNumber('ar', 1234),
+      formatDecimal('ar', 8.25, 2),
+      formatDistance('ar', 1100),
+      formatHoursMinutes(arabic, 510),
+    ];
+
+    for (const text of shown) {
+      expect(text).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+    }
+    expect(formatNumber('ar', 1234)).toBe('1,234');
+    expect(formatMonth('ar', day)).toContain('ديسمبر');
+    expect(formatClock('ar', day)).toContain('ص');
   });
 
   it('writes working hours in the language of the screen', () => {
     expect(formatHoursMinutes(english, 510)).toBe('8h 30m');
-    expect(formatHoursMinutes(arabic, 510)).toBe('٨ س ٣٠ د');
+    expect(formatHoursMinutes(arabic, 510)).toBe('8 س 30 د');
     expect(formatHours(8.67)).toBe('8h 40m');
-    expect(formatHours(8.67, arabic)).toBe('٨ س ٤٠ د');
+    expect(formatHours(8.67, arabic)).toBe('8 س 40 د');
   });
 });
 
@@ -124,7 +143,7 @@ describe('display helpers in Arabic', () => {
   };
 
   it('names the day type and the hours', () => {
-    expect(getWorkingHoursDisplay(record, arabic)).toBe('٧ س ٣٠ د');
+    expect(getWorkingHoursDisplay(record, arabic)).toBe('7 س 30 د');
     expect(getWorkingHoursDisplay(record)).toBe('7h 30m');
   });
 
@@ -136,10 +155,10 @@ describe('display helpers in Arabic', () => {
       accuracyMeters: 12,
     };
 
-    expect(describeLocationProof(proof, arabic)).toBe('Main Office · ٤٢٠ م');
+    expect(describeLocationProof(proof, arabic)).toBe('Main Office · 420 م');
     expect(
       describeLocationProof({ ...proof, status: 'OUTSIDE' as const }, arabic),
-    ).toBe('بعيد عن Main Office · ٤٢٠ م');
+    ).toBe('بعيد عن Main Office · 420 م');
     expect(describeLocationProof(null, arabic)).toBeNull();
   });
 
