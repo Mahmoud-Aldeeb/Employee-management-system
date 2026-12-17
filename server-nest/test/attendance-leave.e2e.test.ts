@@ -189,12 +189,23 @@ describe('Attendance and leave', () => {
       expect(res.status).toBe(403);
     });
 
-    it('does not let an admin decide a leave request', async () => {
+    it('lets an admin decide a leave request on the manager behalf', async () => {
+      const window = leaveWindow(12, 1);
+      const created = await sara.post('/api/leave').send({
+        type: 'ANNUAL',
+        startDate: window.start,
+        endDate: window.end,
+        reason: 'Manager is away',
+      });
+      expect(created.status).toBe(201);
+
       const res = await admin
-        .patch(`/api/leave/${leaveId}`)
+        .patch(`/api/leave/${created.body.data._id}`)
         .send({ status: 'APPROVED' });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(200);
+      expect(res.body.data.status).toBe('APPROVED');
+      expect(res.body.data.approvals[0].approverName).toBe(ADMIN.email);
     });
 
     it('lets the manager approve a leave request', async () => {
@@ -227,11 +238,11 @@ describe('Attendance and leave', () => {
     it('shows employees their own leaves and admins all of them', async () => {
       const mine = await sara.get('/api/leave');
       expect(mine.status).toBe(200);
-      expect(mine.body.data).toHaveLength(1);
+      expect(mine.body.data).toHaveLength(2);
 
       const all = await admin.get('/api/leave?status=APPROVED');
       expect(all.status).toBe(200);
-      expect(all.body.data).toHaveLength(1);
+      expect(all.body.data).toHaveLength(2);
       expect(all.body.data[0].employee.firstName).toBe('Test');
 
       const none = await admin.get('/api/leave?status=REJECTED');

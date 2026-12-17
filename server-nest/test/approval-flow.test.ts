@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LeaveStatus } from '../src/common/enums/leave-status.enum.js';
 import type { ManagerRef } from '../src/employees/manager-hierarchy.js';
 import {
-  AUTOMATIC_APPROVER,
+  ADMIN_REVIEWER,
   currentStepOf,
   decideApproval,
   forceApproval,
@@ -23,7 +23,7 @@ const chain = [person('m1', 'Mona'), person('m2', 'Dalia')];
 
 describe('openApprovals', () => {
   it('opens one pending step per manager and waits for the first', () => {
-    const flow = openApprovals(chain, NOW);
+    const flow = openApprovals(chain);
 
     expect(flow.status).toBe(LeaveStatus.PENDING);
     expect(flow.currentApproverId).toBe('m1');
@@ -37,19 +37,19 @@ describe('openApprovals', () => {
     expect(flow.steps.every((step) => !step.auto)).toBe(true);
   });
 
-  it('approves automatically when nobody is above the employee', () => {
-    const flow = openApprovals([], NOW);
+  it('waits for an admin when nobody is above the employee', () => {
+    const flow = openApprovals([]);
 
-    expect(flow.status).toBe(LeaveStatus.APPROVED);
+    expect(flow.status).toBe(LeaveStatus.PENDING);
     expect(flow.currentApproverId).toBeNull();
     expect(flow.steps).toEqual([
       expect.objectContaining({
         level: 1,
         approverId: null,
-        approverName: AUTOMATIC_APPROVER,
-        status: LeaveStatus.APPROVED,
-        decidedAt: NOW,
-        auto: true,
+        approverName: ADMIN_REVIEWER,
+        status: LeaveStatus.PENDING,
+        decidedAt: null,
+        auto: false,
       }),
     ]);
   });
@@ -57,7 +57,7 @@ describe('openApprovals', () => {
 
 describe('decideApproval', () => {
   it('passes the request to the next manager after an approval', () => {
-    const { steps } = openApprovals(chain, NOW);
+    const { steps } = openApprovals(chain);
 
     const flow = decideApproval(steps, LeaveStatus.APPROVED, 'Fine', LATER);
 
@@ -73,7 +73,7 @@ describe('decideApproval', () => {
 
   it('approves the request after the last manager approves', () => {
     const first = decideApproval(
-      openApprovals(chain, NOW).steps,
+      openApprovals(chain).steps,
       LeaveStatus.APPROVED,
       null,
       LATER,
@@ -88,7 +88,7 @@ describe('decideApproval', () => {
 
   it('closes the request at the first rejection and leaves later steps untouched', () => {
     const flow = decideApproval(
-      openApprovals(chain, NOW).steps,
+      openApprovals(chain).steps,
       LeaveStatus.REJECTED,
       'Busy period',
       LATER,
@@ -107,15 +107,32 @@ describe('decideApproval', () => {
   });
 
   it('does not change the steps it was given', () => {
-    const { steps } = openApprovals(chain, NOW);
+    const { steps } = openApprovals(chain);
 
     decideApproval(steps, LeaveStatus.APPROVED, null, LATER);
 
     expect(steps[0].status).toBe(LeaveStatus.PENDING);
   });
 
+  it('closes the admin step when someone decides it', () => {
+    const flow = decideApproval(
+      openApprovals([]).steps,
+      LeaveStatus.APPROVED,
+      null,
+      LATER,
+    );
+
+    expect(flow.status).toBe(LeaveStatus.APPROVED);
+    expect(flow.currentApproverId).toBeNull();
+  });
+
   it('refuses to decide a request with no waiting step', () => {
-    const { steps } = openApprovals([], NOW);
+    const { steps } = decideApproval(
+      openApprovals([person('m1', 'Mona')]).steps,
+      LeaveStatus.APPROVED,
+      null,
+      LATER,
+    );
 
     expect(() =>
       decideApproval(steps, LeaveStatus.APPROVED, null, LATER),
@@ -124,7 +141,7 @@ describe('decideApproval', () => {
 });
 
 describe('forceApproval', () => {
-  const opened = openApprovals(chain, NOW);
+  const opened = openApprovals(chain);
 
   it('closes the chain with the decision of whoever stepped in', () => {
     const forced = forceApproval(

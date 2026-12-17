@@ -7,8 +7,12 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Connection, Model, Types } from 'mongoose';
+import { AuditService } from '../audit/audit.service.js';
+import { describeValues } from '../audit/audit-diff.js';
+import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
+import { Role } from '../common/enums/role.enum.js';
 import {
   createdAtOf,
   cursorClause,
@@ -26,7 +30,12 @@ import {
   leaveRequestedContent,
 } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
-import { decideApproval, type ApprovalStepData } from './approval-flow.js';
+import {
+  currentStepOf,
+  decideApproval,
+  forceApproval,
+  type ApprovalStepData,
+} from './approval-flow.js';
 import type { DecideLeaveDto } from './dto/decide-leave.dto.js';
 import { LeaveBalanceService } from './leave-balance.service.js';
 import { cancellationView } from './leave-view.js';
@@ -64,15 +73,26 @@ export class LeaveApprovalsService {
     private readonly employees: EmployeesService,
     private readonly balances: LeaveBalanceService,
     private readonly notifications: NotificationPublisher,
+    private readonly audit: AuditService,
   ) {}
 
+  /**
+   * The manager the request waits for decides it. An admin can decide it too,
+   * at whatever step it reached, which closes the chain on their decision: the
+   * override sits next to the manager chain instead of replacing it.
+   */
   async decide(id: string, dto: DecideLeaveDto, actor: JwtPayload) {
-    const approver = await this.employees.findByUserId(actor.id);
-    if (!approver) throw new NotFoundException('Employee not found');
-    if (isDeactivated(approver)) {
-      throw new ForbiddenException(
-        'Your account is deactivated. You cannot decide leave requests.',
-      );
+    const isAdmin = actor.role === Role.ADMIN;
+    const approver = isAdmin
+      ? null
+      : await this.employees.findByUserId(actor.id);
+    if (!isAdmin) {
+      if (!approver) throw new NotFoundException('Employee not found');
+      if (isDeactivated(approver)) {
+        throw new ForbiddenException(
+          'Your account is deactivated. You cannot decide leave requests.',
+        );
+      }
     }
 
     const leave = await this.leaveModel.findById(id).exec();
@@ -80,20 +100,30 @@ export class LeaveApprovalsService {
     if (leave.status !== LeaveStatus.PENDING) {
       throw new BadRequestException('This request has already been decided');
     }
-    if (!leave.currentApproverId?.equals(approver._id)) {
+
+    const owner = await this.employees.findById(String(leave.employeeId));
+    if (isAdmin) {
+      assertNotOwnRequest(actor, leave.employeeId, owner);
+    } else if (!leave.currentApproverId?.equals(approver!._id)) {
       throw new ForbiddenException(
         'This request is not waiting for your approval',
       );
     }
 
-    const outcome = decideApproval(
-      leave.approvals.map(toStepData),
-      dto.status,
-      dto.note ?? null,
-      new Date(),
-    );
+    const now = new Date();
+    const note = dto.note ?? null;
+    const steps = leave.approvals.map(toStepData);
+    const waitingStep = currentStepOf(steps);
+    if (!waitingStep) {
+      throw new BadRequestException(
+        'This leave request has no step waiting for a decision',
+      );
+    }
+    const wasWaitingFor = waitingStep.approverName;
+    const outcome = isAdmin
+      ? forceApproval(steps, dto.status, note, now, actor.email)
+      : decideApproval(steps, dto.status, note, now);
 
-    const owner = await this.employees.findById(String(leave.employeeId));
     const next = outcome.currentApproverId
       ? await this.employees.findById(outcome.currentApproverId)
       : null;
@@ -105,7 +135,7 @@ export class LeaveApprovalsService {
           {
             _id: leave._id,
             status: LeaveStatus.PENDING,
-            currentApproverId: approver._id,
+            ...(isAdmin ? {} : { currentApproverId: approver!._id }),
           },
           {
             $set: {
@@ -145,6 +175,28 @@ export class LeaveApprovalsService {
           session,
         );
       }
+
+      await this.audit.record(
+        {
+          action:
+            dto.status === LeaveStatus.APPROVED
+              ? AuditAction.LEAVE_APPROVED
+              : AuditAction.LEAVE_REJECTED,
+          actor,
+          targetId: leave._id,
+          targetLabel: owner ? fullName(owner) : '',
+          changes: describeValues({
+            leaveType: leave.type,
+            period,
+            decision: dto.status,
+            leaveStatus: outcome.status,
+            decidedBy: isAdmin ? 'admin override' : 'manager',
+            ...(isAdmin && wasWaitingFor ? { wasWaitingFor } : {}),
+            ...(note ? { note } : {}),
+          }),
+        },
+        session,
+      );
     });
 
     const updated = await this.leaveModel.findById(leave._id).lean().exec();
@@ -226,5 +278,27 @@ export class LeaveApprovalsService {
       nextCursor,
       waiting: waitingLeaves + waitingCancellations,
     };
+  }
+}
+
+/**
+ * An admin decides anyone's request except their own: the override is there to
+ * unblock other people, not to sign off on your own leave.
+ */
+function assertNotOwnRequest(
+  actor: JwtPayload,
+  employeeId: unknown,
+  owner: { userId?: Types.ObjectId | null } | null,
+) {
+  const sameAccount = owner?.userId
+    ? owner.userId.toString() === actor.id
+    : false;
+  const sameRecord =
+    actor.employeeId !== null && actor.employeeId === String(employeeId);
+
+  if (sameAccount || sameRecord) {
+    throw new ForbiddenException(
+      'You cannot decide your own leave request',
+    );
   }
 }

@@ -7,11 +7,15 @@ import {
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { ClientSession, Connection, Model, Types } from 'mongoose';
+import { AuditService } from '../../audit/audit.service.js';
+import { describeValues } from '../../audit/audit-diff.js';
+import { AuditAction } from '../../audit/audit.types.js';
 import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { lateAfterMinutes } from '../../company-settings/company-settings.rules.js';
 import { CompanySettingsService } from '../../company-settings/company-settings.service.js';
 import { HolidaysService } from '../../holidays/holidays.service.js';
 import { LeaveStatus } from '../../common/enums/leave-status.enum.js';
+import { Role } from '../../common/enums/role.enum.js';
 import { cairoDay, formatCairoDate } from '../../common/utils/cairo-time.js';
 import {
   createdAtOf,
@@ -20,13 +24,16 @@ import {
   slicePage,
 } from '../../common/pagination/cursor.js';
 import { allOf } from '../../common/pagination/mongo-filter.js';
+import { waitingLongerThan } from '../../common/utils/waiting.js';
 import type { PageQueryDto } from '../../common/pagination/page-query.dto.js';
 import { isDuplicateKeyError } from '../../common/utils/mongo-errors.js';
 import { withTransaction } from '../../common/utils/with-transaction.js';
 import { fullName } from '../../employees/employee-name.js';
 import { EmployeesService } from '../../employees/employees.service.js';
 import {
+  currentStepOf,
   decideApproval,
+  forceApproval,
   openApprovals,
   type ApprovalStepData,
 } from '../../leave/approval-flow.js';
@@ -125,6 +132,7 @@ export class AttendanceCorrectionsService {
     private readonly notifications: NotificationPublisher,
     private readonly settings: CompanySettingsService,
     private readonly holidays: HolidaysService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(userId: string, dto: CreateCorrectionDto) {
@@ -158,8 +166,7 @@ export class AttendanceCorrectionsService {
         'Your manager is not available right now. Ask an admin to update your reporting line.',
       );
     }
-    const flow = openApprovals(approvers, new Date());
-    const automatic = flow.status === LeaveStatus.APPROVED;
+    const flow = openApprovals(approvers);
 
     try {
       const correction = await withTransaction(
@@ -178,27 +185,26 @@ export class AttendanceCorrectionsService {
                 status: flow.status,
                 approvals: flow.steps,
                 currentApproverId: flow.currentApproverId,
-                previous:
-                  automatic && existing
-                    ? toSnapshot(existing, existing.autoClosed)
-                    : null,
-                applied: automatic ? toSnapshot(plan.fields, false) : null,
+                previous: null,
+                applied: null,
               },
             ],
             { session },
           );
 
-          if (automatic) {
-            await this.applyFields(employee._id, date, plan.fields, session);
-          } else {
+          const content = correctionRequestedContent({
+            employeeName: fullName(employee),
+            date: formatCairoDate(date),
+          });
+          if (flow.currentApproverId) {
             await this.notifications.notify(
               [approvers[0].userId],
-              correctionRequestedContent({
-                employeeName: fullName(employee),
-                date: formatCairoDate(date),
-              }),
+              content,
               session,
             );
+          } else {
+            // Nobody sits above the employee, so an admin decides it.
+            await this.notifications.notifyAdmins(content, session);
           }
 
           return created;
@@ -216,9 +222,18 @@ export class AttendanceCorrectionsService {
     }
   }
 
+  /**
+   * The direct manager decides a correction. An admin can decide it too, at
+   * whatever step it reached, and the decision closes the chain.
+   */
   async decide(id: string, dto: DecideCorrectionDto, actor: JwtPayload) {
-    const approver = await this.employees.findByUserId(actor.id);
-    if (!approver) throw new NotFoundException('Employee not found');
+    const isAdmin = actor.role === Role.ADMIN;
+    const approver = isAdmin
+      ? null
+      : await this.employees.findByUserId(actor.id);
+    if (!isAdmin && !approver) {
+      throw new NotFoundException('Employee not found');
+    }
 
     const correction = await this.correctionModel.findById(id).exec();
     if (!correction)
@@ -226,20 +241,30 @@ export class AttendanceCorrectionsService {
     if (correction.status !== LeaveStatus.PENDING) {
       throw new BadRequestException('This request has already been decided');
     }
-    if (!correction.currentApproverId?.equals(approver._id)) {
+
+    const owner = await this.employees.findById(String(correction.employeeId));
+    if (isAdmin) {
+      assertNotOwnRequest(actor, correction.employeeId, owner);
+    } else if (!correction.currentApproverId?.equals(approver!._id)) {
       throw new ForbiddenException(
         'This request is not waiting for your approval',
       );
     }
 
-    const outcome = decideApproval(
-      correction.approvals.map(toStepData),
-      dto.status,
-      dto.note ?? null,
-      new Date(),
-    );
+    const now = new Date();
+    const note = dto.note ?? null;
+    const steps = correction.approvals.map(toStepData);
+    const waitingStep = currentStepOf(steps);
+    if (!waitingStep) {
+      throw new BadRequestException(
+        'This correction request has no step waiting for a decision',
+      );
+    }
+    const wasWaitingFor = waitingStep.approverName;
+    const outcome = isAdmin
+      ? forceApproval(steps, dto.status, note, now, actor.email)
+      : decideApproval(steps, dto.status, note, now);
 
-    const owner = await this.employees.findById(String(correction.employeeId));
     const workday = owner ? await this.workdayRules() : DEFAULT_WORKDAY_RULES;
     const applied =
       outcome.status === LeaveStatus.APPROVED
@@ -271,7 +296,7 @@ export class AttendanceCorrectionsService {
           {
             _id: correction._id,
             status: LeaveStatus.PENDING,
-            currentApproverId: approver._id,
+            ...(isAdmin ? {} : { currentApproverId: approver!._id }),
           },
           { $set: changes },
           { session },
@@ -298,6 +323,28 @@ export class AttendanceCorrectionsService {
           session,
         );
       }
+
+      await this.audit.record(
+        {
+          action:
+            dto.status === LeaveStatus.APPROVED
+              ? AuditAction.CORRECTION_APPROVED
+              : AuditAction.CORRECTION_REJECTED,
+          actor,
+          targetId: correction._id,
+          targetLabel: owner ? fullName(owner) : '',
+          changes: describeValues({
+            day: dayLabel,
+            correctionType: correction.type,
+            decision: dto.status,
+            leaveStatus: outcome.status,
+            decidedBy: isAdmin ? 'admin override' : 'manager',
+            ...(isAdmin && wasWaitingFor ? { wasWaitingFor } : {}),
+            ...(note ? { note } : {}),
+          }),
+        },
+        session,
+      );
     });
 
     const updated = await this.correctionModel
@@ -388,7 +435,8 @@ export class AttendanceCorrectionsService {
     const term = query.search?.trim();
     const matches = term ? await this.employees.findIdsByName(term) : null;
     const scope = allOf(
-      query.status ? { status: query.status } : null,
+      waitingLongerThan(query.waitingDays) ??
+        (query.status ? { status: query.status } : null),
       { employeeId: { $in: await this.employees.allIds() } },
       matches ? { employeeId: { $in: matches } } : null,
     );
@@ -492,5 +540,27 @@ export class AttendanceCorrectionsService {
         { upsert: true, session },
       )
       .exec();
+  }
+}
+
+/**
+ * An admin decides anyone's correction except their own: the override is there
+ * to unblock other people.
+ */
+function assertNotOwnRequest(
+  actor: JwtPayload,
+  employeeId: unknown,
+  owner: { userId?: Types.ObjectId | null } | null,
+) {
+  const sameAccount = owner?.userId
+    ? owner.userId.toString() === actor.id
+    : false;
+  const sameRecord =
+    actor.employeeId !== null && actor.employeeId === String(employeeId);
+
+  if (sameAccount || sameRecord) {
+    throw new ForbiddenException(
+      'You cannot decide your own correction request',
+    );
   }
 }

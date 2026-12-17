@@ -189,8 +189,10 @@ describe('demo dataset', () => {
       steps.forEach((step, index) => expect(step.level).toBe(index + 1));
 
       if (requester?.managerId === null) {
+        // Nobody sits above them, so the request opened on the admin step.
         expect(steps).toHaveLength(1);
-        expect(steps[0].auto).toBe(true);
+        expect(steps[0].approverId).toBeNull();
+        expect(steps[0].auto).toBe(false);
       } else {
         expect(String(steps[0].approverId)).toBe(String(requester?.managerId));
       }
@@ -282,7 +284,9 @@ describe('demo dataset', () => {
       ),
     ).toBe(true);
     expect(
-      dataset.corrections.some((correction) => correction.approvals[0].auto),
+      dataset.corrections.some(
+        (correction) => correction.approvals[0].approverId === null,
+      ),
     ).toBe(true);
     expect(
       dataset.attendance.some((record) => record.autoClosed === true),

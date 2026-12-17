@@ -129,10 +129,9 @@ export class LeaveController {
   }
 
   @Patch(':id')
-  @Roles(Role.EMPLOYEE)
   @ApiOperation({
     summary:
-      'Approve or reject a request that is waiting for the signed-in manager (employee)',
+      'Approve or reject a request: the manager it waits for, or an admin deciding on their behalf (employee or admin)',
   })
   decide(
     @Param('id', ParseObjectIdPipe) id: string,

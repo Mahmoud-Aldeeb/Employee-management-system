@@ -101,9 +101,16 @@ describe('Team calendar', () => {
     lina = await ctx.login(LINA.email, LINA.password, 'employee');
 
     await requestLeave(sara);
-    await requestLeave(omar);
+    // Omar and Lina have no manager, so their requests wait for an admin.
+    const omarLeave = await requestLeave(omar);
     monaLeaveId = await requestLeave(mona);
-    await requestLeave(lina);
+    const linaLeave = await requestLeave(lina);
+    for (const id of [omarLeave, linaLeave]) {
+      const decided = await admin
+        .patch(`/api/leave/${id}`)
+        .send({ status: 'APPROVED' });
+      expect(decided.status).toBe(200);
+    }
   });
 
   afterAll(async () => {

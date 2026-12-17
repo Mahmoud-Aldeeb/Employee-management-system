@@ -189,7 +189,7 @@ export class LeaveCancellationsService {
     }
 
     const now = new Date();
-    const flow = openApprovals(approvers, now);
+    const flow = openApprovals(approvers);
     const settled = flow.status === LeaveStatus.APPROVED;
     const period = formatLeavePeriod(leave.startDate, leave.endDate);
     const reason = tidyCancellationReason(dto.reason);
@@ -227,16 +227,16 @@ export class LeaveCancellationsService {
         );
       }
 
+      const asked = leaveCancellationRequestedContent({
+        employeeName: fullName(employee),
+        leaveType: leave.type,
+        period,
+      });
       if (flow.currentApproverId && approvers[0]) {
-        await this.notifications.notify(
-          [approvers[0].userId],
-          leaveCancellationRequestedContent({
-            employeeName: fullName(employee),
-            leaveType: leave.type,
-            period,
-          }),
-          session,
-        );
+        await this.notifications.notify([approvers[0].userId], asked, session);
+      } else if (flow.status === LeaveStatus.PENDING) {
+        // Nobody sits above the employee, so an admin decides the cancellation.
+        await this.notifications.notifyAdmins(asked, session);
       } else {
         await this.notifications.notify(
           [employee.userId],

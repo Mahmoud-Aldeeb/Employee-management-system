@@ -1,7 +1,11 @@
 import { LeaveStatus } from '../common/enums/leave-status.enum.js';
 import type { ManagerRef } from '../employees/manager-hierarchy.js';
 
-export const AUTOMATIC_APPROVER = 'Automatic';
+/**
+ * The step a request opens on when nobody sits above the employee. It is not a
+ * decision: it waits for an admin, so nobody approves their own leave.
+ */
+export const ADMIN_REVIEWER = 'an administrator';
 
 export type ApprovalDecision = LeaveStatus.APPROVED | LeaveStatus.REJECTED;
 
@@ -28,7 +32,6 @@ export function currentStepOf(steps: readonly ApprovalStepData[]) {
 
 export function openApprovals(
   approvers: readonly ManagerRef[],
-  now: Date,
 ): ApprovalState {
   if (approvers.length === 0) {
     return {
@@ -36,15 +39,15 @@ export function openApprovals(
         {
           level: 1,
           approverId: null,
-          approverName: AUTOMATIC_APPROVER,
+          approverName: ADMIN_REVIEWER,
           approverPosition: '',
-          status: LeaveStatus.APPROVED,
-          decidedAt: now,
+          status: LeaveStatus.PENDING,
+          decidedAt: null,
           note: null,
-          auto: true,
+          auto: false,
         },
       ],
-      status: LeaveStatus.APPROVED,
+      status: LeaveStatus.PENDING,
       currentApproverId: null,
     };
   }
@@ -65,6 +68,11 @@ export function openApprovals(
     status: LeaveStatus.PENDING,
     currentApproverId: approvers[0].employeeId,
   };
+}
+
+/** True when the step is the one opened because nobody sits above the employee. */
+export function isAdminReviewStep(step: ApprovalStepData) {
+  return step.approverId === null;
 }
 
 export function decideApproval(

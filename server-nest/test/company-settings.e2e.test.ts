@@ -243,7 +243,11 @@ describe('Company settings', () => {
       reason: 'Forgot to clock in',
     });
     expect(onTime.status).toBe(201);
-    expect(onTime.body.data.applied.status).toBe('PRESENT');
+    const onTimeDecided = await owner
+      .patch(`/api/attendance/corrections/${onTime.body.data.id}`)
+      .send({ status: 'APPROVED' });
+    expect(onTimeDecided.status).toBe(200);
+    expect(onTimeDecided.body.data.applied.status).toBe('PRESENT');
 
     const late = await staff.post('/api/attendance/corrections').send({
       type: 'MISSING_CHECK_IN',
@@ -253,7 +257,11 @@ describe('Company settings', () => {
       reason: 'Forgot to clock in',
     });
     expect(late.status).toBe(201);
-    expect(late.body.data.applied.status).toBe('LATE');
+    const lateDecided = await owner
+      .patch(`/api/attendance/corrections/${late.body.data.id}`)
+      .send({ status: 'APPROVED' });
+    expect(lateDecided.status).toBe(200);
+    expect(lateDecided.body.data.applied.status).toBe('LATE');
   });
 
   it('keeps the employee form inside the departments in the settings', async () => {

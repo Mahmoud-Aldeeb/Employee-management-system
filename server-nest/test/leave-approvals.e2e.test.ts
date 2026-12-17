@@ -149,7 +149,6 @@ describe('Leave approvals', () => {
     );
 
     expect((await decide(low, firstLeave._id, 'APPROVED')).status).toBe(403);
-    expect((await decide(admin, firstLeave._id, 'APPROVED')).status).toBe(403);
   });
 
   it('passes the request up after the first approval', async () => {
@@ -246,11 +245,11 @@ describe('Leave approvals', () => {
         { name: 'Mid Lead', position: 'Developer' },
         { name: 'Top Boss', position: 'Developer' },
       ],
-      automatic: false,
+      needsAdmin: false,
     });
 
     const alone = await solo.get('/api/leave/approvers');
-    expect(alone.body).toEqual({ data: [], automatic: true });
+    expect(alone.body).toEqual({ data: [], needsAdmin: true });
 
     expect((await admin.get('/api/leave/approvers')).status).toBe(403);
   });
@@ -276,22 +275,120 @@ describe('Leave approvals', () => {
     ).toBe(true);
   });
 
-  it('approves a request at once when nobody is above the employee', async () => {
-    const before = await unread(mid);
+  it('waits for an admin when nobody is above the employee', async () => {
+    const beforeMid = await unread(mid);
+    const beforeAdmin = await unread(admin);
 
     const leave = await book(solo, 24);
 
-    expect(leave.status).toBe('APPROVED');
+    expect(leave.status).toBe('PENDING');
     expect(leave.approvals).toHaveLength(1);
-    expect(leave.approvals[0]).toMatchObject({ auto: true, status: 'APPROVED' });
-    expect(
-      ctx.events.some(
-        (event) =>
-          event.name === 'leave/pending' &&
-          event.data.leaveApplicationId === leave._id,
-      ),
-    ).toBe(false);
+    expect(leave.approvals[0]).toMatchObject({
+      approverName: 'an administrator',
+      status: 'PENDING',
+      auto: false,
+    });
+    expect(await unread(mid)).toBe(beforeMid);
+    expect(await unread(admin)).toBe(beforeAdmin + 1);
+
+    const res = await decide(admin, leave._id, 'APPROVED');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('APPROVED');
+    expect(res.body.data.approvals[0]).toMatchObject({
+      approverName: ADMIN.email,
+      status: 'APPROVED',
+    });
+    expect((await solo.get('/api/notifications')).body.data[0].title).toBe(
+      'Leave approved',
+    );
+
+    const audit = await admin.get('/api/audit-logs?action=LEAVE_APPROVED');
+    const entry = audit.body.data.find(
+      (row: { targetId: string }) => row.targetId === leave._id,
+    );
+    expect(entry).toMatchObject({ actorEmail: ADMIN.email });
+    expect(entry.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'admin override' }),
+      ]),
+    );
+  });
+
+  it('lets an admin close a request that is waiting for a manager', async () => {
+    const leave = await book(low, 30);
+    const before = await unread(mid);
+
+    const res = await decide(admin, leave._id, 'REJECTED', 'The team is away that week');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('REJECTED');
+    expect(res.body.data.approvals).toHaveLength(1);
+    expect(res.body.data.approvals[0]).toMatchObject({
+      approverName: ADMIN.email,
+      status: 'REJECTED',
+      note: 'The team is away that week',
+    });
     expect(await unread(mid)).toBe(before);
+
+    const audit = await admin.get('/api/audit-logs?action=LEAVE_REJECTED');
+    const entry = audit.body.data.find(
+      (row: { targetId: string }) => row.targetId === leave._id,
+    );
+    expect(entry.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'admin override' }),
+        expect.objectContaining({ field: 'wasWaitingFor', to: 'Mid Lead' }),
+      ]),
+    );
+  });
+
+  it('records a manager decision in the audit log as a manager one', async () => {
+    const leave = await book(low, 32);
+
+    await decide(mid, leave._id, 'APPROVED');
+
+    const audit = await admin.get('/api/audit-logs?action=LEAVE_APPROVED');
+    const entry = audit.body.data.find(
+      (row: { targetId: string }) => row.targetId === leave._id,
+    );
+    expect(entry).toMatchObject({ actorEmail: MID.email });
+    expect(entry.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'manager' }),
+      ]),
+    );
+  });
+
+  it('filters the admin list by how long a request has waited', async () => {
+    await book(low, 27);
+
+    const waiting = await admin.get('/api/leave?waitingDays=1');
+    expect(waiting.status).toBe(200);
+    expect(waiting.body.data).toHaveLength(0);
+
+    const everything = await admin.get('/api/leave');
+    expect(everything.body.data.length).toBeGreaterThan(0);
+  });
+
+  it('refuses to let an admin decide their own request', async () => {
+    const SELF = person('self', 'Self', 'Admin');
+    const selfId = await create(SELF);
+    const self = await ctx.login(SELF.email, SELF.password, 'employee');
+    const leave = await book(self, 34);
+
+    const granted = await admin
+      .post('/api/admin-access/admins')
+      .send({ employeeId: selfId, permissions: [] });
+    expect(granted.status).toBe(201);
+
+    const selfAdmin = await ctx.login(SELF.email, SELF.password, 'admin');
+    const refused = await selfAdmin
+      .patch(`/api/leave/${leave._id}`)
+      .send({ status: 'APPROVED' });
+
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe('You cannot decide your own leave request');
   });
 
   it('refuses a request when none of the managers is available', async () => {

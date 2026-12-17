@@ -18,6 +18,7 @@ import {
 import { allOf } from '../common/pagination/mongo-filter.js';
 import { Role } from '../common/enums/role.enum.js';
 import { cairoDay } from '../common/utils/cairo-time.js';
+import { waitingLongerThan } from '../common/utils/waiting.js';
 import { withTransaction } from '../common/utils/with-transaction.js';
 import { fullName } from '../employees/employee-name.js';
 import { EmployeesService } from '../employees/employees.service.js';
@@ -86,7 +87,7 @@ export class LeaveService {
         'Your manager is not available right now. Ask an admin to update your reporting line.',
       );
     }
-    const flow = openApprovals(approvers, new Date());
+    const flow = openApprovals(approvers);
 
     const leave = await withTransaction(this.connection, async (session) => {
       const [created] = await this.leaveModel.create(
@@ -105,16 +106,16 @@ export class LeaveService {
         { session },
       );
 
+      const content = leaveRequestedContent({
+        employeeName: fullName(employee),
+        leaveType: dto.type,
+        period: formatLeavePeriod(startDate, endDate),
+      });
       if (flow.currentApproverId) {
-        await this.notifications.notify(
-          [approvers[0].userId],
-          leaveRequestedContent({
-            employeeName: fullName(employee),
-            leaveType: dto.type,
-            period: formatLeavePeriod(startDate, endDate),
-          }),
-          session,
-        );
+        await this.notifications.notify([approvers[0].userId], content, session);
+      } else {
+        // Nobody sits above the employee, so the request waits for an admin.
+        await this.notifications.notifyAdmins(content, session);
       }
 
       return created;
@@ -134,7 +135,10 @@ export class LeaveService {
   }
 
   async findAll(user: JwtPayload, query: ListLeavesQueryDto) {
-    const status = query.status ? { status: query.status } : null;
+    const waiting =
+      user.role === Role.ADMIN ? waitingLongerThan(query.waitingDays) : undefined;
+    const status =
+      waiting ?? (query.status ? { status: query.status } : null);
     const policy = await this.balances.policy();
 
     if (user.role === Role.ADMIN) {
@@ -224,7 +228,7 @@ export class LeaveService {
 
     return {
       data: approvers.map(({ name, position }) => ({ name, position })),
-      automatic: !employee.managerId,
+      needsAdmin: approvers.length === 0 && !employee.managerId,
     };
   }
 

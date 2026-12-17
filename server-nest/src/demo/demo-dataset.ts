@@ -716,7 +716,7 @@ function settleApprovals(
   approvers: ManagerRef[],
   { now, createdAt }: { now: Date; createdAt: Date },
 ) {
-  let flow = openApprovals(approvers, createdAt);
+  let flow = openApprovals(approvers);
   let decisions = 0;
   const decidedAt = () =>
     new Date(
@@ -736,9 +736,11 @@ function settleApprovals(
     );
   }
 
+  // A request with nobody above the employee opens on the admin step, so an
+  // approved template still needs one decision to close it.
   const approvals =
     template.status === LeaveStatus.APPROVED
-      ? approvers.length
+      ? Math.max(approvers.length, 1)
       : (template.approvedSteps ?? 0);
 
   while (decisions < approvals) {
@@ -854,10 +856,7 @@ function buildCorrections({
     const before = preStateFor(template.type, day);
     replaceDay(attendance, employeeId, day, before);
 
-    let flow = openApprovals(
-      approverChain(template.person, staff).slice(0, 1),
-      createdAt,
-    );
+    let flow = openApprovals(approverChain(template.person, staff).slice(0, 1));
     if (template.status === LeaveStatus.REJECTED) {
       flow = decideApproval(
         flow.steps,

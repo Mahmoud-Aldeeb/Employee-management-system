@@ -199,7 +199,6 @@ describe('Attendance corrections', () => {
     expect(byTop.status).toBe(403);
     expect(byTop.body.error).toBe('This request is not waiting for your approval');
     expect((await decide(low, first.id, 'APPROVED')).status).toBe(403);
-    expect((await decide(admin, first.id, 'APPROVED')).status).toBe(403);
   });
 
   it('applies an approved correction to the attendance and keeps the before and after', async () => {
@@ -272,9 +271,10 @@ describe('Attendance corrections', () => {
     expect((await low.get('/api/attendance/corrections/all')).status).toBe(403);
   });
 
-  it('applies a request at once when nobody is above the employee', async () => {
+  it('waits for an admin when nobody is above the employee', async () => {
     const day = workdayBack(3);
-    const before = await unread(mid);
+    const beforeMid = await unread(mid);
+    const beforeAdmin = await unread(admin);
 
     const res = await ask(solo, {
       type: 'LOCATION_FAILED',
@@ -285,10 +285,94 @@ describe('Attendance corrections', () => {
     });
 
     expect(res.status).toBe(201);
-    expect(res.body.data.status).toBe('APPROVED');
-    expect(res.body.data.approvals[0]).toMatchObject({ auto: true, status: 'APPROVED' });
+    expect(res.body.data.status).toBe('PENDING');
+    expect(res.body.data.approvals[0]).toMatchObject({
+      approverName: 'an administrator',
+      status: 'PENDING',
+      auto: false,
+    });
+    expect(res.body.data.applied).toBeNull();
+    expect(await unread(mid)).toBe(beforeMid);
+    expect(await unread(admin)).toBe(beforeAdmin + 1);
+
+    const decided = await decide(admin, res.body.data.id, 'APPROVED');
+    expect(decided.status).toBe(200);
+    expect(decided.body.data.status).toBe('APPROVED');
+    expect(decided.body.data.approvals[0]).toMatchObject({
+      approverName: ADMIN.email,
+      status: 'APPROVED',
+    });
     expect(await rowFor(solo, day)).toMatchObject({ corrected: true, autoClosed: false });
+
+    const audit = await admin.get('/api/audit-logs?action=CORRECTION_APPROVED');
+    const entry = audit.body.data.find(
+      (row: { targetId: string }) => row.targetId === res.body.data.id,
+    );
+    expect(entry).toMatchObject({ actorEmail: ADMIN.email });
+    expect(entry.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'admin override' }),
+      ]),
+    );
+  });
+
+  it('lets an admin close a correction that is waiting for a manager', async () => {
+    const day = workdayBack(5);
+    await seedAutoClosed(lowId, day);
+    const created = await ask(low, missingCheckOut(day));
+    const id = created.body.data.id as string;
+    const before = await unread(mid);
+
+    const res = await decide(admin, id, 'REJECTED', 'The manager is away, ask again Monday');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('REJECTED');
+    expect(res.body.data.approvals).toHaveLength(1);
+    expect(res.body.data.approvals[0]).toMatchObject({
+      approverName: ADMIN.email,
+      status: 'REJECTED',
+    });
     expect(await unread(mid)).toBe(before);
+
+    const audit = await admin.get('/api/audit-logs?action=CORRECTION_REJECTED');
+    const entry = audit.body.data.find(
+      (row: { targetId: string }) => row.targetId === id,
+    );
+    expect(entry.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'admin override' }),
+        expect.objectContaining({ field: 'wasWaitingFor', to: 'Mid Lead' }),
+      ]),
+    );
+  });
+
+  it('refuses to let an admin decide their own correction', async () => {
+    const SELF = person('self', 'Self', 'Admin');
+    const selfId = await create(SELF);
+    const self = await ctx.login(SELF.email, SELF.password, 'employee');
+
+    const day = workdayBack(6);
+    const created = await ask(self, {
+      type: 'LOCATION_FAILED',
+      date: day,
+      checkIn: '09:00',
+      checkOut: '17:00',
+      reason: 'The GPS never found the office',
+    });
+    expect(created.status).toBe(201);
+
+    const granted = await admin
+      .post('/api/admin-access/admins')
+      .send({ employeeId: selfId, permissions: [] });
+    expect(granted.status).toBe(201);
+
+    const selfAdmin = await ctx.login(SELF.email, SELF.password, 'admin');
+    const refused = await selfAdmin
+      .patch(`/api/attendance/corrections/${created.body.data.id}`)
+      .send({ status: 'APPROVED' });
+
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toBe('You cannot decide your own correction request');
   });
 
   it('refuses to apply a correction when the day changed since the request', async () => {

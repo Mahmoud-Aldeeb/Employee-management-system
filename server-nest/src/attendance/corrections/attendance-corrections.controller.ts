@@ -69,10 +69,9 @@ export class AttendanceCorrectionsController {
   }
 
   @Patch(':id')
-  @Roles(Role.EMPLOYEE)
   @ApiOperation({
     summary:
-      'Approve or reject a correction that is waiting for the signed-in manager (employee)',
+      'Approve or reject a correction: the manager it waits for, or an admin deciding on their behalf (employee or admin)',
   })
   decide(
     @Param('id', ParseObjectIdPipe) id: string,

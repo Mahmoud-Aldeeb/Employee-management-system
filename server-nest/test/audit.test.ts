@@ -135,7 +135,7 @@ describe('Audit log', () => {
     expect(JSON.stringify(everything)).not.toContain(NEW_PASSWORD);
   });
 
-  it('keeps leave decisions out of the admin log', async () => {
+  it('records an admin decision on a leave request and names the admin', async () => {
     const leaveModel = ctx.app.get<Model<LeaveApplication>>(
       getModelToken(LeaveApplication.name),
       { strict: false },
@@ -146,16 +146,37 @@ describe('Audit log', () => {
       startDate: new Date('2030-03-03'),
       endDate: new Date('2030-03-04'),
       reason: 'Family event',
+      status: 'PENDING',
+      approvals: [
+        {
+          level: 1,
+          approverId: null,
+          approverName: 'an administrator',
+          approverPosition: '',
+          status: 'PENDING',
+          decidedAt: null,
+          note: null,
+          auto: false,
+        },
+      ],
     });
 
     const res = await admin
       .patch(`/api/leave/${leave.id}`)
       .send({ status: 'APPROVED' });
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(200);
 
-    for (const action of ['LEAVE_APPROVED', 'LEAVE_REJECTED', 'LEAVE_REOPENED']) {
-      expect((await fetchLogs(`?action=${action}`)).total).toBe(0);
-    }
+    const log = await fetchLogs('?action=LEAVE_APPROVED');
+    expect(log.total).toBe(1);
+    expect(log.data[0]).toMatchObject({
+      actorEmail: ADMIN.email,
+      targetId: String(leave._id),
+    });
+    expect(log.data[0].changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'decidedBy', to: 'admin override' }),
+      ]),
+    );
   });
 
   it('records payslip creation', async () => {
