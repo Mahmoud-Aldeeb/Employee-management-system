@@ -89,10 +89,18 @@ test.describe("authentication", () => {
     await expect(
       page.getByRole("heading", { name: "Dashboard" }),
     ).toBeVisible();
-    const cookies = await context.cookies(BASE_URL);
-    expect(
-      cookies.find((cookie) => cookie.name === "access_token")?.value,
-    ).not.toBe("expired-token");
+
+    // The renewal happens on the first API call after the reload, so the new
+    // cookie can land a moment after the page has painted.
+    await expect
+      .poll(
+        async () =>
+          (await context.cookies(BASE_URL)).find(
+            (cookie) => cookie.name === "access_token",
+          )?.value,
+        { timeout: 10_000 },
+      )
+      .not.toBe("expired-token");
   });
 
   test("two tabs renewing at the same moment both stay signed in", async ({
