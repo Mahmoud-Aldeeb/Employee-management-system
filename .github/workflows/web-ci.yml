@@ -79,8 +79,20 @@ jobs:
           path: .mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('server-nest/package-lock.json') }}
 
-      - run: npx playwright install --with-deps chromium
+      # The runner's apt mirror and the browser CDN both fail now and then, and
+      # a single failure here turns the whole run red before a test has started.
+      # Three tries with a pause between them, then fail honestly.
+      - name: Install the browser
         working-directory: web
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "Playwright install failed (attempt $attempt of 3), retrying in 20s"
+            sleep 20
+          done
+          exit 1
 
       - run: npx playwright test
         working-directory: web
