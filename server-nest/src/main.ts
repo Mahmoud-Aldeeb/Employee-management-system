@@ -7,7 +7,7 @@ import { InngestFunctionsService } from './inngest/inngest-functions.service.js'
 import { InngestService } from './inngest/inngest.service.js';
 import { startBackgroundWork } from './maintenance/background-work.js';
 
-export async function bootstrap() {
+async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
 
