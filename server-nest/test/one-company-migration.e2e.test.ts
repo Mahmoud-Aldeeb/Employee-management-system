@@ -1,5 +1,5 @@
-import { getModelToken } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
+import type { Connection, Model } from 'mongoose';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog } from '../src/audit/schemas/audit-log.schema.js';
 import { CompanySettings } from '../src/company-settings/schemas/company-settings.schema.js';
@@ -7,6 +7,9 @@ import { Holiday } from '../src/holidays/schemas/holiday.schema.js';
 import { OneCompanyMigration } from '../src/maintenance/one-company.migration.js';
 import { Workplace } from '../src/workplaces/schemas/workplace.schema.js';
 import { createTestContext } from './utils/test-app.js';
+
+/** The note the cleanup writes so it runs once per database. */
+const MARKER = 'one-company-v1';
 
 describe('Leaving the two-company database behind', () => {
   let ctx: Awaited<ReturnType<typeof createTestContext>>;
@@ -61,6 +64,11 @@ describe('Leaving the two-company database behind', () => {
 
     await ctx.app.get(OneCompanyMigration).run();
 
+    const notes = ctx.app
+      .get<Connection>(getConnectionToken())
+      .collection<{ _id: string; at?: Date }>('migrations');
+    expect(await notes.findOne({ _id: MARKER })).not.toBeNull();
+
     const keptSettings = await settings.find({}).lean().exec();
     expect(keptSettings).toHaveLength(1);
     expect(keptSettings[0].companyName).toBe('The owner company');
@@ -82,10 +90,22 @@ describe('Leaving the two-company database behind', () => {
 
   it('changes nothing on a second run', async () => {
     const settings = model<CompanySettings>(CompanySettings.name);
+    const notes = ctx.app
+      .get<Connection>(getConnectionToken())
+      .collection<{ _id: string; at?: Date }>('migrations');
+
+    // The note is what makes the cleanup once per database: a row that turns up
+    // afterwards stays, because the second run reads the note and stops.
+    await settings.collection.insertOne({
+      companyName: 'The demo company',
+      isDemo: true,
+    });
     const before = await settings.countDocuments({});
 
     await ctx.app.get(OneCompanyMigration).run();
 
     expect(await settings.countDocuments({})).toBe(before);
+    expect(await settings.collection.countDocuments({ isDemo: true })).toBe(1);
+    expect(await notes.countDocuments({ _id: MARKER })).toBe(1);
   });
 });
