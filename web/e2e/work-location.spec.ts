@@ -10,8 +10,10 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-const OFFICE = { latitude: 30.0444, longitude: 31.2357 };
-const FAR_AWAY = { latitude: 30.0544, longitude: 31.2357 };
+// Away from the sample office the company already keeps, so the nearest place
+// to the browser and the one this spec adds are never the same.
+const OFFICE = { latitude: 30.1, longitude: 31.4 };
+const FAR_AWAY = { latitude: 30.11, longitude: 31.4 };
 const NAME = "E2E Office";
 
 const karim = employeePayload(uniqueEmail("karim"), {
@@ -72,7 +74,7 @@ test("the admin adds a work location from settings", async () => {
 test("an employee far from the office is refused with the distance", async () => {
   const { page } = staff;
   await page.goto("/attendance");
-  await expect(page.getByText(`Clock in from ${NAME}`)).toBeVisible();
+  await expect(page.getByText(new RegExp(`Clock in from .*${NAME}`))).toBeVisible();
 
   await page.getByRole("button", { name: "Clock In" }).click();
 
