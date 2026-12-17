@@ -105,7 +105,7 @@ describe('Absence marking', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   const rowsFor = (employeeId: string, date: Date) =>

@@ -13,7 +13,7 @@ describe('Invitations in demo mode', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('asks the demo admin to set a password instead of inviting', async () => {

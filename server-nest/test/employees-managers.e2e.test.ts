@@ -54,7 +54,7 @@ describe('Employee managers', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('stores the manager at creation and lists the manager name', async () => {

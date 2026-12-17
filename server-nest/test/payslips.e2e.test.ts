@@ -31,7 +31,7 @@ describe('Payslips', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   const payslipFor = (overrides: Record<string, unknown> = {}) => ({

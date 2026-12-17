@@ -19,7 +19,7 @@ describe('Leaving the two-company database behind', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('takes away the old demo company and keeps one settings record', async () => {

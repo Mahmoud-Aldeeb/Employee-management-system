@@ -67,7 +67,7 @@ describe('Removing admin access', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('refuses to take admin access away from the owner admin', async () => {

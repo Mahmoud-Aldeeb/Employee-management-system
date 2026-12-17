@@ -20,7 +20,7 @@ describe('Demo mode (disabled)', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('reports that demo mode is off', async () => {

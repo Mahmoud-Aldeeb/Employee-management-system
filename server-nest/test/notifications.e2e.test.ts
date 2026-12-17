@@ -70,7 +70,7 @@ describe('Notifications', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('requires authentication', async () => {

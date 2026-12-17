@@ -42,11 +42,52 @@ export interface TestContextOptions {
   demoMode?: boolean;
 }
 
+/**
+ * Starts the in-memory database the suite runs against.
+ *
+ * A launch can fail for reasons that have nothing to do with the code under
+ * test: every file starts its own copy, several start at the same moment, and
+ * two can pick the same free port, or a loaded runner can miss the launch
+ * timeout. One retry with fresh ports turns that into a second's delay instead
+ * of a red build.
+ */
+async function startDatabase() {
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      return await MongoMemoryReplSet.create({
+        replSet: { count: 1, storageEngine: 'wiredTiger' },
+        instanceOpts: [{ launchTimeout: 120_000 }],
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+      }
+    }
+  }
+
+  throw lastError;
+}
+
 export async function createTestContext(options: TestContextOptions = {}) {
-  const mongod = await MongoMemoryReplSet.create({
-    replSet: { count: 1, storageEngine: 'wiredTiger' },
-    instanceOpts: [{ launchTimeout: 60_000 }],
-  });
+  const mongod = await startDatabase();
+
+  try {
+    return await buildContext(mongod, options);
+  } catch (error) {
+    // A setup that stops halfway must not leave a database running behind it:
+    // the next file in this process would find the port and the memory taken.
+    await mongod.stop().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function buildContext(
+  mongod: MongoMemoryReplSet,
+  options: TestContextOptions,
+) {
   process.env.NODE_ENV = 'test';
   process.env.MONGODB_URL = mongod.getUri('ems-test');
   process.env.JWT_SECRET = 'test-access-secret-0123456789-abcdefghij';
@@ -136,9 +177,10 @@ export async function createTestContext(options: TestContextOptions = {}) {
     return agent;
   }
 
+  /** Safe to call twice, and safe to call when a step above failed. */
   async function close() {
-    await app.close();
-    await mongod.stop();
+    await app.close().catch(() => undefined);
+    await mongod.stop().catch(() => undefined);
   }
 
   return { app, server, events, functions, mails, createUser, login, close };

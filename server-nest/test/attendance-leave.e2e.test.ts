@@ -34,7 +34,7 @@ describe('Attendance and leave', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   describe('attendance', () => {

@@ -169,7 +169,7 @@ describe('Leave cancellation', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   describe('withdrawing a request that is still waiting', () => {

@@ -44,7 +44,7 @@ describe('Salary components', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('reads every named line with the money it comes to', async () => {

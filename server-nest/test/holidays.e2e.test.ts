@@ -145,7 +145,7 @@ describe('Holidays', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('starts with no holidays', async () => {

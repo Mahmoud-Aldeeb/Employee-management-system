@@ -108,7 +108,7 @@ describe('Leave approvals', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('opens one step for every manager above the employee', async () => {

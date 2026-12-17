@@ -49,7 +49,7 @@ describe('Password reset', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('answers the same way for known and unknown emails and queues the job', async () => {

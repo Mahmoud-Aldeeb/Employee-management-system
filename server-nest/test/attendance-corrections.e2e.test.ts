@@ -140,7 +140,7 @@ describe('Attendance corrections', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('asks the direct manager only and tells them', async () => {

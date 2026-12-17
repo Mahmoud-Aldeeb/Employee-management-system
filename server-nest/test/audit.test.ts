@@ -49,7 +49,7 @@ describe('Audit log', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('is restricted to admins', async () => {

@@ -73,7 +73,7 @@ describe('Pagination', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('serves employees in pages of twenty, newest first, with the total on the first page only', async () => {

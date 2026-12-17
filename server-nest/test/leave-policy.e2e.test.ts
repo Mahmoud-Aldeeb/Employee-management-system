@@ -56,7 +56,7 @@ describe('Leave policy', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('shows the statutory balance of an employee with no leave yet', async () => {

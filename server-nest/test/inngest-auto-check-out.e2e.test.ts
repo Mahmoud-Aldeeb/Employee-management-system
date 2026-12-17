@@ -96,7 +96,7 @@ describe('Auto check-out', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('closes a full day at the workday end and keeps the status the arrival earned', async () => {

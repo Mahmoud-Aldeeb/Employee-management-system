@@ -38,7 +38,7 @@ describe('Audit log with the demo data', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('shows the whole history of the company to the owner and to a visitor', async () => {

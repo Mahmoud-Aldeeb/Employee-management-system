@@ -141,7 +141,7 @@ describe('Payroll', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   const saveSettings = (overrides: Record<string, unknown> = {}) =>

@@ -66,7 +66,7 @@ describe('Clocking in from the work location', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('lets anyone clock in while no work location is set', async () => {

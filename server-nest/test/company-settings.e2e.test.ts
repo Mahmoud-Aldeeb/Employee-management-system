@@ -88,7 +88,7 @@ describe('Company settings', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('serves the settings the app shipped with', async () => {

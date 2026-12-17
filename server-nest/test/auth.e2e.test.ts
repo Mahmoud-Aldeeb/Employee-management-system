@@ -41,7 +41,7 @@ describe('Auth', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('logs in and sets httpOnly cookies without returning a token in the body', async () => {

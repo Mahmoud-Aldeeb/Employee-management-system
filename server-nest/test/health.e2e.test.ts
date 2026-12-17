@@ -16,7 +16,7 @@ describe('Health', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('answers 200 without authentication when the database is reachable', async () => {

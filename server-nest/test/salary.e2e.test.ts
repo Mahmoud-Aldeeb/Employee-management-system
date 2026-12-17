@@ -23,7 +23,7 @@ describe('Salary', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('shows the salary set at creation to the employee', async () => {

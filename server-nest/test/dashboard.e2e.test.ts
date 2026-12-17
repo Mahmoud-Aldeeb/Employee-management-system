@@ -38,7 +38,7 @@ describe('Dashboard', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('returns zeros and a full seven-day trend for an empty workspace', async () => {

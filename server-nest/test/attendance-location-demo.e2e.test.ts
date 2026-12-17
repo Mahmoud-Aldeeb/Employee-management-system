@@ -39,7 +39,7 @@ describe('Work locations with the demo data', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('shows the owner and a visitor the same one location', async () => {

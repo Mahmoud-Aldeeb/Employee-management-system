@@ -40,7 +40,7 @@ describe('Notifications in demo mode', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('seeds realistic notifications for the sample employee', async () => {

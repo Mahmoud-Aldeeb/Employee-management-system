@@ -79,7 +79,7 @@ describe('Payslip PDF', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('streams a complete PDF for the owner admin', async () => {

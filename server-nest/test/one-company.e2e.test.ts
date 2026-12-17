@@ -47,7 +47,7 @@ describe('One company', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('shows the owner and a demo visitor the same employees', async () => {

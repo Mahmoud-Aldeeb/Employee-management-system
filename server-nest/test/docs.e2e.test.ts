@@ -25,7 +25,7 @@ describe('OpenAPI documentation', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('describes every module under the /api prefix', () => {

@@ -49,7 +49,7 @@ describe('Employee invitations', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('creates an invited employee who cannot sign in yet', async () => {

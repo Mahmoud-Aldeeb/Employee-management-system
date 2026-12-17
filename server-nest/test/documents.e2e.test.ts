@@ -80,7 +80,7 @@ describe('Employee documents', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('stores a PDF against the employee record', async () => {

@@ -59,7 +59,7 @@ describe('Admin permissions', () => {
   });
 
   afterAll(async () => {
-    await ctx.close();
+    await ctx?.close();
   });
 
   it('gives the owner every permission and a second admin only what it is granted', async () => {
