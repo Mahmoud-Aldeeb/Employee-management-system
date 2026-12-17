@@ -32,6 +32,7 @@ This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to 
 - **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
 - **Leave:** requests with validation, an approval chain that follows the reporting line where the current approver decides, history and balances per type
 - **Payslips:** generated per month with the net salary calculated on the server, printable view, readable by their owner or an admin
+- **Salary components:** a salary is a basic figure plus named lines, each either an amount or a percentage of the basic salary, so insurance, tax and a loan each have their own row on the payslip instead of one anonymous deductions figure. The app never works out a tax or insurance rate itself: the accountant's figures go in as lines. A salary stored as the three old figures is read as the two lines it stood for, and a background migration turns the stored records into components once, after the API is already answering
 - **Analytics:** attendance trend, leave breakdown, working hours and department activity
 - **Background jobs (Inngest):** automatic check-out, automatic absence marking, pending-leave reminders, daily attendance reminders by email
 - **Responsive:** tested on desktop and mobile viewports
