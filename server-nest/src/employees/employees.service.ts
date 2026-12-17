@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
-import type { Connection, Model, Types } from 'mongoose';
+import type { ClientSession, Connection, Model, Types } from 'mongoose';
 import { describeValues, diffFields } from '../audit/audit-diff.js';
 import { AuditService } from '../audit/audit.service.js';
 import { hasPermission } from '../auth/admin-access.js';
@@ -93,6 +93,53 @@ interface PopulatedUser {
   email: string;
   role: Role;
   invitedAt: Date | null;
+}
+
+export interface ImportedEmployee {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  position: string;
+  department: string;
+  /** `yyyy-mm-dd` */
+  joinDate: string;
+  basicSalary: number;
+  managerEmail: string;
+  /** The employee id of a manager already on the payroll. */
+  managerId: string | null;
+  /** The manager's name, for the audit entry. */
+  managerName: string | null;
+}
+
+export interface ImportedEmployeeResult {
+  employeeId: string;
+  userId: string;
+  email: string;
+}
+
+interface EmployeeFields {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  position: string;
+  joinDate: string;
+  bio?: string;
+  canCheckInAnywhere?: boolean;
+}
+
+interface InsertEmployeeInput {
+  session: ClientSession;
+  actor: JwtPayload;
+  fields: EmployeeFields;
+  role: Role;
+  passwordHash: string;
+  invited: boolean;
+  managerId: string | null;
+  managerName?: string;
+  department: string;
+  salary: SalaryAmounts;
 }
 
 interface UpdateAuditInput {
@@ -318,63 +365,20 @@ export class EmployeesService {
 
     let employee: EmployeeDocument;
     try {
-      employee = await withTransaction(this.connection, async (session) => {
-        const user = await this.users.create(
-          {
-            email: dto.email,
-            password: hashed,
-            role,
-            invitedAt: invited ? new Date() : null,
-          },
+      employee = await withTransaction(this.connection, (session) =>
+        this.insertEmployee({
           session,
-        );
-        const [created] = await this.employeeModel.create(
-          [
-            {
-              userId: user._id,
-              firstName: dto.firstName,
-              lastName: dto.lastName,
-              email: dto.email,
-              phone: dto.phone,
-              position: dto.position,
-              department,
-              joinDate: new Date(dto.joinDate),
-              bio: dto.bio ?? '',
-              canCheckInAnywhere: dto.canCheckInAnywhere ?? false,
-              managerId,
-            },
-          ],
-          { session },
-        );
-        await this.salaries.upsert(created._id, salary, session);
-        // The account carries the deactivation flag, derived from the record
-        // that was just written instead of assumed.
-        await this.users.setAccessRevoked(
-          created.userId,
-          created._id,
-          isDeactivated(created),
-          session,
-        );
-        await this.audit.record(
-          {
-            action: AuditAction.EMPLOYEE_CREATED,
-            actor,
-            targetId: created._id,
-            targetLabel: fullName(created),
-            changes: describeValues({
-              email: created.email,
-              role,
-              position: created.position,
-              department: created.department,
-              joinDate: created.joinDate,
-              ...(managerName ? { manager: managerName } : {}),
-              ...salaryAuditValues(salary),
-            }),
-          },
-          session,
-        );
-        return created;
-      });
+          actor,
+          fields: dto,
+          role,
+          passwordHash: hashed,
+          invited,
+          managerId,
+          managerName,
+          department,
+          salary,
+        }),
+      );
     } catch (error) {
       throw this.mapError(error);
     }
@@ -384,6 +388,141 @@ export class EmployeesService {
       : 'NOT_REQUIRED';
 
     return { employee, invite };
+  }
+
+  /**
+   * Writes a whole sheet of employees: one transaction, so the import lands all
+   * of its rows or none of them.
+   */
+  async createImported(
+    rows: ImportedEmployee[],
+    actor: JwtPayload,
+  ): Promise<ImportedEmployeeResult[]> {
+    if (rows.length === 0) return [];
+    if (rows.some((row) => row.basicSalary !== 0)) {
+      this.assertCanEditSalaries(actor);
+    }
+
+    const { departments } = await this.settings.get();
+    const defaultDepartment = departments[0] ?? 'General';
+    const hashes = await Promise.all(
+      rows.map(() => bcrypt.hash(randomBytes(32).toString('hex'), 10)),
+    );
+
+    const created: EmployeeDocument[] = [];
+    await withTransaction(this.connection, async (session) => {
+      for (const [index, row] of rows.entries()) {
+        const department =
+          findDepartment(departments, row.department) ?? defaultDepartment;
+        const employee = await this.insertEmployee({
+          session,
+          actor,
+          fields: row,
+          role: Role.EMPLOYEE,
+          passwordHash: hashes[index],
+          invited: true,
+          managerId: row.managerId,
+          managerName: row.managerName ?? undefined,
+          department,
+          salary: { basicSalary: row.basicSalary },
+        });
+        created.push(employee);
+      }
+
+      // A manager who is another row of the same sheet only exists now, so the
+      // reporting line is set in a second pass, still inside the transaction.
+      const byEmail = new Map(
+        created.map((employee) => [employee.email.toLowerCase(), employee]),
+      );
+      for (const [index, row] of rows.entries()) {
+        if (row.managerId || !row.managerEmail) continue;
+        const manager = byEmail.get(row.managerEmail.toLowerCase());
+        if (!manager) continue;
+        await this.employeeModel
+          .updateOne(
+            { _id: created[index]._id },
+            { managerId: manager._id },
+            { session },
+          )
+          .exec();
+      }
+    });
+
+    return created.map((employee) => ({
+      employeeId: String(employee._id),
+      userId: String(employee.userId),
+      email: employee.email,
+    }));
+  }
+
+  /** Queues the invitation email of each account, and says how each one went. */
+  async sendInvites(userIds: string[]): Promise<InviteStatus[]> {
+    return Promise.all(userIds.map((userId) => this.queueInvite(userId)));
+  }
+
+  /**
+   * The account, the record, the salary and the audit entry of one employee,
+   * written in the caller's transaction.
+   */
+  private async insertEmployee(
+    input: InsertEmployeeInput,
+  ): Promise<EmployeeDocument> {
+    const { session, fields } = input;
+    const user = await this.users.create(
+      {
+        email: fields.email,
+        password: input.passwordHash,
+        role: input.role,
+        invitedAt: input.invited ? new Date() : null,
+      },
+      session,
+    );
+    const [created] = await this.employeeModel.create(
+      [
+        {
+          userId: user._id,
+          firstName: fields.firstName,
+          lastName: fields.lastName,
+          email: fields.email,
+          phone: fields.phone,
+          position: fields.position,
+          department: input.department,
+          joinDate: new Date(fields.joinDate),
+          bio: fields.bio ?? '',
+          canCheckInAnywhere: fields.canCheckInAnywhere ?? false,
+          managerId: input.managerId,
+        },
+      ],
+      { session },
+    );
+    await this.salaries.upsert(created._id, input.salary, session);
+    // The account carries the deactivation flag, derived from the record that
+    // was just written instead of assumed.
+    await this.users.setAccessRevoked(
+      created.userId,
+      created._id,
+      isDeactivated(created),
+      session,
+    );
+    await this.audit.record(
+      {
+        action: AuditAction.EMPLOYEE_CREATED,
+        actor: input.actor,
+        targetId: created._id,
+        targetLabel: fullName(created),
+        changes: describeValues({
+          email: created.email,
+          role: input.role,
+          position: created.position,
+          department: created.department,
+          joinDate: created.joinDate,
+          ...(input.managerName ? { manager: input.managerName } : {}),
+          ...salaryAuditValues(input.salary),
+        }),
+      },
+      session,
+    );
+    return created;
   }
 
   async resendInvite(id: string, actor: JwtPayload) {
