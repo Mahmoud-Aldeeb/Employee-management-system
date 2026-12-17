@@ -32,6 +32,9 @@ interface NavItem {
 
 function getNavItems(user: SessionUser): NavItem[] {
   const isAdmin = user.role === 'ADMIN';
+  // The audit log belongs to the company owner alone, so it is not a permission
+  // an owner could grant another admin.
+  const isOwnerAdmin = isAdmin && user.isOwnerAdmin === true;
   // An admin linked to an employee record also works as a normal employee.
   const alsoEmployee = isAdmin && Boolean(user.employeeId);
   const showsPayslips =
@@ -43,7 +46,9 @@ function getNavItems(user: SessionUser): NavItem[] {
       ? [
         { name: 'Employees', href: '/employees', icon: UserIcon },
         { name: 'Analytics', href: '/analytics', icon: FileSignalIcon },
-        { name: 'Audit Log', href: '/audit-log', icon: ScrollTextIcon },
+        ...(isOwnerAdmin
+          ? [{ name: 'Audit Log', href: '/audit-log', icon: ScrollTextIcon }]
+          : []),
         { name: 'Corrections', href: '/corrections', icon: ClockIcon },
         ...(alsoEmployee
           ? [{ name: 'Attendance', href: '/attendance', icon: CalendarHeartIcon }]

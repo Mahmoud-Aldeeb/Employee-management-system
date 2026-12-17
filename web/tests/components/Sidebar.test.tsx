@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import Sidebar from '@/components/Sidebar';
 import type { SessionUser } from '@/types';
 import { router } from '../mocks/navigation';
-import { admin, employee, profile } from '../msw/handlers';
+import { admin, adminWithoutOwnership, employee, profile } from '../msw/handlers';
 import { server } from '../msw/server';
 import { renderWithClient } from '../utils/render';
 
@@ -20,7 +20,7 @@ describe('Sidebar', () => {
     renderSidebar(admin);
 
     expect((await screen.findAllByText('Ada Lovelace')).length).toBeGreaterThan(0);
-    for (const name of ['Dashboard', 'Employees', 'Analytics', 'Corrections', 'Leave', 'Team Calendar', 'Payslips', 'Settings']) {
+    for (const name of ['Dashboard', 'Employees', 'Analytics', 'Audit Log', 'Corrections', 'Leave', 'Team Calendar', 'Payslips', 'Settings']) {
       expect(screen.getAllByRole('link', { name })).toHaveLength(2);
     }
     expect(screen.queryAllByRole('link', { name: 'Attendance' })).toHaveLength(0);
@@ -35,6 +35,16 @@ describe('Sidebar', () => {
     expect(screen.queryAllByRole('link', { name: 'Employees' })).toHaveLength(0);
     expect(screen.queryAllByRole('link', { name: 'Analytics' })).toHaveLength(0);
     expect(screen.getAllByRole('link', { name: 'Team Calendar' })).toHaveLength(2);
+  });
+
+  it('keeps the audit log out of another admin navigation', async () => {
+    renderSidebar(adminWithoutOwnership);
+
+    await screen.findAllByText('Ada Lovelace');
+    expect(screen.queryAllByRole('link', { name: 'Audit Log' })).toHaveLength(0);
+    // The rest of the admin navigation is untouched.
+    expect(screen.getAllByRole('link', { name: 'Employees' })).toHaveLength(2);
+    expect(screen.getAllByRole('link', { name: 'Analytics' })).toHaveLength(2);
   });
 
   it('logs out and returns to the login page', async () => {

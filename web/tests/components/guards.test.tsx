@@ -2,8 +2,16 @@ import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import AdminOnly from '@/components/AdminOnly';
 import AppShell from '@/components/AppShell';
+import OwnerOnly from '@/components/OwnerOnly';
 import { router } from '../mocks/navigation';
-import { admin, employee, profile, signedIn, signedOut } from '../msw/handlers';
+import {
+  admin,
+  adminWithoutOwnership,
+  employee,
+  profile,
+  signedIn,
+  signedOut,
+} from '../msw/handlers';
 import { server } from '../msw/server';
 import { renderWithClient } from '../utils/render';
 
@@ -60,5 +68,43 @@ describe('AdminOnly', () => {
 
     expect(await screen.findByText('Admins only')).toBeInTheDocument();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe('OwnerOnly', () => {
+  it('shows the content to the owner admin', async () => {
+    server.use(signedIn(admin));
+    renderWithClient(
+      <OwnerOnly>
+        <p>Owner only</p>
+      </OwnerOnly>,
+    );
+
+    expect(await screen.findByText('Owner only')).toBeInTheDocument();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('sends another admin back to the dashboard even with every permission', async () => {
+    server.use(signedIn(adminWithoutOwnership));
+    renderWithClient(
+      <OwnerOnly>
+        <p>Owner only</p>
+      </OwnerOnly>,
+    );
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    expect(screen.queryByText('Owner only')).not.toBeInTheDocument();
+  });
+
+  it('sends employees back to the dashboard', async () => {
+    server.use(signedIn(employee));
+    renderWithClient(
+      <OwnerOnly>
+        <p>Owner only</p>
+      </OwnerOnly>,
+    );
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    expect(screen.queryByText('Owner only')).not.toBeInTheDocument();
   });
 });

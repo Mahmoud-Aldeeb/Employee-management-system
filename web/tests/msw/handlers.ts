@@ -16,6 +16,14 @@ export const admin: SessionUser = {
   isOwnerAdmin: true,
   employeeId: null,
 };
+export const adminWithoutOwnership: SessionUser = {
+  id: "u3",
+  email: "hr@test.local",
+  role: "ADMIN",
+  permissions: ["VIEW_SALARIES", "RUN_PAYROLL", "EDIT_SETTINGS"],
+  isOwnerAdmin: false,
+  employeeId: null,
+};
 export const employee: SessionUser = {
   id: "u2",
   email: "sara@test.local",
