@@ -176,7 +176,9 @@ export class PayslipsService {
       employee: payslip.employeeId,
       month: payslip.month,
       year: payslip.year,
-      basicSalary: payslip.basicSalary,
+      // A partial month paid less than the contract, so the list shows what
+      // was paid for that month rather than a figure the net does not match.
+      basicSalary: payslip.paidBasicSalary ?? payslip.basicSalary,
       paidBasicSalary: payslip.paidBasicSalary ?? payslip.basicSalary,
       paidDays: payslip.paidDays ?? null,
       basisDays: payslip.basisDays ?? null,
@@ -353,6 +355,9 @@ export class PayslipsService {
       id: String(payslip._id),
       employee: payslip.employeeId,
       employeeId: payslip.employeeId ? String(payslip.employeeId._id) : null,
+      // A partial month paid less than the contract, so the row shows the
+      // figure the net was worked out from.
+      basicSalary: payslip.paidBasicSalary ?? payslip.basicSalary,
     }));
 
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
