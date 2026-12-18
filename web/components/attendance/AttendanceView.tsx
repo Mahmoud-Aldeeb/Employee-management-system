@@ -8,7 +8,13 @@ import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { isMissingEmployeeError, useAttendance } from '@/hooks/use-attendance';
 import { useCorrectionApprovals, useMyCorrections } from '@/hooks/use-corrections';
-import { canCorrectDay, pendingDayKeys, suggestedType } from '@/lib/corrections';
+import { useCompanySettings } from '@/hooks/use-company-settings';
+import {
+  DEFAULT_WEEKEND_DAYS,
+  canCorrectDay,
+  pendingDayKeys,
+  suggestedType,
+} from '@/lib/corrections';
 import { cairoDateKey, dayKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
@@ -103,6 +109,7 @@ export default function AttendanceView() {
   // confirms there is one; an account without a record asks for neither.
   const mine = useMyCorrections(Boolean(data));
   const approvals = useCorrectionApprovals(Boolean(data));
+  const { data: settings } = useCompanySettings();
 
   useEffect(() => {
     if (isError && !noEmployeeProfile) {
@@ -131,10 +138,13 @@ export default function AttendanceView() {
   const isDeleted = data.employee.isDeleted;
 
   const pendingDays = pendingDayKeys(corrections);
+  const weekendDays = settings?.weekendDays ?? DEFAULT_WEEKEND_DAYS;
   const correctable = new Set(
     history
       .map((record) => dayKey(record.date))
-      .filter((key) => canCorrectDay(key, today) && !pendingDays.has(key)),
+      .filter(
+        (key) => canCorrectDay(key, today, weekendDays) && !pendingDays.has(key),
+      ),
   );
 
   const handleExport = () => {
