@@ -89,4 +89,33 @@ describe('SalaryComponentsEditor', () => {
     expect(screen.getByLabelText('salary line 1 name')).toHaveValue('Tax');
     expect(screen.queryByDisplayValue('Loan')).not.toBeInTheDocument();
   });
+
+  it('keeps a line inside the box it sits in, even with a long name', () => {
+    const longName =
+      'Social insurance for the employee and every dependant in the household';
+    const { container } = renderWithClient(
+      <Harness
+        initial={[
+          { name: longName, kind: 'DEDUCTION', basis: 'FIXED', value: 200 },
+          { name: 'Transport', kind: 'EARNING', basis: 'PERCENT_OF_BASIC', value: 10 },
+        ]}
+      />,
+    );
+
+    // Fixed column tracks are what used to make this table wider than the
+    // dialog: the name field and the amount were pushed outside it. No line
+    // may ask for a width the dialog cannot give.
+    expect(container.querySelectorAll('[class*="grid-cols-["]')).toHaveLength(0);
+
+    const name = screen.getByLabelText('salary line 1 name');
+    // The name takes what is left of its row and may shrink, so it stays usable.
+    expect(name.className).toContain('flex-1');
+    expect(name.closest('div')?.className).toContain('flex');
+    expect(name).toHaveValue(longName);
+
+    // The delete button shares that row instead of sitting in a column of its own.
+    expect(
+      screen.getByRole('button', { name: 'Remove salary line 1' }).closest('div'),
+    ).toBe(name.closest('div'));
+  });
 });

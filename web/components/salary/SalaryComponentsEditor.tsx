@@ -22,9 +22,14 @@ interface SalaryComponentsEditorProps {
   totalsLabel?: string;
 }
 
-const rowGrid =
-  'grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_11rem_7rem_auto] sm:items-center sm:gap-3';
-const headClass = 'hidden text-xs font-medium text-slate-500 sm:block';
+/**
+ * A line is a small block of its own: the name and its delete button on one
+ * row, then the four figures two to a row. Fixed column tracks used to make the
+ * table wider than the dialog it opens in, which pushed the name field and the
+ * amount outside it; nothing here has a width the dialog cannot give.
+ */
+const lineBox = 'rounded-lg border border-slate-100 p-2';
+const figureGrid = 'mt-2 grid grid-cols-2 gap-2 sm:items-center sm:gap-2.5';
 
 function emptyComponent(): SalaryComponent {
   return { name: '', kind: 'DEDUCTION', basis: 'FIXED', value: 0 };
@@ -57,14 +62,6 @@ export default function SalaryComponentsEditor({
 
   return (
     <div className="space-y-3">
-      <div className={`${rowGrid} border-b border-slate-100 pb-2`}>
-        <span className={headClass}>{t('salaryLines.line')}</span>
-        <span className={headClass}>{t('salaryLines.addsOrTakes')}</span>
-        <span className={headClass}>{t('salaryLines.basedOn')}</span>
-        <span className={headClass}>{t('salaryLines.value')}</span>
-        <span className="hidden sm:block" />
-      </div>
-
       {components.length === 0 ? (
         <p className="text-xs text-slate-500">
           {t('salaryLines.empty')}
@@ -79,16 +76,33 @@ export default function SalaryComponentsEditor({
               : `${idPrefix} ${index + 1}`;
 
           return (
-            <div key={index} className={rowGrid}>
-              <input
-                type="text"
-                aria-label={`${lineLabel} ${t('salaryLines.field.name')}`}
-                placeholder={t('salaryLines.namePlaceholder')}
-                value={component.name}
-                maxLength={60}
-                onChange={(event) => update(index, { name: event.target.value })}
-              />
+            <div key={index} className={lineBox}>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  className="min-w-0 flex-1"
+                  aria-label={`${lineLabel} ${t('salaryLines.field.name')}`}
+                  placeholder={t('salaryLines.namePlaceholder')}
+                  value={component.name}
+                  maxLength={60}
+                  onChange={(event) => update(index, { name: event.target.value })}
+                />
+                <button
+                  type="button"
+                  aria-label={t('salaryLines.remove', { line: lineLabel })}
+                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
+                  onClick={() =>
+                    onChange(
+                      components.filter((_, position) => position !== index),
+                    )
+                  }
+                >
+                  <Trash2Icon className="size-4" />
+                </button>
+              </div>
+              <div className={figureGrid}>
               <select
+                className="min-w-0"
                 aria-label={`${lineLabel} ${t('salaryLines.field.addsOrTakes')}`}
                 value={component.kind}
                 onChange={(event) =>
@@ -101,6 +115,7 @@ export default function SalaryComponentsEditor({
                 <option value="DEDUCTION">{t('salaryLines.takes')}</option>
               </select>
               <select
+                className="min-w-0"
                 aria-label={`${lineLabel} ${t('salaryLines.field.basedOn')}`}
                 value={component.basis}
                 onChange={(event) =>
@@ -112,7 +127,7 @@ export default function SalaryComponentsEditor({
                 <option value="FIXED">{t('salaryLines.basisFixed')}</option>
                 <option value="PERCENT_OF_BASIC">{t('salaryLines.basisPercent')}</option>
               </select>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <input
                   type="number"
                   inputMode="decimal"
@@ -130,10 +145,9 @@ export default function SalaryComponentsEditor({
                   {component.basis === 'PERCENT_OF_BASIC' ? '%' : currency}
                 </span>
               </div>
-              <div className="flex items-center justify-between gap-3 sm:justify-end">
                 <span
                   aria-label={`${lineLabel} ${t('salaryLines.field.amount')}`}
-                  className="text-xs font-medium text-slate-700 sm:w-24 sm:text-right"
+                  className="self-center text-xs font-medium text-slate-700"
                 >
                   {formatMoney(amount, currency)}
                   {component.basis === 'PERCENT_OF_BASIC' && (
@@ -144,18 +158,6 @@ export default function SalaryComponentsEditor({
                     </span>
                   )}
                 </span>
-                <button
-                  type="button"
-                  aria-label={t('salaryLines.remove', { line: lineLabel })}
-                  className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-                  onClick={() =>
-                    onChange(
-                      components.filter((_, position) => position !== index),
-                    )
-                  }
-                >
-                  <Trash2Icon className="size-4" />
-                </button>
               </div>
             </div>
           );
