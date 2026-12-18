@@ -1,4 +1,6 @@
 import { addDays, format, parseISO } from "date-fns";
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
+import { formatDayLabel } from "@/lib/i18n/format";
 
 const cairoFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Africa/Cairo",
@@ -23,11 +25,15 @@ export function dayFromKey(value: string) {
   return parseISO(dayKey(value));
 }
 
-export function formatDayRange(start: string, end: string) {
+export function formatDayRange(start: string, end: string, display: Display = ENGLISH_DISPLAY) {
   const from = dayFromKey(start);
   const to = dayFromKey(end);
+  const last = formatDayLabel(display.locale, to);
 
-  return dayKey(start) === dayKey(end)
-    ? format(from, "MMM dd, yyyy")
-    : `${format(from, "MMM dd")} - ${format(to, "MMM dd, yyyy")}`;
+  if (dayKey(start) === dayKey(end)) return last;
+
+  // The start of a range drops the year; the end keeps it.
+  return display.locale === "ar"
+    ? `${new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "2-digit", month: "short" }).format(from)} - ${last}`
+    : `${format(from, "MMM dd")} - ${last}`;
 }

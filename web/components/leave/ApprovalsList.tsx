@@ -3,6 +3,7 @@
 import { CheckIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useDecideCancellation, useDecideLeave } from '@/hooks/use-leaves';
 import {
   LEAVE_STATUS_BADGE,
@@ -12,10 +13,23 @@ import {
   type TrackableLeave,
 } from '@/lib/approvals';
 import { formatDayRange } from '@/lib/dates';
+import { leaveTypeCode } from '@/lib/constants';
+import { dayFromKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
-import type { ApprovalRequest } from '@/types';
+import { formatDayLabel } from '@/lib/i18n/format';
+import { leaveTypeLabel } from '@/lib/constants';
+import { formatNumber } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
+import type { ApprovalRequest, LeaveStatus } from '@/types';
 import RejectLeaveModal from './RejectLeaveModal';
 import RejectReasonModal from './RejectReasonModal';
+
+const STATUS_KEY: Record<LeaveStatus, MessageKey> = {
+  APPROVED: 'status.badge.APPROVED',
+  REJECTED: 'status.badge.REJECTED',
+  PENDING: 'status.badge.PENDING',
+  CANCELLED: 'status.badge.CANCELLED',
+};
 
 interface ApprovalsListProps {
   requests: ApprovalRequest[];
@@ -24,6 +38,8 @@ interface ApprovalsListProps {
 }
 
 export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsListProps) {
+  const display = useDisplay();
+  const { t, locale } = display;
   const decide = useDecideLeave();
   const decideCancellation = useDecideCancellation();
   const [rejecting, setRejecting] = useState<ApprovalRequest | null>(null);
@@ -40,11 +56,11 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
     try {
       if (request.waitingForCancellation) {
         await decideCancellation.mutateAsync({ id: request.id, status: 'APPROVED' });
-        toast.success('Cancellation approved');
+        toast.success(t('leave.toast.cancellationApproved'));
         return;
       }
       await decide.mutateAsync({ id: request.id, status: 'APPROVED' });
-      toast.success('Request approved');
+      toast.success(t('leave.toast.requestApproved'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -59,7 +75,7 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
         status: 'REJECTED',
         note,
       });
-      toast.success('Cancellation rejected');
+      toast.success(t('leave.toast.cancellationRejected'));
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -73,26 +89,26 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
         <table className="table-modern">
           <thead>
             <tr>
-              <th>Employee</th>
-              <th>Type</th>
-              <th>Dates</th>
-              <th className="hidden md:table-cell">Reason</th>
-              <th>Status</th>
-              <th className="text-right">Actions</th>
+              <th>{t('leaveHistory.employee')}</th>
+              <th>{t('leaveHistory.type')}</th>
+              <th>{t('leaveHistory.dates')}</th>
+              <th className="hidden md:table-cell">{t('leaveHistory.reason')}</th>
+              <th>{t('leaveHistory.status')}</th>
+              <th className="text-end">{t('leaveHistory.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {requests.length === 0 ? (
               <tr>
                 <td colSpan={6} className="py-12 text-center text-slate-400">
-                  Nothing is waiting for you
+                  {t('leaveApprovals.empty')}
                 </td>
               </tr>
             ) : (
               requests.map((request) => {
-                const name = request.employee?.name ?? 'Unknown employee';
-                const detail = statusDetail(request);
-                const cancelling = cancellationDetail(request);
+                const name = request.employee?.name ?? t('leaveApprovals.unknown');
+                const detail = statusDetail(request, display);
+                const cancelling = cancellationDetail(request, display);
                 const waiting = request.waitingForMe || request.waitingForCancellation === true;
 
                 return (
@@ -108,13 +124,16 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                       )}
                     </td>
                     <td>
-                      <span className="badge bg-slate-100 text-slate-600">{request.type}</span>
+                      <span className="badge whitespace-nowrap bg-slate-100 text-slate-600">{leaveTypeLabel(request.type, display)}</span>
                     </td>
                     <td className="text-xs text-slate-500">
                       <span className="whitespace-nowrap">
-                        {formatDayRange(request.startDate, request.endDate)}
-                        <span className="ml-1 text-slate-400">
-                          · {request.days} {request.days === 1 ? 'day' : 'days'}
+                        {formatDayRange(request.startDate, request.endDate, display)}
+                        <span className="ms-1 text-slate-400">
+                          ·{' '}
+                          {request.days === 1
+                            ? t('days.one', { count: formatNumber(locale, 1) })
+                            : t('days.other', { count: formatNumber(locale, request.days) })}
                         </span>
                       </span>
                       <p className="mt-1 line-clamp-2 md:hidden">{request.reason}</p>
@@ -123,7 +142,9 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                       {request.reason}
                     </td>
                     <td>
-                      <span className={`badge ${LEAVE_STATUS_BADGE[request.status]}`}>{request.status}</span>
+                      <span className={`badge ${LEAVE_STATUS_BADGE[request.status]}`}>
+                        {t(STATUS_KEY[request.status])}
+                      </span>
                       {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
                       {cancelling && (
                         <p className="mt-1 text-xs text-slate-500">{cancelling}</p>
@@ -137,8 +158,8 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                               type="button"
                               aria-label={
                                 request.waitingForCancellation
-                                  ? `Approve cancellation for ${name}`
-                                  : `Approve leave for ${name}`
+                                  ? t('leaveApprovals.approveCancellationFor', { name })
+                                  : t('leaveHistory.approveFor', { name })
                               }
                               disabled={processingId !== undefined}
                               onClick={() => approve(request)}
@@ -154,8 +175,8 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                               type="button"
                               aria-label={
                                 request.waitingForCancellation
-                                  ? `Reject cancellation for ${name}`
-                                  : `Reject leave for ${name}`
+                                  ? t('leaveApprovals.rejectCancellationFor', { name })
+                                  : t('leaveHistory.rejectFor', { name })
                               }
                               disabled={processingId !== undefined}
                               onClick={() => {
@@ -177,7 +198,7 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
                           onClick={() => onTrack(requestToTrackable(request))}
                           className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
                         >
-                          Track
+                          {t('leaveHistory.track')}
                         </button>
                       </div>
                     </td>
@@ -194,7 +215,10 @@ export default function ApprovalsList({ requests, onTrack, onAct }: ApprovalsLis
         open={rejectingCancellation !== null}
         subtitle={
           rejectingCancellation?.employee
-            ? `Cancelling ${rejectingCancellation.type} leave of ${rejectingCancellation.employee.name}`
+            ? t('leave.rejectCancellationSubtitle', {
+                type: leaveTypeCode(rejectingCancellation.type, display),
+                date: formatDayLabel(locale, dayFromKey(rejectingCancellation.startDate)),
+              })
             : undefined
         }
         pending={decideCancellation.isPending}

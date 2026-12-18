@@ -1,3 +1,5 @@
+import { ENGLISH_DISPLAY, type Display } from '@/lib/i18n/display';
+import type { MessageKey } from '@/lib/i18n/messages';
 import type { AuditAction, LeaveType } from "@/types";
 
 export const DEPARTMENTS = [
@@ -42,6 +44,31 @@ export const LEAVE_TYPE_LABELS: Record<LeaveType, string> = {
   CASUAL: "Casual leave",
   ANNUAL: "Annual leave",
 };
+
+const LEAVE_TYPE_KEYS: Record<LeaveType, MessageKey> = {
+  SICK: "leaveType.SICK",
+  CASUAL: "leaveType.CASUAL",
+  ANNUAL: "leaveType.ANNUAL",
+};
+
+/** The leave type in the language of the screen. */
+export function leaveTypeLabel(type: LeaveType, display: Display = ENGLISH_DISPLAY) {
+  return display.t(LEAVE_TYPE_KEYS[type]);
+}
+
+const LEAVE_TYPE_CODE_KEYS: Record<LeaveType, MessageKey> = {
+  SICK: "leaveType.code.SICK",
+  CASUAL: "leaveType.code.CASUAL",
+  ANNUAL: "leaveType.code.ANNUAL",
+};
+
+/**
+ * The type inside a sentence that already says "leave": English keeps the
+ * server's own code there, Arabic reads the adjective.
+ */
+export function leaveTypeCode(type: LeaveType, display: Display = ENGLISH_DISPLAY) {
+  return display.t(LEAVE_TYPE_CODE_KEYS[type]);
+}
 
 export type AuditTone = "success" | "warning" | "danger" | "info" | "neutral";
 

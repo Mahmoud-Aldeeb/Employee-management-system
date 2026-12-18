@@ -79,28 +79,31 @@ export function statusDetail(
 }
 
 /** What is happening to a leave nobody is approving right now. */
-export function cancellationDetail(leave: {
-  status: LeaveStatus;
-  cancellation?: LeaveCancellation | null;
-}) {
+export function cancellationDetail(
+  leave: {
+    status: LeaveStatus;
+    cancellation?: LeaveCancellation | null;
+  },
+  display: Display = ENGLISH_DISPLAY,
+) {
   const cancellation = leave.cancellation;
   if (!cancellation) return null;
 
-  if (cancellation.withdrawn) return "Withdrawn by the employee";
+  if (cancellation.withdrawn) return display.t("cancellation.withdrawn");
   if (cancellation.status === "PENDING") {
     const waiting = cancellation.approvals.find((step) => step.status === "PENDING");
     return waiting
-      ? `Cancellation waiting for ${waiting.approverName}`
-      : "Cancellation waiting for a decision";
+      ? display.t("cancellation.waitingFor", { name: waiting.approverName })
+      : display.t("cancellation.waiting");
   }
   if (leave.status === "CANCELLED") {
-    return "Cancelled: the days are back in the balance";
+    return display.t("cancellation.cancelled");
   }
   if (cancellation.status === "REJECTED") {
     const rejected = cancellation.approvals.find((step) => step.status === "REJECTED");
     return rejected
-      ? `Cancellation rejected by ${rejected.approverName}`
-      : "Cancellation rejected";
+      ? display.t("cancellation.rejectedBy", { name: rejected.approverName })
+      : display.t("cancellation.rejected");
   }
   return null;
 }
@@ -139,16 +142,21 @@ export function requestToTrackable(request: ApprovalRequest): TrackableLeave {
   };
 }
 
-export function joinNames(names: readonly string[]) {
-  return names.join(", then ");
+export function joinNames(names: readonly string[], display: Display = ENGLISH_DISPLAY) {
+  return names.join(display.t("route.then"));
 }
 
-export function describeRoute(preview: ApproverPreview) {
+export function describeRoute(preview: ApproverPreview, display: Display = ENGLISH_DISPLAY) {
   if (preview.data.length > 0) {
-    return `Your request will be reviewed by ${joinNames(preview.data.map((approver) => approver.name))}.`;
+    return display.t("route.manager", {
+      names: joinNames(
+        preview.data.map((approver) => approver.name),
+        display,
+      ),
+    });
   }
   if (preview.needsAdmin) {
-    return "You have no manager, so an administrator will review your request.";
+    return display.t("route.admin");
   }
-  return "Your manager is not available right now. Ask an admin to update your reporting line.";
+  return display.t("route.none");
 }

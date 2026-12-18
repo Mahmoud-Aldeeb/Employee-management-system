@@ -3,6 +3,7 @@
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Loading from '@/components/Loading';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import { useSession } from '@/hooks/use-auth';
@@ -15,6 +16,9 @@ import {
   useLeaveList,
 } from '@/hooks/use-leaves';
 import type { TrackableLeave } from '@/lib/approvals';
+import { leaveTypeCode } from '@/lib/constants';
+import { dayFromKey } from '@/lib/dates';
+import { formatDayLabel } from '@/lib/i18n/format';
 import { getErrorMessage } from '@/lib/errors';
 import type { LeaveApplication } from '@/types';
 import ApplyLeaveModal from './ApplyLeaveModal';
@@ -30,6 +34,8 @@ type LeaveTab = 'mine' | 'approvals';
 const TAB_BASE = 'rounded-md px-4 py-2 text-sm font-medium transition-colors';
 
 export default function LeaveView() {
+  const display = useDisplay();
+  const { t } = display;
   const [modalOpen, setModalOpen] = useState(false);
   const [chosenTab, setChosenTab] = useState<LeaveTab | null>(null);
   const [tracking, setTracking] = useState<TrackableLeave | null>(null);
@@ -56,14 +62,14 @@ export default function LeaveView() {
 
   useEffect(() => {
     if (leaves.isError && !leaves.data) {
-      toast.error(getErrorMessage(leaves.error, 'Failed to load leaves'));
+      toast.error(getErrorMessage(leaves.error, t('leave.loadFailed')));
     }
-  }, [leaves.isError, leaves.data, leaves.error]);
+  }, [leaves.isError, leaves.data, leaves.error, t]);
 
   if (leaves.isPending) return <Loading fullScreen={false} />;
 
   if (!leaves.data) {
-    return <p className="py-12 text-center text-slate-500">Failed to load leaves</p>;
+    return <p className="py-12 text-center text-slate-500">{t('leave.loadFailed')}</p>;
   }
 
   const isDeleted = leaves.firstPage?.employee?.isDeleted ?? false;
@@ -74,7 +80,7 @@ export default function LeaveView() {
         id: leave._id,
         status: 'APPROVED',
       });
-      toast.success('Cancellation approved');
+      toast.success(t('leave.toast.cancellationApproved'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -83,7 +89,7 @@ export default function LeaveView() {
   const approveLeave = async (leave: LeaveApplication) => {
     try {
       await decideLeave.mutateAsync({ id: leave._id, status: 'APPROVED' });
-      toast.success('Leave approved');
+      toast.success(t('leave.toast.approved'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -98,7 +104,7 @@ export default function LeaveView() {
         status: 'REJECTED',
         note,
       });
-      toast.success('Leave rejected');
+      toast.success(t('leave.toast.rejected'));
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -115,7 +121,7 @@ export default function LeaveView() {
         status: 'REJECTED',
         note,
       });
-      toast.success('Cancellation rejected');
+      toast.success(t('leave.toast.cancellationRejected'));
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -133,11 +139,9 @@ export default function LeaveView() {
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Leave Management</h1>
+          <h1 className="page-title">{t('leave.title')}</h1>
           <p className="page-subtitle">
-            {isAdmin
-              ? 'Every leave request and where it stands. Managers decide; you can step in when one is away.'
-              : 'Your leave history and requests'}
+            {isAdmin ? t('leave.subtitle.admin') : t('leave.subtitle.employee')}
           </p>
         </div>
         {!isAdmin && !isDeleted && (
@@ -146,7 +150,7 @@ export default function LeaveView() {
             onClick={() => setModalOpen(true)}
             className="btn-primary flex w-full items-center justify-center gap-2 sm:w-auto"
           >
-            <PlusIcon className="size-4" /> Apply for Leave
+            <PlusIcon className="size-4" /> {t('leave.apply')}
           </button>
         )}
       </div>
@@ -154,7 +158,7 @@ export default function LeaveView() {
       {balance && <LeaveBalanceCard balance={balance} className="mb-6 max-w-xl sm:mb-8" />}
 
       {requests.length > 0 && (
-        <div role="tablist" aria-label="Leave requests" className="mb-4 flex gap-1 rounded-lg bg-slate-100 p-1 sm:w-fit">
+        <div role="tablist" aria-label={t('leave.tabs')} className="mb-4 flex gap-1 rounded-lg bg-slate-100 p-1 sm:w-fit">
           <button
             type="button"
             role="tab"
@@ -162,7 +166,7 @@ export default function LeaveView() {
             onClick={() => setChosenTab('mine')}
             className={`${TAB_BASE} ${tab === 'mine' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
           >
-            My requests
+            {t('leave.tab.mine')}
           </button>
           <button
             type="button"
@@ -171,7 +175,7 @@ export default function LeaveView() {
             onClick={() => setChosenTab('approvals')}
             className={`${TAB_BASE} flex items-center gap-2 ${tab === 'approvals' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
           >
-            Needs my approval
+            {t('leave.tab.approvals')}
             {waiting > 0 && (
               <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[11px] leading-none text-white">
                 {waiting}
@@ -184,27 +188,27 @@ export default function LeaveView() {
       {isAdmin && (
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1 sm:max-w-md">
-            <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
             <input
               type="search"
-              aria-label="Search leave requests"
-              placeholder="Search by employee name..."
-              className="pl-10"
+              aria-label={t('leave.search')}
+              placeholder={t('leave.searchPlaceholder')}
+              className="ps-10"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
           <select
-            aria-label="Filter by how long a request has waited"
+            aria-label={t('leave.waitingFilter')}
             value={waitingDays}
             onChange={(event) => setWaitingDays(Number(event.target.value))}
             className="sm:w-56"
           >
-            <option value={0}>Any waiting time</option>
-            <option value={2}>Waiting more than 2 days</option>
-            <option value={3}>Waiting more than 3 days</option>
-            <option value={7}>Waiting more than a week</option>
-            <option value={14}>Waiting more than 2 weeks</option>
+            <option value={0}>{t('leave.waiting.any')}</option>
+            <option value={2}>{t('leave.waiting.two')}</option>
+            <option value={3}>{t('leave.waiting.three')}</option>
+            <option value={7}>{t('leave.waiting.week')}</option>
+            <option value={14}>{t('leave.waiting.fortnight')}</option>
           </select>
         </div>
       )}
@@ -256,11 +260,12 @@ export default function LeaveView() {
         open={rejectingLeave !== null}
         subtitle={
           rejectingLeave
-            ? `${rejectingLeave.type} leave of ${
-                rejectingLeave.employee
+            ? t('leave.rejectSubtitle', {
+                type: leaveTypeCode(rejectingLeave.type, display),
+                name: rejectingLeave.employee
                   ? `${rejectingLeave.employee.firstName} ${rejectingLeave.employee.lastName}`
-                  : 'this employee'
-              }`
+                  : t('leave.thisEmployee'),
+              })
             : undefined
         }
         pending={decideLeave.isPending}
@@ -271,7 +276,10 @@ export default function LeaveView() {
         open={rejectingCancellation !== null}
         subtitle={
           rejectingCancellation
-            ? `Cancelling ${rejectingCancellation.type} leave of ${rejectingCancellation.startDate.slice(0, 10)}`
+            ? t('leave.rejectCancellationSubtitle', {
+                type: leaveTypeCode(rejectingCancellation.type, display),
+                date: formatDayLabel(display.locale, dayFromKey(rejectingCancellation.startDate)),
+              })
             : undefined
         }
         pending={decideCancellation.isPending}

@@ -1,6 +1,7 @@
 'use client';
 
 import { CheckIcon, XIcon } from 'lucide-react';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import {
   LEAVE_STATUS_BADGE,
   cancellationDetail,
@@ -9,8 +10,18 @@ import {
   type TrackableLeave,
 } from '@/lib/approvals';
 import { formatDayRange } from '@/lib/dates';
-import type { LeaveApplication } from '@/types';
+import { leaveTypeLabel } from '@/lib/constants';
+import { formatNumber } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
+import type { LeaveApplication, LeaveStatus } from '@/types';
 import type { CancelTarget } from './CancelLeaveModal';
+
+const STATUS_KEY: Record<LeaveStatus, MessageKey> = {
+  APPROVED: 'status.badge.APPROVED',
+  REJECTED: 'status.badge.REJECTED',
+  PENDING: 'status.badge.PENDING',
+  CANCELLED: 'status.badge.CANCELLED',
+};
 
 interface LeaveHistoryProps {
   leaves: LeaveApplication[];
@@ -32,19 +43,22 @@ export default function LeaveHistory({
   onDecideCancellation,
   onDecide,
 }: LeaveHistoryProps) {
+  const display = useDisplay();
+  const { t, locale } = display;
+
   return (
     <div className="card overflow-hidden">
       <div className="overflow-x-auto">
         <table className="table-modern">
           <thead>
             <tr>
-              {isAdmin && <th>Employee</th>}
-              <th>Type</th>
-              <th>Dates</th>
-              <th className="hidden md:table-cell">Reason</th>
-              <th>Status</th>
+              {isAdmin && <th>{t('leaveHistory.employee')}</th>}
+              <th>{t('leaveHistory.type')}</th>
+              <th>{t('leaveHistory.dates')}</th>
+              <th className="hidden md:table-cell">{t('leaveHistory.reason')}</th>
+              <th>{t('leaveHistory.status')}</th>
               <th>
-                <span className="sr-only">Actions</span>
+                <span className="sr-only">{t('leaveHistory.actions')}</span>
               </th>
             </tr>
           </thead>
@@ -52,16 +66,16 @@ export default function LeaveHistory({
             {leaves.length === 0 ? (
               <tr>
                 <td colSpan={isAdmin ? 6 : 5} className="py-12 text-center text-slate-400">
-                  No records found
+                  {t('leaveHistory.empty')}
                 </td>
               </tr>
             ) : (
               leaves.map((leave) => {
-                const detail = statusDetail(leave);
-                const cancelling = cancellationDetail(leave);
+                const detail = statusDetail(leave, display);
+                const cancelling = cancellationDetail(leave, display);
                 const name = leave.employee
                   ? `${leave.employee.firstName} ${leave.employee.lastName}`
-                  : 'this employee';
+                  : t('leave.thisEmployee');
 
                 return (
                   <tr key={leave._id}>
@@ -73,14 +87,17 @@ export default function LeaveHistory({
                       </td>
                     )}
                     <td>
-                      <span className="badge bg-slate-100 text-slate-600">{leave.type}</span>
+                      <span className="badge whitespace-nowrap bg-slate-100 text-slate-600">{leaveTypeLabel(leave.type, display)}</span>
                     </td>
                     <td className="text-xs text-slate-500">
                       <span className="whitespace-nowrap">
-                        {formatDayRange(leave.startDate, leave.endDate)}
+                        {formatDayRange(leave.startDate, leave.endDate, display)}
                         {leave.days !== undefined && (
-                          <span className="ml-1 text-slate-400">
-                            · {leave.days} {leave.days === 1 ? 'day' : 'days'}
+                          <span className="ms-1 text-slate-400">
+                            ·{' '}
+                            {leave.days === 1
+                              ? t('days.one', { count: formatNumber(locale, 1) })
+                              : t('days.other', { count: formatNumber(locale, leave.days) })}
                           </span>
                         )}
                       </span>
@@ -90,7 +107,9 @@ export default function LeaveHistory({
                       {leave.reason}
                     </td>
                     <td>
-                      <span className={`badge ${LEAVE_STATUS_BADGE[leave.status]}`}>{leave.status}</span>
+                      <span className={`badge ${LEAVE_STATUS_BADGE[leave.status]}`}>
+                        {t(STATUS_KEY[leave.status])}
+                      </span>
                       {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
                       {cancelling && (
                         <p className="mt-1 text-xs text-slate-500">{cancelling}</p>
@@ -113,7 +132,7 @@ export default function LeaveHistory({
                             }
                             className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
                           >
-                            Withdraw
+                            {t('leaveHistory.withdraw')}
                           </button>
                         )}
                         {!isAdmin && leave.canRequestCancellation && onCancel && (
@@ -131,14 +150,14 @@ export default function LeaveHistory({
                             }
                             className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
                           >
-                            Cancel leave
+                            {t('leaveHistory.cancel')}
                           </button>
                         )}
                         {isAdmin && leave.status === 'PENDING' && onDecide && (
                           <>
                             <button
                               type="button"
-                              aria-label={`Approve leave for ${name}`}
+                              aria-label={t('leaveHistory.approveFor', { name })}
                               onClick={() => onDecide(leave, 'APPROVED')}
                               className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
                             >
@@ -146,7 +165,7 @@ export default function LeaveHistory({
                             </button>
                             <button
                               type="button"
-                              aria-label={`Reject leave for ${name}`}
+                              aria-label={t('leaveHistory.rejectFor', { name })}
                               onClick={() => onDecide(leave, 'REJECTED')}
                               className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
                             >
@@ -158,7 +177,7 @@ export default function LeaveHistory({
                           <>
                             <button
                               type="button"
-                              aria-label="Approve cancellation"
+                              aria-label={t('leaveHistory.approveCancellation')}
                               onClick={() => onDecideCancellation(leave, 'APPROVED')}
                               className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
                             >
@@ -166,7 +185,7 @@ export default function LeaveHistory({
                             </button>
                             <button
                               type="button"
-                              aria-label="Reject cancellation"
+                              aria-label={t('leaveHistory.rejectCancellation')}
                               onClick={() => onDecideCancellation(leave, 'REJECTED')}
                               className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100"
                             >
@@ -179,7 +198,7 @@ export default function LeaveHistory({
                           onClick={() => onTrack(toTrackable(leave))}
                           className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
                         >
-                          Track
+                          {t('leaveHistory.track')}
                         </button>
                       </div>
                     </td>

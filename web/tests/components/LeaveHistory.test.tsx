@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import LeaveHistory from '@/components/leave/LeaveHistory';
 import type { ApprovalStep, LeaveApplication } from '@/types';
+import { renderWithLocale as render } from '../utils/render';
 
 const step = (overrides: Partial<ApprovalStep> = {}): ApprovalStep => ({
   level: 1,

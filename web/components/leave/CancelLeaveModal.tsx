@@ -2,22 +2,29 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useRequestCancellation, useWithdrawLeave } from '@/hooks/use-leaves';
-import { LEAVE_TYPE_LABELS } from '@/lib/constants';
+import { leaveTypeLabel } from '@/lib/constants';
 import { formatDayRange } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
+import { formatNumber } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
+import type { Translator } from '@/lib/i18n/translate';
 import type { LeaveType } from '@/types';
 
-const schema = z.object({
-  reason: z.string().trim().max(300, 'Use 300 characters or fewer'),
-});
+function buildSchema(t: Translator) {
+  return z.object({
+    reason: z.string().trim().max(300, t('cancelLeave.error.tooLong')),
+  });
+}
 
-type CancelValues = z.infer<typeof schema>;
+type CancelValues = z.infer<ReturnType<typeof buildSchema>>;
 
 export type CancelMode = 'withdraw' | 'cancellation';
 
@@ -35,31 +42,41 @@ interface CancelLeaveModalProps {
   onClose: () => void;
 }
 
-const COPY: Record<
+const COPY_KEYS: Record<
   CancelMode,
-  { title: string; subtitle: string; action: string; done: string; hint: string }
+  { title: MessageKey; subtitle: MessageKey; action: MessageKey; done: MessageKey; hint: MessageKey }
 > = {
   withdraw: {
-    title: 'Withdraw this request',
-    subtitle: 'It has not been decided yet, so it goes back to you right away.',
-    action: 'Withdraw request',
-    done: 'Request withdrawn',
-    hint: 'Your managers are told the request is no longer waiting for them.',
+    title: 'cancelLeave.withdraw.title',
+    subtitle: 'cancelLeave.withdraw.subtitle',
+    action: 'cancelLeave.withdraw.action',
+    done: 'cancelLeave.withdraw.done',
+    hint: 'cancelLeave.withdraw.hint',
   },
   cancellation: {
-    title: 'Ask to cancel this leave',
-    subtitle: 'The managers who approved the leave decide whether to cancel it.',
-    action: 'Ask for cancellation',
-    done: 'Cancellation asked for',
-    hint: 'The days go back to your balance once a manager approves the cancellation.',
+    title: 'cancelLeave.request.title',
+    subtitle: 'cancelLeave.request.subtitle',
+    action: 'cancelLeave.request.action',
+    done: 'cancelLeave.request.done',
+    hint: 'cancelLeave.request.hint',
   },
 };
 
 export default function CancelLeaveModal({ target, onClose }: CancelLeaveModalProps) {
+  const display = useDisplay();
+  const { t, locale } = display;
   const withdraw = useWithdrawLeave();
   const requestCancellation = useRequestCancellation();
   const pending = withdraw.isPending || requestCancellation.isPending;
-  const copy = COPY[target?.mode ?? 'withdraw'];
+  const keys = COPY_KEYS[target?.mode ?? 'withdraw'];
+  const copy = {
+    title: t(keys.title),
+    subtitle: t(keys.subtitle),
+    action: t(keys.action),
+    done: t(keys.done),
+    hint: t(keys.hint),
+  };
+  const schema = useMemo(() => buildSchema(t), [t]);
 
   const {
     register,
@@ -100,9 +117,13 @@ export default function CancelLeaveModal({ target, onClose }: CancelLeaveModalPr
       title={copy.title}
       subtitle={
         target
-          ? `${LEAVE_TYPE_LABELS[target.type]} · ${formatDayRange(target.startDate, target.endDate)}${
+          ? `${leaveTypeLabel(target.type, display)} · ${formatDayRange(target.startDate, target.endDate, display)}${
               target.days !== undefined
-                ? ` · ${target.days} ${target.days === 1 ? 'day' : 'days'}`
+                ? ` · ${
+                    target.days === 1
+                      ? t('days.one', { count: formatNumber(locale, 1) })
+                      : t('days.other', { count: formatNumber(locale, target.days) })
+                  }`
                 : ''
             }`
           : undefined
@@ -112,11 +133,11 @@ export default function CancelLeaveModal({ target, onClose }: CancelLeaveModalPr
       <form onSubmit={submit} noValidate className="space-y-5 text-sm text-slate-700">
         <p className="text-slate-500">{copy.subtitle}</p>
 
-        <Field label="Reason (optional)" htmlFor="cancelReason" error={errors.reason?.message}>
+        <Field label={t('cancelLeave.reason')} htmlFor="cancelReason" error={errors.reason?.message}>
           <textarea
             id="cancelReason"
             rows={3}
-            placeholder="Plans changed, travel cancelled..."
+            placeholder={t('cancelLeave.reasonPlaceholder')}
             className="resize-none"
             {...register('reason')}
           />
@@ -126,7 +147,7 @@ export default function CancelLeaveModal({ target, onClose }: CancelLeaveModalPr
 
         <div className="flex gap-3 pt-1">
           <button type="button" onClick={close} className="btn-secondary flex-1">
-            Keep the leave
+            {t('cancelLeave.keep')}
           </button>
           <button
             type="submit"

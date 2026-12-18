@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import LeaveBalanceCard from '@/components/leave/LeaveBalanceCard';
 import type { LeaveBalance } from '@/types';
+import { renderWithLocale as render } from '../utils/render';
 
 const balance: LeaveBalance = {
   year: 2026,
