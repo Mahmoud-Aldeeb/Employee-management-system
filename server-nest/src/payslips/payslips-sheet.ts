@@ -2,6 +2,7 @@ import { buildXlsx, type XlsxRow } from '../payroll/xlsx.js';
 
 /** One payslip of the list, as the spreadsheet writes it. */
 export interface PayslipSheetRow {
+  staffNumber: string;
   employee: { firstName: string; lastName: string } | null;
   month: number;
   year: number;
@@ -13,6 +14,7 @@ export interface PayslipSheetRow {
 
 /** The same columns the CSV export has, in the same order. */
 const HEADERS = [
+  'Staff Number',
   'Employee First Name',
   'Employee Last Name',
   'Month',
@@ -23,7 +25,7 @@ const HEADERS = [
   'Net Salary',
 ];
 
-const WIDTHS = [22, 22, 10, 10, 14, 12, 12, 14];
+const WIDTHS = [16, 22, 22, 10, 10, 14, 12, 12, 14];
 
 const SHEET_NAME = 'Payslips';
 
@@ -35,6 +37,7 @@ export function payslipsFileName(today: Date = new Date()) {
 function rowOf(payslip: PayslipSheetRow): XlsxRow {
   return {
     cells: [
+      { value: payslip.staffNumber },
       { value: payslip.employee?.firstName ?? '' },
       { value: payslip.employee?.lastName ?? '' },
       { value: payslip.month },

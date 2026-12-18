@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.schema.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
+import { EmployeesModule } from '../employees/employees.module.js';
 import { Employee, EmployeeSchema } from '../employees/schemas/employee.schema.js';
 import { HolidaysModule } from '../holidays/holidays.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
@@ -19,6 +20,7 @@ import { PayrollService } from './payroll.service.js';
       { name: Payslip.name, schema: PayslipSchema },
     ]),
     SalariesModule,
+    EmployeesModule,
     CompanySettingsModule,
     HolidaysModule,
     AuditModule,

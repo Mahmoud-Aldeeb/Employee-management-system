@@ -13,6 +13,7 @@ vi.mock('@/lib/download', () => ({ saveBlob }));
 
 const line = (overrides: Partial<PayrollLine> = {}): PayrollLine => ({
   employeeId: 'e1',
+  staffNumber: 'EMP-001',
   firstName: 'Sara',
   lastName: 'Ali',
   position: 'Accountant',

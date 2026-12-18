@@ -18,6 +18,8 @@ export interface PayslipPdfInput {
   employee: {
     firstName: string;
     lastName: string;
+    /** EMP-001, empty for a record the backfill has not reached. */
+    staffNumber?: string;
     position: string;
     department: string | null;
     email: string;
@@ -184,6 +186,7 @@ function pageValues(input: PayslipPdfInput) {
     input.periodName,
     input.employee.firstName,
     input.employee.lastName,
+    input.employee.staffNumber ?? '',
     input.employee.position,
     input.employee.department ?? '',
     input.employee.email,
@@ -321,12 +324,13 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
   letterhead(first, input);
   detailPair(first, MARGIN, 700, 'Employee', name, 220);
   detailPair(first, 330, 700, 'Period', input.periodName, 210);
-  detailPair(first, MARGIN, 656, 'Position', employee.position, 220);
-  detailPair(first, 330, 656, 'Department', employee.department ?? '—', 210);
-  detailPair(first, MARGIN, 612, 'Email', employee.email, 220);
-  detailPair(first, 330, 612, 'Issued', formatDate(input.generatedAt), 210);
+  detailPair(first, MARGIN, 656, 'Staff number', employee.staffNumber ?? '—', 220);
+  detailPair(first, 330, 656, 'Position', employee.position, 210);
+  detailPair(first, MARGIN, 612, 'Department', employee.department ?? '—', 220);
+  detailPair(first, 330, 612, 'Email', employee.email, 210);
+  detailPair(first, MARGIN, 568, 'Issued', formatDate(input.generatedAt), 220);
   let page = first;
-  let y = tableHead(page, 560);
+  let y = tableHead(page, 520);
   pages.push(page);
 
   const continueOnNewPage = () => {

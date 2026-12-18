@@ -158,6 +158,40 @@ describe('EmployeeForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('sends the staff number an admin types, and leaves a blank one out', async () => {
+    const user = userEvent.setup({ delay: null });
+    const capture: { body?: Record<string, unknown> } = {};
+    server.use(serveCreate('QUEUED', capture));
+    const onSuccess = renderForm();
+    await screen.findByLabelText(INVITE_LABEL);
+
+    await fillRequiredFields(user);
+    await user.type(screen.getByLabelText('Staff number'), 'HR-12');
+    await user.click(screen.getByRole('button', { name: 'Create Employee' }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(capture.body).toEqual({ ...newEmployeeBody, staffNumber: 'HR-12' });
+  });
+
+  it('refuses a staff number with a space in it', async () => {
+    const user = userEvent.setup({ delay: null });
+    const capture: { body?: unknown } = {};
+    server.use(serveCreate('QUEUED', capture));
+    renderForm();
+    await screen.findByLabelText(INVITE_LABEL);
+
+    await fillRequiredFields(user);
+    await user.type(screen.getByLabelText('Staff number'), 'HR 12');
+    await user.click(screen.getByRole('button', { name: 'Create Employee' }));
+
+    expect(
+      await screen.findByText(
+        'A staff number is 2 to 20 letters, digits, dashes or slashes',
+      ),
+    ).toBeInTheDocument();
+    expect(capture.body).toBeUndefined();
+  });
+
   it('creates an employee with a password when the invitation is switched off', async () => {
     const user = userEvent.setup({ delay: null });
     const capture: { body?: unknown } = {};

@@ -6,6 +6,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
+import { EmployeesService } from '../employees/employees.service.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
 import { HolidaysService } from '../holidays/holidays.service.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
@@ -34,6 +35,8 @@ import type { PayrollLine, PayrollTotals } from './payroll.types.js';
 /** A payslip the next run will write, ready for one batched insert. */
 export interface PlannedPayslip {
   employeeId: Types.ObjectId;
+  /** The number the payslip keeps, whatever the employee's number becomes. */
+  staffNumber: string;
   month: number;
   year: number;
   basicSalary: number;
@@ -102,6 +105,7 @@ export class PayrollService {
     @InjectModel(Attendance.name)
     private readonly attendanceModel: Model<Attendance>,
     @InjectModel(Payslip.name) private readonly payslipModel: Model<Payslip>,
+    private readonly employees: EmployeesService,
     private readonly salaries: SalariesService,
     private readonly settings: CompanySettingsService,
     private readonly holidays: HolidaysService,
@@ -194,7 +198,7 @@ export class PayrollService {
       this.employeeModel
         .find({ isDeleted: { $ne: true } })
         .select(
-          'firstName lastName position department employmentStatus joinDate userId email',
+          'firstName lastName staffNumber position department employmentStatus joinDate userId email',
         )
         .lean()
         .exec(),
@@ -205,6 +209,8 @@ export class PayrollService {
         .exec(),
     ]);
 
+    const staffNumbers = await this.employees.ensureStaffNumbers(employees);
+    const numberOf = (id: unknown) => staffNumbers.get(String(id)) ?? '';
     const employeeIds = employees.map((employee) => employee._id);
     const [salaries, issued] = await Promise.all([
       this.salaries.mapForEmployees(employeeIds),
@@ -235,6 +241,7 @@ export class PayrollService {
       const issuedPayslip = issuedByEmployee.get(id);
       const base = {
         employeeId: id,
+        staffNumber: numberOf(employee._id),
         firstName: employee.firstName,
         lastName: employee.lastName,
         position: employee.position,
@@ -322,6 +329,7 @@ export class PayrollService {
 
       pending.push({
         employeeId: employee._id,
+        staffNumber: numberOf(employee._id),
         month: period.month,
         year: period.year,
         basicSalary: pay.basicSalary,

@@ -8,6 +8,7 @@ export type ImportField =
   | 'phone'
   | 'position'
   | 'department'
+  | 'staffNumber'
   | 'joinDate'
   | 'basicSalary'
   | 'managerEmail';
@@ -50,6 +51,13 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
     required: true,
     width: 16,
     aliases: ['phone number', 'mobile', 'mobile number', 'telephone'],
+  },
+  {
+    field: 'staffNumber',
+    header: 'Staff number',
+    required: false,
+    width: 16,
+    aliases: ['staff no', 'employee number', 'employee no', 'staff id'],
   },
   {
     field: 'position',

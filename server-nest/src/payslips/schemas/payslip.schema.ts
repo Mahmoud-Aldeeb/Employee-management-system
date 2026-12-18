@@ -27,6 +27,10 @@ export class Payslip {
   })
   employeeId!: mongoose.Types.ObjectId;
 
+  /** The staff number at issue: an edited number does not rewrite a payslip. */
+  @Prop({ type: String, trim: true })
+  staffNumber?: string;
+
   @Prop({ required: true })
   month!: number;
 

@@ -398,6 +398,8 @@ export const en = {
   'payslips.blockedBody':
     'This account cannot view payslips. Ask the owner admin for the view salaries permission, or link the account to an employee record in Settings.',
   'payslipList.employee': 'Employee',
+  'payslipList.staffNumber': 'Staff number',
+  'payrollRun.staffNumber': 'Staff number',
   'payslipList.period': 'Period',
   'payslipList.basic': 'Basic Salary',
   'payslipList.net': 'Net Salary',
@@ -420,6 +422,7 @@ export const en = {
   'printPayslip.documentTitle': 'Payslip {name} {period}',
   'printPayslip.employeeName': 'Employee Name',
   'printPayslip.position': 'Position',
+  'printPayslip.staffNumber': 'Staff number',
   'printPayslip.email': 'Email',
   'printPayslip.period': 'Period',
   'printPayslip.description': 'Description',
@@ -656,6 +659,11 @@ export const en = {
   'employeeForm.department': 'Department',
   'employeeForm.selectDepartment': 'Select Department',
   'employeeForm.position': 'Position',
+  'employeeForm.staffNumber': 'Staff number',
+  'employeeForm.staffNumberHint':
+    'Leave it empty and the next number is given, like EMP-001.',
+  'employeeForm.error.staffNumber':
+    'A staff number is 2 to 20 letters, digits, dashes or slashes',
   'employeeForm.basicSalary': 'Basic Salary',
   'employeeForm.state': 'State',
   'employeeForm.active': 'Active',
@@ -1010,6 +1018,7 @@ export const en = {
   'profile.bioHint': 'This will be displayed on your profile.',
   'profile.bioTooLong': 'Bio must be 500 characters or fewer',
   'profile.deactivated': 'Account Deactivated',
+  'profile.staffNumber': 'Staff number',
   'profile.deactivatedBody': 'You can no longer update your profile.',
   'profile.noRecord':
     'Administrator accounts do not have an employee profile to edit.',

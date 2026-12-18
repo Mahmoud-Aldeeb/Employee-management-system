@@ -104,6 +104,12 @@ export default function PrintPayslipView() {
             </p>
           </div>
           <div>
+            <p className={labelClass}>{t('printPayslip.staffNumber')}</p>
+            <p className={valueClass} dir="ltr">
+              {payslip.staffNumber || '—'}
+            </p>
+          </div>
+          <div>
             <p className={labelClass}>{t('printPayslip.position')}</p>
             <p className={valueClass} dir="auto">
               {payslip.employee?.position}

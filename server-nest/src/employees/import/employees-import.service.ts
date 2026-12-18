@@ -346,6 +346,24 @@ export class EmployeesImportService {
     const takenEmails = new Set(
       [...accounts, ...records].map((record) => record.email.toLowerCase()),
     );
+    const typedNumbers = rows
+      .map((row) => row.values.staffNumber)
+      .filter((value) => value !== '');
+    const takenStaffNumbers = new Set(
+      typedNumbers.length === 0
+        ? []
+        : (
+            await this.employees
+              .find({ staffNumber: { $in: typedNumbers } })
+              .collation(insensitive)
+              .select('staffNumber')
+              .lean()
+              .exec()
+          )
+            .map((employee) => employee.staffNumber ?? '')
+            .filter((value) => value !== '')
+            .map((value) => value.toUpperCase()),
+    );
 
     const roleOf = new Map<string, Role>();
     if (active.length > 0) {
@@ -379,6 +397,7 @@ export class EmployeesImportService {
       departments,
       defaultDepartment: departments[0] ?? 'General',
       takenEmails,
+      takenStaffNumbers,
       managers,
       links,
     };
@@ -444,6 +463,7 @@ function toImportedEmployee(
     managerId: manager ? manager.nodeKey.replace(/^id:/, '') : null,
     managerName:
       manager?.name ?? fileNames.get(row.values.managerEmail) ?? null,
+    ...(row.values.staffNumber ? { staffNumber: row.values.staffNumber } : {}),
   };
 }
 

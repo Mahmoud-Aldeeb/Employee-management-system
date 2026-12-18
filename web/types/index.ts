@@ -117,6 +117,8 @@ export interface Employee {
   email: string;
   phone: string;
   position: string;
+  /** EMP-001, the number the company knows the employee by. */
+  staffNumber?: string;
   department?: string;
   basicSalary: number;
   /** The salary's named lines, when the list was allowed to show them. */
@@ -304,6 +306,8 @@ export interface PayslipDeductionLine {
 export interface Payslip {
   _id: string;
   id?: string;
+  /** The number the payslip was issued with. */
+  staffNumber?: string;
   employeeId: string;
   month: number;
   year: number;
@@ -334,6 +338,7 @@ export type PayrollLineStatus = "ready" | "issued" | "skipped";
 /** One employee's row in a payroll preview. */
 export interface PayrollLine {
   employeeId: string;
+  staffNumber: string;
   firstName: string;
   lastName: string;
   position: string;

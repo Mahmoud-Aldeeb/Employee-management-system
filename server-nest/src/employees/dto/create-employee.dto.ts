@@ -15,6 +15,7 @@ import {
   MaxLength,
   IsBoolean,
   IsMongoId,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 import { Role } from '../../common/enums/role.enum.js';
@@ -104,6 +105,19 @@ export class CreateEmployeeDto {
   @IsNumber()
   @Min(0)
   deductions?: number;
+
+  @ApiPropertyOptional({
+    example: 'EMP-014',
+    description:
+      'Leave it out and the next number is given. An admin can change it later.',
+  })
+  @IsOptional()
+  @IsString()
+  // An empty value asks for no change: a number cannot be cleared.
+  @Matches(/^([A-Za-z0-9][A-Za-z0-9/-]{1,19})?$/, {
+    message: 'A staff number is 2 to 20 letters, digits, dashes or slashes',
+  })
+  staffNumber?: string;
 
   @ApiProperty({ example: '2026-01-15', description: 'ISO date' })
   @IsDateString()

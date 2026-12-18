@@ -371,6 +371,8 @@ export const ar: Record<MessageKey, string> = {
   'payslips.blockedBody':
     'هذا الحساب لا يمكنه عرض كشوف المرتب. اطلب من مالك الشركة صلاحية عرض المرتبات، أو اربط الحساب بملف موظف من الإعدادات.',
   'payslipList.employee': 'الموظف',
+  'payslipList.staffNumber': 'الرقم الوظيفي',
+  'payrollRun.staffNumber': 'الرقم الوظيفي',
   'payslipList.period': 'الفترة',
   'payslipList.basic': 'المرتب الأساسي',
   'payslipList.net': 'المرتب الصافي',
@@ -393,6 +395,7 @@ export const ar: Record<MessageKey, string> = {
   'printPayslip.documentTitle': 'كشف مرتب {name} {period}',
   'printPayslip.employeeName': 'اسم الموظف',
   'printPayslip.position': 'المسمى الوظيفي',
+  'printPayslip.staffNumber': 'الرقم الوظيفي',
   'printPayslip.email': 'البريد الإلكتروني',
   'printPayslip.period': 'الفترة',
   'printPayslip.description': 'البيان',
@@ -625,6 +628,11 @@ export const ar: Record<MessageKey, string> = {
   'employeeForm.department': 'القسم',
   'employeeForm.selectDepartment': 'اختر القسم',
   'employeeForm.position': 'المسمى الوظيفي',
+  'employeeForm.staffNumber': 'الرقم الوظيفي',
+  'employeeForm.staffNumberHint':
+    'اتركه فارغًا ليُمنح الرقم التالي تلقائيًا، مثل EMP-001.',
+  'employeeForm.error.staffNumber':
+    'الرقم الوظيفي من 2 إلى 20 حرفًا أو رقمًا أو شرطة أو مائلة',
   'employeeForm.basicSalary': 'المرتب الأساسي',
   'employeeForm.state': 'الحالة',
   'employeeForm.active': 'نشط',
@@ -969,6 +977,7 @@ export const ar: Record<MessageKey, string> = {
   'profile.bioHint': 'ستظهر هذه النبذة في ملفك.',
   'profile.bioTooLong': 'النبذة 500 حرف كحد أقصى',
   'profile.deactivated': 'الحساب موقوف',
+  'profile.staffNumber': 'الرقم الوظيفي',
   'profile.deactivatedBody': 'لم يعد بإمكانك تحديث ملفك.',
   'profile.noRecord': 'حسابات المديرين ليس لها ملف موظف لتعديله.',
   'profile.save': 'حفظ التغييرات',

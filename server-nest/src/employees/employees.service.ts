@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   Logger,
@@ -62,8 +63,14 @@ import {
   type ManagerRef,
 } from './manager-hierarchy.js';
 import { Employee, type EmployeeDocument } from './schemas/employee.schema.js';
+import {
+  nextStaffNumber,
+  sameStaffNumber,
+  staffNumberProblem,
+} from './staff-number.js';
 
 const EMPLOYEE_AUDIT_FIELDS = [
+  'staffNumber',
   'firstName',
   'lastName',
   'email',
@@ -81,9 +88,10 @@ const EMPLOYEE_SEARCH_FIELDS = [
   'email',
   'position',
   'department',
+  'staffNumber',
 ] as const;
 
-const NAME_SEARCH_FIELDS = ['firstName', 'lastName'] as const;
+const NAME_SEARCH_FIELDS = ['firstName', 'lastName', 'staffNumber'] as const;
 const NAME_MATCH_LIMIT = 1000;
 const DIRECTORY_LIMIT = 5000;
 
@@ -110,6 +118,8 @@ export interface ImportedEmployee {
   managerId: string | null;
   /** The manager's name, for the audit entry. */
   managerName: string | null;
+  /** The number the sheet typed, or nothing to take the next one. */
+  staffNumber?: string;
 }
 
 export interface ImportedEmployeeResult {
@@ -140,6 +150,8 @@ interface InsertEmployeeInput {
   managerName?: string;
   department: string;
   salary: SalaryAmounts;
+  /** A number typed by the admin or read from a sheet; the next one otherwise. */
+  staffNumber?: string;
 }
 
 interface UpdateAuditInput {
@@ -191,6 +203,7 @@ export class EmployeesService {
     ]);
     const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
+    const staffNumbers = await this.ensureStaffNumbers(rows);
     const salaries = canViewSalaries
       ? await this.salaries.mapForEmployees(
           rows.map((employee) => employee._id),
@@ -206,6 +219,7 @@ export class EmployeesService {
 
       return {
         ...employee,
+        staffNumber: staffNumbers.get(String(employee._id)) ?? '',
         id: String(employee._id),
         managerId,
         managerName: managerId ? (managerNames.get(managerId) ?? null) : null,
@@ -228,6 +242,59 @@ export class EmployeesService {
     });
 
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
+  }
+
+  /**
+   * The number of one employee, given on the spot when the record predates the
+   * numbering. Two requests that arrive together cannot disagree: only the one
+   * whose update still finds the field empty keeps its number, and the loser
+   * reads the winner's. A refusal from the unique index is never passed on.
+   */
+  async ensureStaffNumber(employeeId: string): Promise<string> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        const given = await withTransaction(this.connection, async (session) => {
+          const next = await nextStaffNumber(this.connection, session);
+          const result = await this.employeeModel
+            .updateOne(
+              { _id: employeeId, staffNumber: { $exists: false } },
+              { $set: { staffNumber: next } },
+              { session },
+            )
+            .exec();
+          return result.modifiedCount > 0 ? next : null;
+        });
+        if (given) return given;
+      } catch (error) {
+        this.logger.warn(
+          `Could not give ${employeeId} a staff number: ${String(error)}`,
+        );
+      }
+
+      const current = await this.employeeModel
+        .findById(employeeId)
+        .select('staffNumber')
+        .lean()
+        .exec();
+      if (current?.staffNumber) return current.staffNumber;
+    }
+
+    return '';
+  }
+
+  /** The same, for a page of records read together. */
+  async ensureStaffNumbers(
+    records: readonly { _id: unknown; staffNumber?: string }[],
+  ): Promise<Map<string, string>> {
+    const numbers = new Map<string, string>();
+    for (const record of records) {
+      const id = String(record._id);
+      numbers.set(
+        id,
+        record.staffNumber ?? (await this.ensureStaffNumber(id)),
+      );
+    }
+    return numbers;
   }
 
   async directory() {
@@ -363,24 +430,35 @@ export class EmployeesService {
       : undefined;
     const department = await this.departmentFor(dto.department);
 
+    const typedNumber = await this.typedStaffNumber(dto.staffNumber);
     let employee: EmployeeDocument;
-    try {
-      employee = await withTransaction(this.connection, (session) =>
-        this.insertEmployee({
-          session,
-          actor,
-          fields: dto,
-          role,
-          passwordHash: hashed,
-          invited,
-          managerId,
-          managerName,
-          department,
-          salary,
-        }),
-      );
-    } catch (error) {
-      throw this.mapError(error);
+    let attempts = 0;
+    for (;;) {
+      try {
+        employee = await withTransaction(this.connection, (session) =>
+          this.insertEmployee({
+            session,
+            actor,
+            fields: dto,
+            role,
+            passwordHash: hashed,
+            invited,
+            managerId,
+            managerName,
+            department,
+            salary,
+            staffNumber: typedNumber,
+          }),
+        );
+        break;
+      } catch (error) {
+        // A number this app generated can only clash when the counter is behind
+        // the records, which a backfill leaves behind it. Take the next one.
+        if (!typedNumber && duplicateOn(error, 'staffNumber') && attempts++ < 1) {
+          continue;
+        }
+        throw this.mapError(error);
+      }
     }
 
     const invite: InviteStatus = invited
@@ -425,6 +503,7 @@ export class EmployeesService {
           managerName: row.managerName ?? undefined,
           department,
           salary: { basicSalary: row.basicSalary },
+          staffNumber: row.staffNumber,
         });
         created.push(employee);
       }
@@ -487,6 +566,8 @@ export class EmployeesService {
           phone: fields.phone,
           position: fields.position,
           department: input.department,
+          staffNumber:
+            input.staffNumber ?? (await nextStaffNumber(this.connection, session)),
           joinDate: new Date(fields.joinDate),
           bio: fields.bio ?? '',
           canCheckInAnywhere: fields.canCheckInAnywhere ?? false,
@@ -564,8 +645,14 @@ export class EmployeesService {
       allowances,
       deductions,
       managerId,
+      staffNumber,
       ...fields
     } = dto;
+    const typedNumber = await this.typedStaffNumber(
+      staffNumber,
+      employee.staffNumber,
+      id,
+    );
     if (fields.department !== undefined) {
       fields.department = await this.departmentFor(fields.department);
     }
@@ -573,6 +660,7 @@ export class EmployeesService {
       ...fields,
       ...(joinDate ? { joinDate: new Date(joinDate) } : {}),
       ...(managerId !== undefined ? { managerId } : {}),
+      ...(typedNumber ? { staffNumber: typedNumber } : {}),
     };
     const salaryChanges = this.salaryFrom({
       basicSalary,
@@ -1028,15 +1116,59 @@ export class EmployeesService {
   }
 
   private mapError(error: unknown) {
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      (error as { code?: number }).code === 11000
-    ) {
+    if (duplicateOn(error, 'staffNumber')) {
+      return new ConflictException('That staff number is already taken');
+    }
+    if (duplicateOn(error, 'email')) {
       return new BadRequestException('Email already exists');
     }
     return error;
   }
+
+  /**
+   * The number the admin typed, once it is a number and nobody else has it. A
+   * blank one means "give the next", so it is not a change.
+   */
+  private async typedStaffNumber(
+    value: string | undefined,
+    current?: string,
+    exceptId?: string,
+  ) {
+    const typed = value?.trim();
+    if (!typed) return undefined;
+
+    const problem = staffNumberProblem(typed);
+    if (problem) throw new BadRequestException(problem);
+    // Typing the number it already has is not a change, and not a clash.
+    if (current && sameStaffNumber(typed, current)) return undefined;
+    await this.assertStaffNumberFree(typed, exceptId);
+    return typed;
+  }
+
+  private async assertStaffNumberFree(staffNumber: string, exceptId?: string) {
+    const holder = await this.employeeModel
+      .findOne({
+        staffNumber,
+        ...(exceptId ? { _id: { $ne: exceptId } } : {}),
+      })
+      .collation({ locale: 'en', strength: 2 })
+      .select('firstName lastName staffNumber')
+      .lean()
+      .exec();
+
+    if (holder) {
+      throw new ConflictException(
+        `${holder.staffNumber} already belongs to ${fullName(holder)}`,
+      );
+    }
+  }
+}
+
+/** Whether Mongo refused the write because of one field's unique index. */
+function duplicateOn(error: unknown, field: string) {
+  if (typeof error !== 'object' || error === null) return false;
+  const write = error as { code?: number; keyPattern?: Record<string, unknown> };
+  return write.code === 11000 && Boolean(write.keyPattern?.[field]);
 }
 
 /** The salary figures a create writes into its audit entry. */

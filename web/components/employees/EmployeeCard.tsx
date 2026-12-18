@@ -36,6 +36,14 @@ export default function EmployeeCard({
         <span className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-sm">
           {employee.department || t('employees.remote')}
         </span>
+        {employee.staffNumber && (
+          <span
+            className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-500 shadow-sm backdrop-blur-sm"
+            dir="ltr"
+          >
+            {employee.staffNumber}
+          </span>
+        )}
         {employee.isDeleted && (
           <span className="rounded bg-red-500/60 px-2.5 py-1 text-xs font-medium text-white">
             {t('employees.badge.deleted')}
