@@ -23,6 +23,13 @@ import type { AttendanceRecord } from '@/types';
 const arabic = createDisplay('ar');
 const english = createDisplay('en');
 
+// A message may read the same in both languages only when it holds no word:
+// holes such as {year}, digits and punctuation. Hole names are English words in
+// themselves, so they are taken out before looking for English words.
+const words = (text: string) => text.replace(/\{\w+\}/g, ' ');
+const looksUntranslated = (english: string, arabic: string) =>
+  english === arabic && /[a-z]{4,}/i.test(words(english));
+
 describe('the dictionaries', () => {
   it('carry the same keys in every language, none of them blank', () => {
     const englishKeys = Object.keys(MESSAGES.en).sort();
@@ -42,12 +49,19 @@ describe('the dictionaries', () => {
     const sharedOnPurpose = new Set(['attendance.exportFilename']);
     const untranslated = Object.keys(MESSAGES.en).filter((key) => {
       if (sharedOnPurpose.has(key)) return false;
-      const english = MESSAGES.en[key as MessageKey];
-      const arabic = MESSAGES.ar[key as MessageKey];
-      return english === arabic && /[a-z]{4,}/i.test(english);
+      return looksUntranslated(
+        MESSAGES.en[key as MessageKey],
+        MESSAGES.ar[key as MessageKey],
+      );
     });
 
     expect(untranslated).toEqual([]);
+  });
+
+  it('reads a hole as a value, not as an English word', () => {
+    expect(looksUntranslated('{year} · {tier}', '{year} · {tier}')).toBe(false);
+    expect(looksUntranslated('Leave balance', 'Leave balance')).toBe(true);
+    expect(looksUntranslated('Leave balance', 'رصيد الإجازات')).toBe(false);
   });
 });
 
