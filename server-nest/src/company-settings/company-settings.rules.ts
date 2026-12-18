@@ -13,6 +13,9 @@ export const MAX_DEPARTMENT_LENGTH = 60;
 export const MAX_LATE_GRACE_MINUTES = 120;
 export const MAX_PAY_DAYS = 31;
 export const MAX_PAYROLL_DAYS_PER_MONTH = 31;
+export const MAX_LEAVE_DAYS = 60;
+export const MAX_SENIOR_YEARS = 50;
+export const MAX_LEAVE_WAITING_MONTHS = 24;
 
 export const DAY_NAMES = [
   'Sunday',
@@ -78,6 +81,12 @@ function isPayDays(value: number) {
   );
 }
 
+function isLeaveDays(value: number) {
+  return (
+    Number.isInteger(value) && value >= 0 && value <= MAX_LEAVE_DAYS
+  );
+}
+
 /** Trims what the admin typed. Call it only after `settingsProblem` passes. */
 export function normalizeSettings(
   input: CompanySettingsValues,
@@ -94,6 +103,13 @@ export function normalizeSettings(
     latenessPolicy: input.latenessPolicy,
     latenessPayDays: roundDays(input.latenessPayDays),
     payrollDaysPerMonth: input.payrollDaysPerMonth,
+    leaveAnnualFirstYear: input.leaveAnnualFirstYear,
+    leaveAnnualStandard: input.leaveAnnualStandard,
+    leaveAnnualSenior: input.leaveAnnualSenior,
+    leaveSeniorAfterYears: input.leaveSeniorAfterYears,
+    leaveAnnualWaitingMonths: input.leaveAnnualWaitingMonths,
+    leaveCasualPerYear: input.leaveCasualPerYear,
+    leaveCasualMaxPerRequest: input.leaveCasualMaxPerRequest,
   };
 }
 
@@ -171,6 +187,45 @@ export function settingsProblem(input: CompanySettingsValues): string | null {
     return `A payroll month must be a whole number of days between 1 and ${MAX_PAYROLL_DAYS_PER_MONTH}`;
   }
 
+  if (!isLeaveDays(input.leaveAnnualFirstYear)) {
+    return `The first-year annual leave must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
+  }
+  if (!isLeaveDays(input.leaveAnnualStandard)) {
+    return `The annual leave must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
+  }
+  if (!isLeaveDays(input.leaveAnnualSenior)) {
+    return `The long-service annual leave must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
+  }
+  if (
+    input.leaveAnnualFirstYear > input.leaveAnnualStandard ||
+    input.leaveAnnualStandard > input.leaveAnnualSenior
+  ) {
+    return 'The annual leave cannot shrink as service grows';
+  }
+  if (
+    !Number.isInteger(input.leaveSeniorAfterYears) ||
+    input.leaveSeniorAfterYears < 1 ||
+    input.leaveSeniorAfterYears > MAX_SENIOR_YEARS
+  ) {
+    return `The long-service threshold must be a whole number of years between 1 and ${MAX_SENIOR_YEARS}`;
+  }
+  if (
+    !Number.isInteger(input.leaveAnnualWaitingMonths) ||
+    input.leaveAnnualWaitingMonths < 0 ||
+    input.leaveAnnualWaitingMonths > MAX_LEAVE_WAITING_MONTHS
+  ) {
+    return `The waiting period must be a whole number of months between 0 and ${MAX_LEAVE_WAITING_MONTHS}`;
+  }
+  if (!isLeaveDays(input.leaveCasualPerYear)) {
+    return `The casual leave allowance must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
+  }
+  if (!isLeaveDays(input.leaveCasualMaxPerRequest)) {
+    return `The casual leave per request must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
+  }
+  if (input.leaveCasualMaxPerRequest > input.leaveCasualPerYear) {
+    return 'One casual request cannot be longer than the whole year\'s allowance';
+  }
+
   return null;
 }
 
@@ -222,5 +277,25 @@ export function withDefaults(
     payrollDaysPerMonth:
       values?.payrollDaysPerMonth ??
       DEFAULT_COMPANY_SETTINGS.payrollDaysPerMonth,
+    leaveAnnualFirstYear:
+      values?.leaveAnnualFirstYear ??
+      DEFAULT_COMPANY_SETTINGS.leaveAnnualFirstYear,
+    leaveAnnualStandard:
+      values?.leaveAnnualStandard ??
+      DEFAULT_COMPANY_SETTINGS.leaveAnnualStandard,
+    leaveAnnualSenior:
+      values?.leaveAnnualSenior ?? DEFAULT_COMPANY_SETTINGS.leaveAnnualSenior,
+    leaveSeniorAfterYears:
+      values?.leaveSeniorAfterYears ??
+      DEFAULT_COMPANY_SETTINGS.leaveSeniorAfterYears,
+    leaveAnnualWaitingMonths:
+      values?.leaveAnnualWaitingMonths ??
+      DEFAULT_COMPANY_SETTINGS.leaveAnnualWaitingMonths,
+    leaveCasualPerYear:
+      values?.leaveCasualPerYear ??
+      DEFAULT_COMPANY_SETTINGS.leaveCasualPerYear,
+    leaveCasualMaxPerRequest:
+      values?.leaveCasualMaxPerRequest ??
+      DEFAULT_COMPANY_SETTINGS.leaveCasualMaxPerRequest,
   };
 }

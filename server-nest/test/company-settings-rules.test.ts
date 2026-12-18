@@ -26,6 +26,72 @@ describe('company settings rules', () => {
     expect(DEFAULT_COMPANY_SETTINGS.departments).toContain('Engineering');
   });
 
+  it('ships the Egyptian leave rules the app was hardcoded to', () => {
+    expect(DEFAULT_COMPANY_SETTINGS).toMatchObject({
+      leaveAnnualFirstYear: 15,
+      leaveAnnualStandard: 21,
+      leaveAnnualSenior: 30,
+      leaveSeniorAfterYears: 10,
+      leaveAnnualWaitingMonths: 6,
+      leaveCasualPerYear: 7,
+      leaveCasualMaxPerRequest: 2,
+    });
+  });
+
+  it('accepts a company with its own leave rules', () => {
+    expect(
+      settingsProblem(
+        draft({
+          leaveAnnualFirstYear: 20,
+          leaveAnnualStandard: 25,
+          leaveAnnualSenior: 35,
+          leaveSeniorAfterYears: 5,
+          leaveAnnualWaitingMonths: 3,
+          leaveCasualPerYear: 10,
+          leaveCasualMaxPerRequest: 3,
+        }),
+      ),
+    ).toBeNull();
+  });
+
+  it('refuses leave numbers that make no sense', () => {
+    expect(settingsProblem(draft({ leaveAnnualFirstYear: 25 }))).toBe(
+      'The annual leave cannot shrink as service grows',
+    );
+    expect(settingsProblem(draft({ leaveAnnualStandard: 5 }))).toBe(
+      'The annual leave cannot shrink as service grows',
+    );
+    expect(settingsProblem(draft({ leaveCasualPerYear: 1 }))).toBe(
+      "One casual request cannot be longer than the whole year's allowance",
+    );
+    expect(settingsProblem(draft({ leaveSeniorAfterYears: 0 }))).toContain(
+      'whole number of years',
+    );
+    expect(settingsProblem(draft({ leaveAnnualWaitingMonths: 30 }))).toContain(
+      'whole number of months',
+    );
+    expect(settingsProblem(draft({ leaveCasualPerYear: 2.5 }))).toContain(
+      'whole number of days',
+    );
+  });
+
+  it('reports a changed leave rule in the audit log', () => {
+    const changes = settingsChanges(
+      draft(),
+      draft({ leaveCasualPerYear: 10, leaveAnnualWaitingMonths: 3 }),
+    );
+
+    expect(changes.map((change) => change.field)).toEqual([
+      'leaveAnnualWaitingMonths',
+      'leaveCasualPerYear',
+    ]);
+    expect(changes[1]).toEqual({
+      field: 'leaveCasualPerYear',
+      from: 7,
+      to: 10,
+    });
+  });
+
   it('puts the late threshold at the workday start plus the grace', () => {
     expect(lateAfterMinutes(draft())).toBe(9 * 60);
     expect(

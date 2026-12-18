@@ -15,7 +15,12 @@ import {
   rangesOverlap,
   workingDaysByYear,
 } from '../src/leave/policy/leave-calendar.js';
-import { EGYPT_LEAVE_POLICY as policy } from '../src/leave/policy/leave-policy.js';
+import { DEFAULT_COMPANY_SETTINGS } from '../src/company-settings/company-settings.defaults.js';
+import { leavePolicyFrom } from '../src/leave/policy/leave-policy.js';
+
+// The shipped settings, which are the numbers the app hardcoded before leave
+// rules became settings. Every expectation below is today's behaviour.
+const policy = leavePolicyFrom(DEFAULT_COMPANY_SETTINGS);
 
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
 const range = (start: string, end: string) => ({
@@ -62,6 +67,67 @@ describe('leave calendar', () => {
   it('counts completed years of service', () => {
     expect(completedYears(day('2016-12-31'), day('2026-12-31'))).toBe(10);
     expect(completedYears(day('2016-12-31'), day('2026-12-30'))).toBe(9);
+  });
+});
+
+describe('the policy a company configures', () => {
+  it('reads its numbers from the settings', () => {
+    const generous = leavePolicyFrom({
+      ...DEFAULT_COMPANY_SETTINGS,
+      weekendDays: [0, 6],
+      leaveAnnualFirstYear: 20,
+      leaveAnnualStandard: 25,
+      leaveAnnualSenior: 35,
+      leaveSeniorAfterYears: 5,
+      leaveAnnualWaitingMonths: 3,
+      leaveCasualPerYear: 10,
+      leaveCasualMaxPerRequest: 3,
+    });
+
+    expect(entitlementFor('first-year', generous)).toBe(20);
+    expect(entitlementFor('standard', generous)).toBe(25);
+    expect(entitlementFor('senior', generous)).toBe(35);
+    expect(generous.weekendDays).toEqual([0, 6]);
+    expect(tierFor(day('2021-06-01'), 2026, generous)).toBe('senior');
+
+    const balance = computeBalance({
+      joinDate: day('2023-02-01'),
+      year: 2026,
+      leaves: [],
+      policy: generous,
+      today: day('2026-11-21'),
+    });
+
+    expect(balance.entitlement).toBe(25);
+    expect(balance.casual.limit).toBe(10);
+  });
+
+  it('makes annual leave available after the configured wait', () => {
+    const quick = leavePolicyFrom({
+      ...DEFAULT_COMPANY_SETTINGS,
+      leaveAnnualWaitingMonths: 3,
+    });
+
+    const problem = findBookingProblem(
+      { type: LeaveType.ANNUAL, ...range('2026-12-06', '2026-12-07') },
+      { joinDate: day('2026-09-01'), existing: [], policy: quick },
+    );
+
+    expect(problem).toBeNull();
+  });
+
+  it('limits one casual request by the configured cap', () => {
+    const relaxed = leavePolicyFrom({
+      ...DEFAULT_COMPANY_SETTINGS,
+      leaveCasualMaxPerRequest: 3,
+    });
+
+    expect(
+      findBookingProblem(
+        { type: LeaveType.CASUAL, ...range('2026-12-06', '2026-12-08') },
+        { joinDate: day('2023-02-01'), existing: [], policy: relaxed },
+      ),
+    ).toBeNull();
   });
 });
 

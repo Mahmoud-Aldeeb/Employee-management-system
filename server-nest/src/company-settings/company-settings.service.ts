@@ -69,6 +69,17 @@ export class CompanySettingsService {
       latenessPayDays: dto.latenessPayDays ?? current.latenessPayDays,
       payrollDaysPerMonth:
         dto.payrollDaysPerMonth ?? current.payrollDaysPerMonth,
+      leaveAnnualFirstYear:
+        dto.leaveAnnualFirstYear ?? current.leaveAnnualFirstYear,
+      leaveAnnualStandard: dto.leaveAnnualStandard ?? current.leaveAnnualStandard,
+      leaveAnnualSenior: dto.leaveAnnualSenior ?? current.leaveAnnualSenior,
+      leaveSeniorAfterYears:
+        dto.leaveSeniorAfterYears ?? current.leaveSeniorAfterYears,
+      leaveAnnualWaitingMonths:
+        dto.leaveAnnualWaitingMonths ?? current.leaveAnnualWaitingMonths,
+      leaveCasualPerYear: dto.leaveCasualPerYear ?? current.leaveCasualPerYear,
+      leaveCasualMaxPerRequest:
+        dto.leaveCasualMaxPerRequest ?? current.leaveCasualMaxPerRequest,
     });
     const problem = settingsProblem(next);
     if (problem) throw new BadRequestException(problem);

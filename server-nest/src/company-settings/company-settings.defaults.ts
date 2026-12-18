@@ -23,6 +23,20 @@ export interface CompanySettingsValues {
   latenessPayDays: number;
   /** The days a monthly salary is divided by to get the daily rate. */
   payrollDaysPerMonth: number;
+  /** Annual leave days in the employee's first year of service. */
+  leaveAnnualFirstYear: number;
+  /** Annual leave days a year once the first year is done. */
+  leaveAnnualStandard: number;
+  /** Annual leave days a year once the long-service threshold is reached. */
+  leaveAnnualSenior: number;
+  /** Years of service after which the long-service entitlement applies. */
+  leaveSeniorAfterYears: number;
+  /** Months of service before annual leave may be taken at all. */
+  leaveAnnualWaitingMonths: number;
+  /** Casual leave days an employee may take in a year. */
+  leaveCasualPerYear: number;
+  /** Casual leave days one request may cover. */
+  leaveCasualMaxPerRequest: number;
 }
 
 export const SETTINGS_FIELDS = [
@@ -37,6 +51,13 @@ export const SETTINGS_FIELDS = [
   'latenessPolicy',
   'latenessPayDays',
   'payrollDaysPerMonth',
+  'leaveAnnualFirstYear',
+  'leaveAnnualStandard',
+  'leaveAnnualSenior',
+  'leaveSeniorAfterYears',
+  'leaveAnnualWaitingMonths',
+  'leaveCasualPerYear',
+  'leaveCasualMaxPerRequest',
 ] as const;
 
 /**
@@ -48,6 +69,11 @@ export const SETTINGS_FIELDS = [
  * existed: nothing is charged for absence or lateness, so a run that changes
  * no setting pays basic salary plus allowances minus the deductions already on
  * the salary record.
+ *
+ * The leave values are the Egyptian statutory ones the app hardcoded before
+ * they became settings: 15 days in the first year, 21 after it, 30 after ten
+ * years, six months of service before annual leave, and 7 casual days a year
+ * with at most 2 in one request.
  */
 export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   companyName: 'My Company',
@@ -61,4 +87,11 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   latenessPolicy: LatenessPolicy.NONE,
   latenessPayDays: 0,
   payrollDaysPerMonth: 30,
+  leaveAnnualFirstYear: 15,
+  leaveAnnualStandard: 21,
+  leaveAnnualSenior: 30,
+  leaveSeniorAfterYears: 10,
+  leaveAnnualWaitingMonths: 6,
+  leaveCasualPerYear: 7,
+  leaveCasualMaxPerRequest: 2,
 };
