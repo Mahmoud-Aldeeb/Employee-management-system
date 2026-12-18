@@ -379,7 +379,7 @@ describe('Payroll', () => {
       firstName: 'Mona',
       lastName: 'Fathy',
       basicSalary: 4500,
-      allowances: 0,
+      allowances: 600,
       deductions: 0,
       joinDate: '2026-11-15',
     });
@@ -389,14 +389,16 @@ describe('Payroll', () => {
     const res = await preview(viewer);
     const line = lineOf(res.body, 'Mona');
 
-    // November 2026: 16 of its 30 days, at 4,500 / 30 = 150 a day.
+    // November 2026: 16 of its 30 days, at 4,500 / 30 = 150 a day, and the
+    // allowance is paid for the same 16 days.
     expect(line).toMatchObject({
       basicSalary: 4500,
       paidBasicSalary: 2400,
       paidDays: 16,
       basisDays: 30,
       prorated: true,
-      netSalary: 2400,
+      earnings: 320,
+      netSalary: 2720,
     });
   });
 });

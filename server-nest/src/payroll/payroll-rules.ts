@@ -14,6 +14,7 @@ import {
   componentTotals,
   resolveComponents,
   roundMoney,
+  type ResolvedSalaryComponent,
   type SalaryComponent,
 } from '../salaries/salary-components.js';
 
@@ -322,11 +323,10 @@ function salaryDeductionLines(
 }
 
 /** The salary's earning lines, in the order the salary lists them. */
-function salaryEarningLines(
-  components: readonly SalaryComponent[],
-  basicSalary: number,
+function earningLinesOf(
+  components: readonly ResolvedSalaryComponent[],
 ): PayslipLine[] {
-  return resolveComponents(basicSalary, components)
+  return components
     .filter((component) => component.kind === SalaryComponentKind.EARNING)
     .map((component) => ({
       label: component.name,
@@ -378,8 +378,6 @@ export function calculatePay(
   rules: PayrollRules,
 ): PayCalculation {
   const basicSalary = roundMoney(input.basicSalary);
-  const components = resolveComponents(basicSalary, input.components);
-  const totals = componentTotals(components);
   const dailyRate = dailyRateOf(basicSalary, rules);
 
   const basisDays = rules.payrollDaysPerMonth;
@@ -388,6 +386,21 @@ export function calculatePay(
   const paidBasicSalary = prorated
     ? roundMoney((basicSalary * paidDays) / basisDays)
     : basicSalary;
+
+  // A partial month pays the same share of the earning lines as of the basic,
+  // so one set of paid days drives the whole payslip.
+  const components = resolveComponents(basicSalary, input.components);
+  const paidComponents = prorated
+    ? components.map((component) =>
+        component.kind === SalaryComponentKind.EARNING
+          ? {
+              ...component,
+              amount: roundMoney((component.amount * paidDays) / basisDays),
+            }
+          : component,
+      )
+    : components;
+  const totals = componentTotals(paidComponents);
   const absenceDeduction = roundMoney(
     input.tally.absentDays * rules.absencePayDays * dailyRate,
   );
@@ -410,7 +423,7 @@ export function calculatePay(
     deductions,
     netSalary: roundMoney(paidBasicSalary + totals.earnings - deductions),
     dailyRate,
-    earningLines: salaryEarningLines(components, basicSalary),
+    earningLines: earningLinesOf(paidComponents),
     deductionLines: linesOf(
       input,
       rules,
