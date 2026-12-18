@@ -299,6 +299,10 @@ export interface Payslip {
   month: number;
   year: number;
   basicSalary: number;
+  /** The basic for the days of the month a partial month pays for. */
+  paidBasicSalary?: number;
+  paidDays?: number | null;
+  basisDays?: number | null;
   allowances: number;
   /** Every deduction, the reasons below included. */
   deductions: number;

@@ -393,6 +393,7 @@ export const ar: Record<MessageKey, string> = {
   'printPayslip.period': 'الفترة',
   'printPayslip.description': 'البيان',
   'printPayslip.amount': 'المبلغ',
+  'printPayslip.partialMonth': '{paid} من {basis} يومًا بأجر {rate} لليوم',
   'printPayslip.basic': 'المرتب الأساسي',
   'printPayslip.allowances': 'البدلات',
   'printPayslip.totalDeductions': 'إجمالي الخصومات',

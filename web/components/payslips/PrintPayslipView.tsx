@@ -53,6 +53,10 @@ export default function PrintPayslipView() {
 
   const earnings = payslip.earningLines ?? [];
   const reasons = payslip.deductionLines ?? [];
+  const paidBasic = payslip.paidBasicSalary ?? payslip.basicSalary;
+  const paidDays = payslip.paidDays ?? 0;
+  const basisDays = payslip.basisDays ?? 0;
+  const partialMonth = paidDays > 0 && basisDays > 0 && paidDays < basisDays;
 
   // The downloaded PDF is written with the standard PDF faces, which cannot
   // draw Arabic. When the slip holds such text it is printed from here instead.
@@ -123,9 +127,20 @@ export default function PrintPayslipView() {
             </thead>
             <tbody>
               <tr className="border-t border-slate-100">
-                <td className="px-4 py-3 text-slate-700">{t('printPayslip.basic')}</td>
+                <td className="px-4 py-3 text-slate-700">
+                  {t('printPayslip.basic')}
+                  {partialMonth ? (
+                    <span className="block text-xs text-slate-400">
+                      {t('printPayslip.partialMonth', {
+                        paid: paidDays,
+                        basis: basisDays,
+                        rate: formatMoney(paidBasic / paidDays, currency),
+                      })}
+                    </span>
+                  ) : null}
+                </td>
                 <td className="px-4 py-3 text-end font-medium text-slate-900">
-                  {formatMoney(payslip.basicSalary, currency)}
+                  {formatMoney(paidBasic, currency)}
                 </td>
               </tr>
               {earnings.length > 0 ? (

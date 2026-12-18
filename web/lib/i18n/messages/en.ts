@@ -420,6 +420,8 @@ export const en = {
   'printPayslip.period': 'Period',
   'printPayslip.description': 'Description',
   'printPayslip.amount': 'Amount',
+  'printPayslip.partialMonth':
+    '{paid} of {basis} days at {rate} a day',
   'printPayslip.basic': 'Basic Salary',
   'printPayslip.allowances': 'Allowances',
   'printPayslip.totalDeductions': 'Total deductions',
