@@ -1021,7 +1021,7 @@ export const en = {
   'password.error.short': 'Use at least 8 characters',
   'myDocuments.title': 'My documents',
   'myDocuments.subtitle':
-    'Contracts and certificates your HR team keeps on file',
+    'Contracts and certificates on your record. You can add your own, and remove what you added.',
   'company.title': 'Company settings',
   'company.subtitle':
     'The workday, weekend days, departments and currency the rest of the app follows: late and absence checks, leave day counting, every amount and the employee form.',

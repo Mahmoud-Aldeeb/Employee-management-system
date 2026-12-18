@@ -6,7 +6,8 @@ import type { DocumentType, EmployeeDocument } from "@/types";
 export const DOCUMENTS_KEY = ["documents"] as const;
 
 export interface UploadDocumentInput {
-  employeeId: string;
+  /** Omitted when an employee attaches a file to their own record. */
+  employeeId?: string;
   file: File;
   type: DocumentType;
   title?: string;
@@ -43,7 +44,10 @@ export function useUploadDocument() {
       form.append("type", type);
       if (title) form.append("title", title);
 
-      await api.post(`/employees/${employeeId}/documents`, form);
+      const path = employeeId
+        ? `/employees/${employeeId}/documents`
+        : "/documents/mine";
+      await api.post(path, form);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY }),
   });
@@ -57,10 +61,13 @@ export function useDeleteDocument() {
       employeeId,
       documentId,
     }: {
-      employeeId: string;
+      employeeId?: string;
       documentId: string;
     }) => {
-      await api.delete(`/employees/${employeeId}/documents/${documentId}`);
+      const path = employeeId
+        ? `/employees/${employeeId}/documents/${documentId}`
+        : `/documents/mine/${documentId}`;
+      await api.delete(path);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: DOCUMENTS_KEY }),
   });

@@ -685,6 +685,8 @@ export interface EmployeeDocument {
   sizeBytes: number;
   createdAt: string;
   downloadUrl: string;
+  /** True when the signed-in account uploaded this file itself. */
+  uploadedByMe?: boolean;
 }
 
 
