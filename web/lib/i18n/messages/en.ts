@@ -1035,11 +1035,32 @@ export const en = {
   'company.weekend': 'Weekend days',
   'company.weekendHint':
     'Nobody is expected to work on these days, and leave does not count them.',
+  'company.group.leave': 'Leave',
+  'company.leaveFirstYear': 'First-year annual leave (days)',
+  'company.leaveStandard': 'Annual leave after the first year (days)',
+  'company.leaveSenior': 'Annual leave after long service (days)',
+  'company.leaveSeniorAfter': 'Long service after (years)',
+  'company.leaveWaiting': 'Wait before annual leave (months)',
+  'company.leaveCasualPerYear': 'Casual leave a year (days)',
+  'company.leaveCasualPerRequest': 'Casual leave per request (days)',
+  'company.leaveHint':
+    'The Egyptian statutory numbers are the defaults: 15 days in the first year, 21 after it, 30 after ten years, six months of service before annual leave, and 7 casual days a year with at most 2 in one request.',
+  'company.error.leaveDays': 'Use a whole number of days between 0 and 60',
+  'company.error.seniorYears': 'Use a whole number of years between 1 and 50',
+  'company.error.waitingMonths': 'Use a whole number of months between 0 and 24',
+  'company.problem.leaveOrder': 'The annual leave cannot shrink as service grows',
+  'company.problem.casualPerRequest':
+    "One casual request cannot be longer than the whole year's allowance",
   'company.group.company': 'Company',
   'company.group.workday': 'Workday',
   'company.group.weekend': 'Weekend',
   'company.group.payroll': 'Payroll',
   'company.payroll': 'Payroll',
+  'company.payrollBasis': 'How a payroll month is counted',
+  'company.payrollBasis.fixed': 'A fixed number of days',
+  'company.payrollBasis.workingDays': 'The days the company works',
+  'company.payrollBasisHint':
+    'A day of pay is the salary divided by the month\'s days. Working days leave out the weekend and the public holidays.',
   'company.payrollDays': 'Payroll days a month',
   'company.payrollDaysHint':
     'A monthly salary is divided by this to get a day of pay.',

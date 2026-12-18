@@ -4,6 +4,7 @@ import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.s
 import { AuditModule } from '../audit/audit.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
 import { Employee, EmployeeSchema } from '../employees/schemas/employee.schema.js';
+import { HolidaysModule } from '../holidays/holidays.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { Payslip, PayslipSchema } from '../payslips/schemas/payslip.schema.js';
 import { SalariesModule } from '../salaries/salaries.module.js';
@@ -19,6 +20,7 @@ import { PayrollService } from './payroll.service.js';
     ]),
     SalariesModule,
     CompanySettingsModule,
+    HolidaysModule,
     AuditModule,
     NotificationsModule,
   ],

@@ -3,6 +3,11 @@ import { lateAfterMinutes, timeToMinutes } from '../company-settings/company-set
 import { AttendanceStatus } from '../common/enums/attendance-status.enum.js';
 import { EmploymentStatus } from '../common/enums/employment-status.enum.js';
 import { LatenessPolicy } from '../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../common/enums/payroll-month-basis.enum.js';
+import {
+  isHolidayDay,
+  type HolidayCalendar,
+} from '../holidays/holidays.rules.js';
 import { cairoMinutesOfDay } from '../common/utils/cairo-time.js';
 import { SalaryComponentKind } from '../common/enums/salary-component-kind.enum.js';
 import {
@@ -27,6 +32,7 @@ export interface PayrollRules {
   currency: string;
   latenessPolicy: LatenessPolicy;
   latenessPayDays: number;
+  /** The days the month's salary is divided by, after the basis is applied. */
   payrollDaysPerMonth: number;
   /** Minutes in a working day, for charging lateness pro rata. */
   workdayMinutes: number;
@@ -132,7 +138,52 @@ export function formatMoney(value: number, currency: string) {
   return `${value < 0 ? '-' : ''}${currency} ${amount}`;
 }
 
-export function rulesFromSettings(settings: CompanySettingsValues): PayrollRules {
+const DAY_MS = 86_400_000;
+
+/** The month a run covers, and the days the company does not work in it. */
+export interface PayrollMonth {
+  period: MonthPeriod;
+  holidays: HolidayCalendar;
+}
+
+/** The days nobody works in the month: neither a weekend nor a holiday. */
+export function workingDaysInMonth(
+  period: MonthPeriod,
+  weekendDays: readonly number[],
+  holidays: HolidayCalendar,
+) {
+  const { start, end } = monthDays(period);
+  let days = 0;
+
+  for (let time = start.getTime(); time <= end.getTime(); time += DAY_MS) {
+    const day = new Date(time);
+    if (weekendDays.includes(day.getUTCDay())) continue;
+    if (isHolidayDay(holidays, day)) continue;
+    days += 1;
+  }
+
+  return days;
+}
+
+/** The divisor the company's basis gives a month. */
+export function payrollDaysFor(
+  settings: CompanySettingsValues,
+  month: PayrollMonth,
+) {
+  if (settings.payrollMonthBasis !== PayrollMonthBasis.WORKING_DAYS) {
+    return settings.payrollDaysPerMonth;
+  }
+  return workingDaysInMonth(
+    month.period,
+    settings.weekendDays,
+    month.holidays,
+  );
+}
+
+export function rulesFromSettings(
+  settings: CompanySettingsValues,
+  month: PayrollMonth,
+): PayrollRules {
   const start = timeToMinutes(settings.workdayStart);
   const end = timeToMinutes(settings.workdayEnd);
 
@@ -141,7 +192,7 @@ export function rulesFromSettings(settings: CompanySettingsValues): PayrollRules
     currency: settings.currency,
     latenessPolicy: settings.latenessPolicy,
     latenessPayDays: settings.latenessPayDays,
-    payrollDaysPerMonth: settings.payrollDaysPerMonth,
+    payrollDaysPerMonth: payrollDaysFor(settings, month),
     workdayMinutes: Math.max(0, end - start),
     lateAfterMinutes: lateAfterMinutes(settings),
   };

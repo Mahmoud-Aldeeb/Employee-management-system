@@ -13,8 +13,12 @@ import {
   Min,
 } from 'class-validator';
 import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../../common/enums/payroll-month-basis.enum.js';
 import {
   CURRENCY_PATTERN,
+  MAX_LEAVE_DAYS,
+  MAX_LEAVE_WAITING_MONTHS,
+  MAX_SENIOR_YEARS,
   MAX_COMPANY_NAME_LENGTH,
   MAX_DEPARTMENT_LENGTH,
   MAX_LATE_GRACE_MINUTES,
@@ -121,10 +125,21 @@ export class UpdateCompanySettingsDto {
   latenessPayDays?: number;
 
   @ApiPropertyOptional({
+    enum: PayrollMonthBasis,
+    example: PayrollMonthBasis.FIXED_DAYS,
+    description:
+      'How a payroll run counts the days of a month: a fixed count or the days the company works',
+  })
+  @IsOptional()
+  @IsEnum(PayrollMonthBasis)
+  payrollMonthBasis?: PayrollMonthBasis;
+
+  @ApiPropertyOptional({
     example: 30,
     minimum: 1,
     maximum: MAX_PAYROLL_DAYS_PER_MONTH,
-    description: 'The days a monthly salary is divided by for the daily rate',
+    description:
+      'The days a monthly salary is divided by, when a month is a fixed count',
   })
   @IsOptional()
   @Type(() => Number)
@@ -132,4 +147,95 @@ export class UpdateCompanySettingsDto {
   @Min(1)
   @Max(MAX_PAYROLL_DAYS_PER_MONTH)
   payrollDaysPerMonth?: number;
+
+  @ApiPropertyOptional({
+    example: 15,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'Annual leave days in the first year of service',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveAnnualFirstYear?: number;
+
+  @ApiPropertyOptional({
+    example: 21,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'Annual leave days a year after the first year',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveAnnualStandard?: number;
+
+  @ApiPropertyOptional({
+    example: 30,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'Annual leave days a year after the long-service threshold',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveAnnualSenior?: number;
+
+  @ApiPropertyOptional({
+    example: 10,
+    minimum: 1,
+    maximum: MAX_SENIOR_YEARS,
+    description: 'Years of service before the long-service entitlement applies',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_SENIOR_YEARS)
+  leaveSeniorAfterYears?: number;
+
+  @ApiPropertyOptional({
+    example: 6,
+    minimum: 0,
+    maximum: MAX_LEAVE_WAITING_MONTHS,
+    description: 'Months of service before annual leave may be taken',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_WAITING_MONTHS)
+  leaveAnnualWaitingMonths?: number;
+
+  @ApiPropertyOptional({
+    example: 7,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'Casual leave days an employee may take in a year',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveCasualPerYear?: number;
+
+  @ApiPropertyOptional({
+    example: 2,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'Casual leave days one request may cover',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveCasualMaxPerRequest?: number;
 }

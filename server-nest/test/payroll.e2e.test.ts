@@ -214,9 +214,34 @@ describe('Payroll', () => {
     expect(saraLine.netSalary).toBe(5843.75);
   });
 
+  it('prices a month by the days the company works when that is the basis', async () => {
+    await saveSettings({
+      absencePayDays: 1,
+      latenessPolicy: LatenessPolicy.NONE,
+      latenessPayDays: 0,
+      payrollMonthBasis: 'WORKING_DAYS',
+    });
+
+    const res = await preview(viewer);
+
+    // November 2026: 30 days, four Fridays and Saturdays off, no holidays.
+    expect(res.body.rules.payrollDaysPerMonth).toBe(22);
+    // $6,000 over 22 days is $272.73 a day, so two absent days cost $545.45.
+    expect(lineOf(res.body, 'Sara').absenceDeduction).toBe(545.45);
+
+    await saveSettings({ payrollMonthBasis: 'FIXED_DAYS' });
+
+    const fixed = await preview(viewer);
+    expect(fixed.body.rules.payrollDaysPerMonth).toBe(30);
+    expect(lineOf(fixed.body, 'Sara').absenceDeduction).toBe(400);
+  });
+
   it('refuses a payroll figure it cannot stand behind', async () => {
     expect((await saveSettings({ latenessPolicy: 'SOMETIMES' })).status).toBe(400);
     expect((await saveSettings({ payrollDaysPerMonth: 0 })).status).toBe(400);
+    expect((await saveSettings({ payrollMonthBasis: 'SOMETIMES' })).status).toBe(
+      400,
+    );
     expect((await saveSettings({ absencePayDays: -1 })).status).toBe(400);
   });
 

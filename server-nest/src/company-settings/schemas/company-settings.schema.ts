@@ -1,6 +1,12 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../../common/enums/payroll-month-basis.enum.js';
+import {
+  MAX_LEAVE_DAYS,
+  MAX_LEAVE_WAITING_MONTHS,
+  MAX_SENIOR_YEARS,
+} from '../company-settings.rules.js';
 import { DEFAULT_COMPANY_SETTINGS } from '../company-settings.defaults.js';
 
 export type CompanySettingsDocument = HydratedDocument<CompanySettings>;
@@ -61,8 +67,79 @@ export class CompanySettings {
   @Prop({ type: Number, required: true, min: 0, max: 31, default: 0 })
   latenessPayDays!: number;
 
+  @Prop({
+    type: String,
+    enum: Object.values(PayrollMonthBasis),
+    required: true,
+    default: DEFAULT_COMPANY_SETTINGS.payrollMonthBasis,
+  })
+  payrollMonthBasis!: PayrollMonthBasis;
+
   @Prop({ type: Number, required: true, min: 1, max: 31, default: 30 })
   payrollDaysPerMonth!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveAnnualFirstYear,
+  })
+  leaveAnnualFirstYear!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveAnnualStandard,
+  })
+  leaveAnnualStandard!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveAnnualSenior,
+  })
+  leaveAnnualSenior!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 1,
+    max: MAX_SENIOR_YEARS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveSeniorAfterYears,
+  })
+  leaveSeniorAfterYears!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_WAITING_MONTHS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveAnnualWaitingMonths,
+  })
+  leaveAnnualWaitingMonths!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveCasualPerYear,
+  })
+  leaveCasualPerYear!: number;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveCasualMaxPerRequest,
+  })
+  leaveCasualMaxPerRequest!: number;
 
   createdAt!: Date;
   updatedAt!: Date;

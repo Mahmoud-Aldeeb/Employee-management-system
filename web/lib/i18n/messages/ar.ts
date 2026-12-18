@@ -993,11 +993,32 @@ export const ar: Record<MessageKey, string> = {
   'company.weekend': 'أيام العطلة الأسبوعية',
   'company.weekendHint':
     'لا يُتوقع من أحد العمل في هذه الأيام، ولا تُحسب في الإجازة.',
+  'company.group.leave': 'الإجازات',
+  'company.leaveFirstYear': 'إجازة السنة الأولى (أيام)',
+  'company.leaveStandard': 'الإجازة السنوية بعد السنة الأولى (أيام)',
+  'company.leaveSenior': 'الإجازة السنوية بعد الخدمة الطويلة (أيام)',
+  'company.leaveSeniorAfter': 'الخدمة الطويلة بعد (سنوات)',
+  'company.leaveWaiting': 'الانتظار قبل الإجازة السنوية (شهور)',
+  'company.leaveCasualPerYear': 'الإجازة العارضة في السنة (أيام)',
+  'company.leaveCasualPerRequest': 'الإجازة العارضة في الطلب الواحد (أيام)',
+  'company.leaveHint':
+    'الأرقام المصرية القانونية هي الافتراضية: 15 يومًا في السنة الأولى، و21 بعدها، و30 بعد عشر سنوات، وستة أشهر خدمة قبل الإجازة السنوية، و7 أيام عارضة في السنة بحد أقصى يومين في الطلب الواحد.',
+  'company.error.leaveDays': 'استخدم عدد أيام صحيحًا بين 0 و60',
+  'company.error.seniorYears': 'استخدم عدد سنوات صحيحًا بين 1 و50',
+  'company.error.waitingMonths': 'استخدم عدد شهور صحيحًا بين 0 و24',
+  'company.problem.leaveOrder': 'الإجازة السنوية لا تقل كلما زادت الخدمة',
+  'company.problem.casualPerRequest':
+    'الطلب الواحد للعارضة لا يزيد عن رصيد السنة كلها',
   'company.group.company': 'بيانات الشركة',
   'company.group.workday': 'يوم العمل',
   'company.group.weekend': 'العطلة الأسبوعية',
   'company.group.payroll': 'المرتبات',
   'company.payroll': 'المرتبات',
+  'company.payrollBasis': 'طريقة حساب أيام شهر المرتب',
+  'company.payrollBasis.fixed': 'عدد أيام ثابت',
+  'company.payrollBasis.workingDays': 'أيام العمل الفعلية',
+  'company.payrollBasisHint':
+    'أجر اليوم هو المرتب مقسومًا على أيام الشهر. أيام العمل الفعلية تستبعد العطلة الأسبوعية والإجازات الرسمية.',
   'company.payrollDays': 'أيام العمل في الشهر للمرتب',
   'company.payrollDaysHint':
     'يُقسم المرتب الشهري على هذا الرقم للحصول على أجر يوم.',

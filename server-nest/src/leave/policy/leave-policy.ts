@@ -1,8 +1,14 @@
+import type { CompanySettingsValues } from '../../company-settings/company-settings.defaults.js';
+import { DEFAULT_COMPANY_SETTINGS } from '../../company-settings/company-settings.defaults.js';
 import {
   NO_HOLIDAYS,
   type HolidayCalendar,
 } from '../../holidays/holidays.rules.js';
 
+/**
+ * The leave rules the app works by: the company's own entitlement numbers, its
+ * weekend days and its public holidays.
+ */
 export interface LeavePolicy {
   annualFirstYear: number;
   annualStandard: number;
@@ -16,26 +22,41 @@ export interface LeavePolicy {
   holidays: HolidayCalendar;
 }
 
-export const EGYPT_LEAVE_POLICY: LeavePolicy = {
-  annualFirstYear: 15,
-  annualStandard: 21,
-  annualSenior: 30,
-  seniorAfterYears: 10,
-  annualWaitingMonths: 6,
-  casualPerYear: 7,
-  casualMaxPerRequest: 2,
-  weekendDays: [5, 6],
-  holidays: NO_HOLIDAYS,
-};
+/** The settings a policy is built from. */
+export type LeaveRules = Pick<
+  CompanySettingsValues,
+  | 'weekendDays'
+  | 'leaveAnnualFirstYear'
+  | 'leaveAnnualStandard'
+  | 'leaveAnnualSenior'
+  | 'leaveSeniorAfterYears'
+  | 'leaveAnnualWaitingMonths'
+  | 'leaveCasualPerYear'
+  | 'leaveCasualMaxPerRequest'
+>;
 
-/** The statutory policy with the company's own weekend days and holidays. */
+/** The company's leave rules, with its weekend days and holidays. */
 export function leavePolicyFrom(
-  company: { weekendDays: readonly number[] },
+  company: LeaveRules,
   holidays: HolidayCalendar = NO_HOLIDAYS,
 ): LeavePolicy {
   return {
-    ...EGYPT_LEAVE_POLICY,
+    annualFirstYear: company.leaveAnnualFirstYear,
+    annualStandard: company.leaveAnnualStandard,
+    annualSenior: company.leaveAnnualSenior,
+    seniorAfterYears: company.leaveSeniorAfterYears,
+    annualWaitingMonths: company.leaveAnnualWaitingMonths,
+    casualPerYear: company.leaveCasualPerYear,
+    casualMaxPerRequest: company.leaveCasualMaxPerRequest,
     weekendDays: [...company.weekendDays],
     holidays,
   };
 }
+
+/**
+ * The policy an install has before anyone edits it: the Egyptian statutory
+ * numbers, which are also the shipped settings defaults.
+ */
+export const EGYPT_LEAVE_POLICY: LeavePolicy = leavePolicyFrom(
+  DEFAULT_COMPANY_SETTINGS,
+);

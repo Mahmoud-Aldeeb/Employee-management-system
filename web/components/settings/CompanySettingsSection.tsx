@@ -26,6 +26,14 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** One week of days, so the checkboxes carry the language's own day names. */
 const WEEK = Array.from({ length: 7 }, (_, index) => new Date(2024, 0, 7 + index));
 
+/** A leave allowance in whole days, the same range the server accepts. */
+const leaveDays = (t: Translator) =>
+  z
+    .number({ error: t('company.error.leaveDays') })
+    .int(t('company.error.leaveDays'))
+    .min(0, t('company.error.leaveDays'))
+    .max(60, t('company.error.leaveDays'));
+
 const schemaFor = (t: Translator) =>
   z.object({
     companyName: z
@@ -55,6 +63,7 @@ const schemaFor = (t: Translator) =>
       .number({ error: t('company.error.lateDays') })
       .min(0, t('company.error.notNegative'))
       .max(31, t('company.error.max31')),
+    payrollMonthBasis: z.enum(['FIXED_DAYS', 'WORKING_DAYS']),
     payrollDaysPerMonth: z
       .number({ error: t('company.error.payrollDays') })
       .int(t('company.error.wholeDays'))
@@ -69,6 +78,21 @@ const schemaFor = (t: Translator) =>
           .max(60, t('company.error.departmentLong')),
       }),
     ),
+    leaveAnnualFirstYear: leaveDays(t),
+    leaveAnnualStandard: leaveDays(t),
+    leaveAnnualSenior: leaveDays(t),
+    leaveSeniorAfterYears: z
+      .number({ error: t('company.error.seniorYears') })
+      .int(t('company.error.seniorYears'))
+      .min(1, t('company.error.seniorYears'))
+      .max(50, t('company.error.seniorYears')),
+    leaveAnnualWaitingMonths: z
+      .number({ error: t('company.error.waitingMonths') })
+      .int(t('company.error.waitingMonths'))
+      .min(0, t('company.error.waitingMonths'))
+      .max(24, t('company.error.waitingMonths')),
+    leaveCasualPerYear: leaveDays(t),
+    leaveCasualMaxPerRequest: leaveDays(t),
   });
 
 type FormValues = z.infer<ReturnType<typeof schemaFor>>;
@@ -85,7 +109,15 @@ function toValues(settings: CompanySettings): FormValues {
     absencePayDays: settings.absencePayDays,
     latenessPolicy: settings.latenessPolicy,
     latenessPayDays: settings.latenessPayDays,
+    payrollMonthBasis: settings.payrollMonthBasis,
     payrollDaysPerMonth: settings.payrollDaysPerMonth,
+    leaveAnnualFirstYear: settings.leaveAnnualFirstYear,
+    leaveAnnualStandard: settings.leaveAnnualStandard,
+    leaveAnnualSenior: settings.leaveAnnualSenior,
+    leaveSeniorAfterYears: settings.leaveSeniorAfterYears,
+    leaveAnnualWaitingMonths: settings.leaveAnnualWaitingMonths,
+    leaveCasualPerYear: settings.leaveCasualPerYear,
+    leaveCasualMaxPerRequest: settings.leaveCasualMaxPerRequest,
   };
 }
 
@@ -98,7 +130,18 @@ function crossProblem(values: FormValues): MessageKey | null {
   const names = values.departments.map((department) =>
     department.name.trim().toLowerCase(),
   );
-  return new Set(names).size !== names.length ? 'company.problem.duplicate' : null;
+  if (new Set(names).size !== names.length) return 'company.problem.duplicate';
+
+  if (
+    values.leaveAnnualFirstYear > values.leaveAnnualStandard ||
+    values.leaveAnnualStandard > values.leaveAnnualSenior
+  ) {
+    return 'company.problem.leaveOrder';
+  }
+  if (values.leaveCasualMaxPerRequest > values.leaveCasualPerYear) {
+    return 'company.problem.casualPerRequest';
+  }
+  return null;
 }
 
 export default function CompanySettingsSection() {
@@ -128,7 +171,15 @@ export default function CompanySettingsSection() {
       absencePayDays: 0,
       latenessPolicy: 'NONE',
       latenessPayDays: 0,
+      payrollMonthBasis: 'FIXED_DAYS',
       payrollDaysPerMonth: 30,
+      leaveAnnualFirstYear: 15,
+      leaveAnnualStandard: 21,
+      leaveAnnualSenior: 30,
+      leaveSeniorAfterYears: 10,
+      leaveAnnualWaitingMonths: 6,
+      leaveCasualPerYear: 7,
+      leaveCasualMaxPerRequest: 2,
     },
   });
   const { fields, append, remove } = useFieldArray({
@@ -137,6 +188,7 @@ export default function CompanySettingsSection() {
   });
   const weekendDays = useWatch({ control, name: 'weekendDays' }) ?? [];
   const latenessPolicy = useWatch({ control, name: 'latenessPolicy' });
+  const payrollMonthBasis = useWatch({ control, name: 'payrollMonthBasis' });
 
   useEffect(() => {
     if (data) reset(toValues(data));
@@ -181,7 +233,15 @@ export default function CompanySettingsSection() {
         absencePayDays: values.absencePayDays,
         latenessPolicy: values.latenessPolicy,
         latenessPayDays: values.latenessPayDays,
+        payrollMonthBasis: values.payrollMonthBasis,
         payrollDaysPerMonth: values.payrollDaysPerMonth,
+        leaveAnnualFirstYear: values.leaveAnnualFirstYear,
+        leaveAnnualStandard: values.leaveAnnualStandard,
+        leaveAnnualSenior: values.leaveAnnualSenior,
+        leaveSeniorAfterYears: values.leaveSeniorAfterYears,
+        leaveAnnualWaitingMonths: values.leaveAnnualWaitingMonths,
+        leaveCasualPerYear: values.leaveCasualPerYear,
+        leaveCasualMaxPerRequest: values.leaveCasualMaxPerRequest,
       });
       toast.success(t('company.saved'));
     } catch (submitError) {
@@ -299,21 +359,42 @@ export default function CompanySettingsSection() {
           <SettingsGroup title={t('company.group.payroll')}>
             <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
               <Field
-                label={t('company.payrollDays')}
-                htmlFor="payrollDaysPerMonth"
-                error={errors.payrollDaysPerMonth?.message}
+                label={t('company.payrollBasis')}
+                htmlFor="payrollMonthBasis"
+                error={errors.payrollMonthBasis?.message}
               >
-                <input
-                  id="payrollDaysPerMonth"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={31}
-                  step={1}
-                  {...register('payrollDaysPerMonth', { valueAsNumber: true })}
-                />
+                <select id="payrollMonthBasis" {...register('payrollMonthBasis')}>
+                  <option value="FIXED_DAYS">{t('company.payrollBasis.fixed')}</option>
+                  <option value="WORKING_DAYS">
+                    {t('company.payrollBasis.workingDays')}
+                  </option>
+                </select>
               </Field>
-              <p className="self-end text-xs text-slate-500">{t('company.payrollDaysHint')}</p>
+              <p className="self-end text-xs text-slate-500">
+                {t('company.payrollBasisHint')}
+              </p>
+              {payrollMonthBasis === 'FIXED_DAYS' ? (
+                <>
+                  <Field
+                    label={t('company.payrollDays')}
+                    htmlFor="payrollDaysPerMonth"
+                    error={errors.payrollDaysPerMonth?.message}
+                  >
+                    <input
+                      id="payrollDaysPerMonth"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={31}
+                      step={1}
+                      {...register('payrollDaysPerMonth', { valueAsNumber: true })}
+                    />
+                  </Field>
+                  <p className="self-end text-xs text-slate-500">
+                    {t('company.payrollDaysHint')}
+                  </p>
+                </>
+              ) : null}
               <Field
                 label={t('company.absencePayDays')}
                 htmlFor="absencePayDays"
@@ -364,6 +445,117 @@ export default function CompanySettingsSection() {
                   {t('company.latenessHint')}
                 </p>
               )}
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup title={t('company.group.leave')}>
+            <p className="mb-4 text-xs text-slate-500">{t('company.leaveHint')}</p>
+            <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
+              <Field
+                label={t('company.leaveFirstYear')}
+                htmlFor="leaveAnnualFirstYear"
+                error={errors.leaveAnnualFirstYear?.message}
+              >
+                <input
+                  id="leaveAnnualFirstYear"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveAnnualFirstYear', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveStandard')}
+                htmlFor="leaveAnnualStandard"
+                error={errors.leaveAnnualStandard?.message}
+              >
+                <input
+                  id="leaveAnnualStandard"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveAnnualStandard', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveSenior')}
+                htmlFor="leaveAnnualSenior"
+                error={errors.leaveAnnualSenior?.message}
+              >
+                <input
+                  id="leaveAnnualSenior"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveAnnualSenior', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveSeniorAfter')}
+                htmlFor="leaveSeniorAfterYears"
+                error={errors.leaveSeniorAfterYears?.message}
+              >
+                <input
+                  id="leaveSeniorAfterYears"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={50}
+                  step={1}
+                  {...register('leaveSeniorAfterYears', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveWaiting')}
+                htmlFor="leaveAnnualWaitingMonths"
+                error={errors.leaveAnnualWaitingMonths?.message}
+              >
+                <input
+                  id="leaveAnnualWaitingMonths"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={24}
+                  step={1}
+                  {...register('leaveAnnualWaitingMonths', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveCasualPerYear')}
+                htmlFor="leaveCasualPerYear"
+                error={errors.leaveCasualPerYear?.message}
+              >
+                <input
+                  id="leaveCasualPerYear"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveCasualPerYear', { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                label={t('company.leaveCasualPerRequest')}
+                htmlFor="leaveCasualMaxPerRequest"
+                error={errors.leaveCasualMaxPerRequest?.message}
+              >
+                <input
+                  id="leaveCasualMaxPerRequest"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveCasualMaxPerRequest', { valueAsNumber: true })}
+                />
+              </Field>
             </div>
           </SettingsGroup>
 
