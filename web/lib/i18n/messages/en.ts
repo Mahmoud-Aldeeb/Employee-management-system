@@ -831,6 +831,7 @@ export const en = {
   'analytics.leaveTypes.description': 'Sick, Casual, and Annual leave counts',
   'analytics.empty': 'No data yet',
   'analytics.emptyLeave': 'No leave data yet',
+  'analytics.week': 'Wk {week}',
   'analytics.series.present': 'Present',
   'analytics.series.late': 'Late Arrivals',
   'analytics.series.hours': 'Avg Hours',

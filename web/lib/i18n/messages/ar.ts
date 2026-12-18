@@ -793,6 +793,7 @@ export const ar: Record<MessageKey, string> = {
     'أعداد الإجازات المرضية والعارضة والسنوية',
   'analytics.empty': 'لا بيانات بعد',
   'analytics.emptyLeave': 'لا بيانات إجازة بعد',
+  'analytics.week': 'أسبوع {week}',
   'analytics.series.present': 'حاضر',
   'analytics.series.late': 'متأخرون',
   'analytics.series.hours': 'متوسط الساعات',

@@ -126,12 +126,16 @@ export function LeaveStatusChart({ stats }: { stats: AnalyticsData['leaveStats']
 
 export function WeeklyHoursChart({ data }: { data: AnalyticsData['weeklyHours'] }) {
   const { t } = useDisplay();
+  const chartData = data.map((row) => ({
+    ...row,
+    label: t('analytics.week', { week: row.week.replace(/^Wk\s*/, '') }),
+  }));
 
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={data} barSize={32} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+      <BarChart data={chartData} barSize={32} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-        <XAxis dataKey="week" tick={tick} axisLine={false} tickLine={false} />
+        <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
         <YAxis tick={tick} axisLine={false} tickLine={false} width={32} domain={[0, 'auto']} />
         <Tooltip {...tooltipStyle} cursor={{ fill: '#f8fafc' }} />
         <Bar
