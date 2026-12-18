@@ -19,6 +19,7 @@ import { formatWeekday } from '@/lib/i18n/format';
 import type { MessageKey } from '@/lib/i18n/messages';
 import type { Translator } from '@/lib/i18n/translate';
 import type { CompanySettings } from '@/types';
+import SettingsGroup from './SettingsGroup';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -207,71 +208,75 @@ export default function CompanySettingsSection() {
         <Loading fullScreen={false} />
       ) : (
         <form onSubmit={onSubmit} noValidate className="space-y-5">
-          <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
-            <Field
-              label={t('company.name')}
-              htmlFor="companyName"
-              error={errors.companyName?.message}
-              className="sm:col-span-2"
-            >
-              <input id="companyName" type="text" {...register('companyName')} />
-            </Field>
-            <Field
-              label={t('company.currency')}
-              htmlFor="currency"
-              error={errors.currency?.message}
-            >
-              <input
-                id="currency"
-                type="text"
-                list="currency-codes"
-                maxLength={3}
-                className="uppercase"
-                {...register('currency')}
-              />
-              <datalist id="currency-codes">
-                {CURRENCIES.map((code) => (
-                  <option key={code} value={code} />
-                ))}
-              </datalist>
-            </Field>
-            <p className="self-end text-xs text-slate-500">{t('company.currencyHint')}</p>
-            <Field
-              label={t('company.workdayStart')}
-              htmlFor="workdayStart"
-              error={errors.workdayStart?.message}
-            >
-              <input id="workdayStart" type="time" {...register('workdayStart')} />
-            </Field>
-            <Field
-              label={t('company.workdayEnd')}
-              htmlFor="workdayEnd"
-              error={errors.workdayEnd?.message}
-            >
-              <input id="workdayEnd" type="time" {...register('workdayEnd')} />
-            </Field>
-            <Field
-              label={t('company.lateGrace')}
-              htmlFor="lateGraceMinutes"
-              error={errors.lateGraceMinutes?.message}
-            >
-              <input
-                id="lateGraceMinutes"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={120}
-                step={1}
-                {...register('lateGraceMinutes', { valueAsNumber: true })}
-              />
-            </Field>
-            <p className="self-end text-xs text-slate-500">{t('company.lateGraceHint')}</p>
-          </div>
+          <SettingsGroup title={t('company.group.company')}>
+            <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
+              <Field
+                label={t('company.name')}
+                htmlFor="companyName"
+                error={errors.companyName?.message}
+                className="sm:col-span-2"
+              >
+                <input id="companyName" type="text" {...register('companyName')} />
+              </Field>
+              <Field
+                label={t('company.currency')}
+                htmlFor="currency"
+                error={errors.currency?.message}
+              >
+                <input
+                  id="currency"
+                  type="text"
+                  list="currency-codes"
+                  maxLength={3}
+                  className="uppercase"
+                  {...register('currency')}
+                />
+                <datalist id="currency-codes">
+                  {CURRENCIES.map((code) => (
+                    <option key={code} value={code} />
+                  ))}
+                </datalist>
+              </Field>
+              <p className="self-end text-xs text-slate-500">{t('company.currencyHint')}</p>
+            </div>
+          </SettingsGroup>
 
-          <fieldset>
-            <legend className="mb-2 block text-sm text-slate-700">
-              {t('company.weekend')}
-            </legend>
+          <SettingsGroup title={t('company.group.workday')}>
+            <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
+              <Field
+                label={t('company.workdayStart')}
+                htmlFor="workdayStart"
+                error={errors.workdayStart?.message}
+              >
+                <input id="workdayStart" type="time" {...register('workdayStart')} />
+              </Field>
+              <Field
+                label={t('company.workdayEnd')}
+                htmlFor="workdayEnd"
+                error={errors.workdayEnd?.message}
+              >
+                <input id="workdayEnd" type="time" {...register('workdayEnd')} />
+              </Field>
+              <Field
+                label={t('company.lateGrace')}
+                htmlFor="lateGraceMinutes"
+                error={errors.lateGraceMinutes?.message}
+              >
+                <input
+                  id="lateGraceMinutes"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={120}
+                  step={1}
+                  {...register('lateGraceMinutes', { valueAsNumber: true })}
+                />
+              </Field>
+              <p className="self-end text-xs text-slate-500">{t('company.lateGraceHint')}</p>
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup title={t('company.group.weekend')}>
             <div className="flex flex-wrap gap-2">
               {WEEK.map((date) => (
                 <label
@@ -288,13 +293,10 @@ export default function CompanySettingsSection() {
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">{t('company.weekendHint')}</p>
-          </fieldset>
+            <p className="mt-2 text-xs text-slate-500">{t('company.weekendHint')}</p>
+          </SettingsGroup>
 
-          <fieldset className="border-t border-slate-100 pt-5">
-            <legend className="mb-2 block text-sm text-slate-700">
-              {t('company.payroll')}
-            </legend>
+          <SettingsGroup title={t('company.group.payroll')}>
             <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
               <Field
                 label={t('company.payrollDays')}
@@ -363,12 +365,9 @@ export default function CompanySettingsSection() {
                 </p>
               )}
             </div>
-          </fieldset>
+          </SettingsGroup>
 
-          <fieldset>
-            <legend className="mb-2 block text-sm text-slate-700">
-              {t('company.departments')}
-            </legend>
+          <SettingsGroup title={t('company.departments')}>
             <ul className="space-y-2">
               {fields.map((field, index) => (
                 <li key={field.id} className="flex items-center gap-2">
@@ -399,7 +398,7 @@ export default function CompanySettingsSection() {
             >
               <PlusIcon className="size-4" /> {t('company.addDepartment')}
             </button>
-          </fieldset>
+          </SettingsGroup>
 
           {problem && (
             <p role="alert" className="text-sm text-rose-600">
@@ -407,11 +406,11 @@ export default function CompanySettingsSection() {
             </p>
           )}
 
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end border-t border-slate-100 pt-5">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="btn-primary flex items-center justify-center disabled:opacity-50"
+              className="btn-primary flex w-full items-center justify-center disabled:opacity-50 sm:w-auto"
             >
               {isSubmitting && <Loader2Icon className="me-2 size-4 animate-spin" />}
               {t('company.save')}

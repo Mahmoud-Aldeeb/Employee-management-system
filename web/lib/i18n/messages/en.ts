@@ -1035,6 +1035,10 @@ export const en = {
   'company.weekend': 'Weekend days',
   'company.weekendHint':
     'Nobody is expected to work on these days, and leave does not count them.',
+  'company.group.company': 'Company',
+  'company.group.workday': 'Workday',
+  'company.group.weekend': 'Weekend',
+  'company.group.payroll': 'Payroll',
   'company.payroll': 'Payroll',
   'company.payrollDays': 'Payroll days a month',
   'company.payrollDaysHint':

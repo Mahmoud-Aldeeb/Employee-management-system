@@ -21,13 +21,23 @@ describe('SettingsView', () => {
     expect(await screen.findByRole('heading', { name: 'Work locations' })).toBeInTheDocument();
   });
 
-  it('opens on the profile and keeps one section in view at a time', async () => {
+  it('opens on one section at a time, and on the first one the account has', async () => {
     server.use(signedIn(admin), profile(person));
     renderWithClient(<SettingsView />);
 
-    expect(await screen.findByRole('heading', { name: 'Public Profile' })).toBeInTheDocument();
+    // An admin account has no employee record, so it has no public profile.
+    expect(await screen.findByLabelText('Current Password')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Public Profile' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Company settings' })).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument();
+  });
+
+  it('opens an employee on their public profile', async () => {
+    server.use(signedIn(employee), profile({ ...person, _id: 'e1' }));
+    renderWithClient(<SettingsView />);
+
+    expect(await screen.findByRole('heading', { name: 'Public Profile' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument();
   });
 
   it('keeps the work locations away from employees', async () => {

@@ -49,7 +49,10 @@ export default function SettingsNav({ sections, active, onSelect }: SettingsNavP
   const groups = ['mine', 'company'] as const;
 
   return (
-    <nav aria-label={t('settings.nav.aria')} className="lg:sticky lg:top-6">
+    <nav
+      aria-label={t('settings.nav.aria')}
+      className="rounded-xl bg-slate-50 p-3 lg:sticky lg:top-6 lg:bg-slate-50/70"
+    >
       <div className="space-y-5">
         {groups.map((group) => {
           const items = sections.filter((section) => section.group === group);
@@ -74,8 +77,8 @@ export default function SettingsNav({ sections, active, onSelect }: SettingsNavP
                         onClick={() => onSelect(section.id)}
                         className={`w-full whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors lg:whitespace-normal lg:text-start ${
                           selected
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 lg:bg-transparent lg:ring-0'
+                            ? 'bg-white text-slate-900 shadow-sm ring-1 ring-slate-200'
+                            : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 lg:bg-transparent lg:ring-0'
                         }`}
                       >
                         {t(section.label)}

@@ -4,7 +4,6 @@ import { LockIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
-import PermissionNotice from '@/components/PermissionNotice';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useSession } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
@@ -14,7 +13,7 @@ import AdminAccessSection from './AdminAccessSection';
 import CompanySettingsSection from './CompanySettingsSection';
 import HolidaysSection from './HolidaysSection';
 import MyDocumentsSection from './MyDocumentsSection';
-import ChangePasswordModal from './ChangePasswordModal';
+import PasswordForm from './PasswordForm';
 import ProfileForm from './ProfileForm';
 import SettingsIdentity from './SettingsIdentity';
 import SettingsNav, { SETTINGS_SECTIONS, type SettingsSectionId } from './SettingsNav';
@@ -23,12 +22,12 @@ import WorkplacesSection from './workplaces/WorkplacesSection';
 export default function SettingsView() {
   const { t } = useDisplay();
   const [section, setSection] = useState<SettingsSectionId>('profile');
-  const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: session } = useSession();
   const { data: profile, isPending, isError, error } = useProfile();
   const isAdmin = session?.role === 'ADMIN';
   const canEditSettings = hasPermission(session, 'EDIT_SETTINGS');
   const isOwnerAdmin = session?.isOwnerAdmin === true;
+  const hasEmployeeRecord = Boolean(profile?._id);
 
   useEffect(() => {
     if (isError) toast.error(getErrorMessage(error, t('settings.loadFailed')));
@@ -37,49 +36,41 @@ export default function SettingsView() {
   const sections = useMemo(
     () =>
       SETTINGS_SECTIONS.filter((entry) => {
+        if (entry.id === 'profile') return hasEmployeeRecord;
         if (entry.group === 'mine') return true;
         if (entry.id === 'company') return isAdmin;
         if (entry.id === 'access') return isOwnerAdmin;
         return canEditSettings;
       }),
-    [isAdmin, canEditSettings, isOwnerAdmin],
+    [hasEmployeeRecord, isAdmin, canEditSettings, isOwnerAdmin],
   );
 
-  // A section can disappear when a permission does, so fall back to the first.
+  // A section can disappear when a permission or a record does, so fall back.
   const active = sections.some((entry) => entry.id === section)
     ? section
-    : sections[0].id;
+    : (sections[0]?.id ?? 'security');
 
   if (isPending) return <Loading fullScreen={false} />;
 
-  const passwordCard = (
-    <div className="card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
-      <div className="flex items-center gap-3">
-        <div className="rounded-lg bg-slate-100 p-2.5">
-          <LockIcon className="size-5 text-slate-600" />
-        </div>
-        <div>
-          <p className="font-medium text-slate-900">{t('settings.password.title')}</p>
-          <p className="text-sm text-slate-500">{t('settings.password.subtitle')}</p>
-        </div>
-      </div>
-      <button type="button" onClick={() => setPasswordOpen(true)} className="btn-secondary text-sm">
-        {t('settings.password.change')}
-      </button>
-    </div>
-  );
-
   const renderSection = () => {
     switch (active) {
-      case 'security':
-        return passwordCard;
+      case 'profile':
+        return (
+          <>
+            {profile && <ProfileForm profile={profile} />}
+            <MyDocumentsSection />
+          </>
+        );
       case 'company':
         return canEditSettings ? (
           <CompanySettingsSection />
         ) : (
-          <PermissionNotice title={t('settings.locked.title')}>
-            {t('settings.locked.body')}
-          </PermissionNotice>
+          <div className="card p-4 sm:p-6">
+            <h2 className="text-base font-medium text-slate-900">
+              {t('settings.locked.title')}
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">{t('settings.locked.body')}</p>
+          </div>
         );
       case 'holidays':
         return <HolidaysSection />;
@@ -89,10 +80,12 @@ export default function SettingsView() {
         return <AdminAccessSection />;
       default:
         return (
-          <>
-            {profile && <ProfileForm profile={profile} />}
-            <MyDocumentsSection />
-          </>
+          <section className="card p-4 sm:p-6">
+            <h2 className="mb-5 flex items-center gap-2 border-b border-slate-100 pb-4 text-base font-medium text-slate-900">
+              <LockIcon className="size-5 text-slate-400" /> {t('password.title')}
+            </h2>
+            <PasswordForm />
+          </section>
         );
     }
   };
@@ -101,17 +94,15 @@ export default function SettingsView() {
     <div className="animate-fade-in">
       <div className="page-header">
         <h1 className="page-title">{t('settings.title')}</h1>
-        <p className="page-subtitle">{t('settings.subtitle')}</p>
+        <p className="page-subtitle hidden sm:block">{t('settings.subtitle')}</p>
       </div>
 
       {profile && <SettingsIdentity profile={profile} />}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-10">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
         <SettingsNav sections={sections} active={active} onSelect={setSection} />
         <div className="min-w-0 max-w-3xl space-y-6">{renderSection()}</div>
       </div>
-
-      <ChangePasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

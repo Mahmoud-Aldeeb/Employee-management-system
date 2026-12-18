@@ -37,6 +37,7 @@ test("the owner removes admin access and the account stays as an employee", asyn
 }) => {
   const { page } = admin;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Team access" }).click();
 
   const section = page.getByRole("region", { name: "Team access" });
   await expect(section).toBeVisible();

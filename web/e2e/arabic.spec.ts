@@ -114,13 +114,26 @@ test.describe("Arabic", () => {
 
     await page.goto("/ar/settings");
     await expect(page.getByRole("heading", { name: "الإعدادات" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "الملف العام" })).toBeVisible();
+    const settingsNav = page.getByRole("navigation", { name: "أقسام الإعدادات" });
+    await expect(settingsNav).toBeVisible();
+
+    // One section at a time, each one Arabic and right to left.
+    await settingsNav.getByRole("button", { name: "بيانات الشركة" }).click();
     await expect(page.getByRole("region", { name: "إعدادات الشركة" })).toBeVisible();
     await expect(page.getByLabel("اسم الشركة")).toBeVisible();
-    await expect(page.getByRole("region", { name: "العطلات الرسمية" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "مواقع العمل" })).toBeVisible();
-    await expect(page.getByRole("region", { name: "صلاحيات الفريق" })).toBeVisible();
     await expect(page.getByRole("button", { name: "حفظ الإعدادات" })).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "العطلات الرسمية" }).click();
+    await expect(page.getByRole("region", { name: "العطلات الرسمية" })).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "مواقع العمل" }).click();
+    await expect(page.getByRole("region", { name: "مواقع العمل" })).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "صلاحيات الفريق" }).click();
+    await expect(page.getByRole("region", { name: "صلاحيات الفريق" })).toBeVisible();
+
+    await settingsNav.getByRole("button", { name: "كلمة المرور" }).click();
+    await expect(page.getByLabel("كلمة المرور الحالية")).toBeVisible();
 
     // Nothing on those screens is left in English.
     const body = (await page.locator("main").innerText()).replace(/EGP|USD|[\d.,%-]/g, " ");
