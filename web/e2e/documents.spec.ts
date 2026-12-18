@@ -9,23 +9,27 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-const person = employeePayload(uniqueEmail("documented"), {
-  firstName: "Yasmin",
-  lastName: "Adel",
-  position: "Accountant",
-});
+let person: ReturnType<typeof employeePayload>;
+let fullName = "";
 
 const PDF_BYTES = Buffer.from(
   "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n",
 );
-
-const fullName = `${person.firstName} ${person.lastName}`;
 
 type Session = Awaited<ReturnType<typeof openSession>>;
 let admin: Session;
 let staff: Session;
 
 test.beforeAll(async ({ browser }) => {
+  // A retry runs these hooks again, so the name has to differ per run or the
+  // employee page holds two people with the same name.
+  person = employeePayload(uniqueEmail("documented"), {
+    firstName: "Yasmin",
+    lastName: `Adel ${Date.now().toString(36)}`,
+    position: "Accountant",
+  });
+  fullName = `${person.firstName} ${person.lastName}`;
+
   admin = await openSession(browser, ADMIN, "admin");
   await createEmployeeViaApi(admin.context, person);
   staff = await openSession(browser, person, "employee");
@@ -76,16 +80,29 @@ test("the admin downloads the file as an attachment", async () => {
   expect(download.suggestedFilename()).toBe("contract.pdf");
 });
 
-test("the employee sees the document but cannot change it", async () => {
+test("the employee adds their own document and cannot remove the admin's", async () => {
   const { page } = staff;
   await page.goto("/settings");
 
   const section = page.getByRole("region", { name: "My documents" });
   await expect(section.getByText("2026 contract")).toBeVisible();
-  await expect(section.getByRole("button", { name: "Upload" })).toHaveCount(0);
   await expect(
     section.getByRole("button", { name: "Delete contract.pdf" }),
   ).toHaveCount(0);
+
+  await section.getByLabel("Type").selectOption("CERTIFICATE");
+  await section.getByLabel("Label (optional)").fill("My certificate");
+  await section.getByLabel("Choose a file").setInputFiles({
+    name: "certificate.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF_BYTES,
+  });
+  await section.getByRole("button", { name: "Upload" }).click();
+
+  await expect(section.getByText("My certificate")).toBeVisible();
+  await expect(
+    section.getByRole("button", { name: "Delete certificate.pdf" }),
+  ).toBeVisible();
 });
 
 test("the admin deletes the document", async () => {
@@ -94,5 +111,7 @@ test("the admin deletes the document", async () => {
 
   await dialog.getByRole("button", { name: "Delete contract.pdf" }).click();
 
-  await expect(dialog.getByText("No documents yet")).toBeVisible();
+  // The employee's own file stays, the admin's contract goes.
+  await expect(dialog.getByText("2026 contract")).toHaveCount(0);
+  await expect(dialog.getByText("My certificate")).toBeVisible();
 });
