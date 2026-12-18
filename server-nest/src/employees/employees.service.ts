@@ -54,6 +54,7 @@ import { UsersService } from '../users/users.service.js';
 import { CreateEmployeeDto } from './dto/create-employee.dto.js';
 import { ListEmployeesQueryDto } from './dto/list-employees-query.dto.js';
 import { UpdateEmployeeDto } from './dto/update-employee.dto.js';
+import { DEMO_EMAIL_PATTERN } from '../demo/demo.constants.js';
 import { isDeactivated } from './deactivation-rules.js';
 import { fullName } from './employee-name.js';
 import {
@@ -280,6 +281,16 @@ export class EmployeesService {
     }
 
     return '';
+  }
+
+  /** Every employee whose address belongs to the demo's reserved domain. */
+  async demoEmployeeIds(): Promise<Types.ObjectId[]> {
+    const rows = await this.employeeModel
+      .find({ email: DEMO_EMAIL_PATTERN })
+      .select('_id')
+      .lean()
+      .exec();
+    return rows.map((row) => row._id);
   }
 
   /** The same, for a page of records read together. */

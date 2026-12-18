@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   attachmentHeader,
+  DEMO_MAX_DOCUMENT_BYTES,
   documentProblem,
   isStoredName,
+  limitsFor,
   MAX_DOCUMENT_BYTES,
   safeOriginalName,
   sniffDocumentType,
@@ -70,6 +72,29 @@ describe('document types', () => {
     expect(
       documentProblem(file({ size: MAX_DOCUMENT_BYTES + 1 })),
     ).toBe('Each file must be 10 MB or smaller');
+  });
+});
+
+describe('demo limits', () => {
+  const sized = (bytes: number) => ({
+    originalname: 'a.png',
+    mimetype: 'image/png',
+    size: bytes,
+    buffer: Buffer.concat([png, Buffer.alloc(Math.max(0, bytes - png.length))]),
+  });
+
+  it('gives a demo upload two megabytes and everyone else ten', () => {
+    expect(limitsFor(true).maxBytes).toBe(DEMO_MAX_DOCUMENT_BYTES);
+    expect(limitsFor(false).maxBytes).toBe(MAX_DOCUMENT_BYTES);
+    expect(limitsFor(true).maxPerEmployee).toBe(3);
+    expect(limitsFor(false).maxPerEmployee).toBe(20);
+  });
+
+  it('refuses a demo file over its smaller limit, and says which limit', () => {
+    expect(documentProblem(sized(3 * 1024 * 1024), limitsFor(true))).toBe(
+      'Each file must be 2 MB or smaller',
+    );
+    expect(documentProblem(sized(3 * 1024 * 1024), limitsFor(false))).toBeNull();
   });
 });
 

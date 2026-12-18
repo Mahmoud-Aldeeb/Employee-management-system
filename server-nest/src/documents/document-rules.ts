@@ -2,6 +2,40 @@ import { randomBytes } from 'crypto';
 
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENTS_PER_EMPLOYEE = 20;
+
+/**
+ * A demo visitor may upload, so a buyer can see the feature work, but the demo
+ * is public: smaller files, fewer of them, a ceiling across the whole demo, and
+ * anything older than a day goes. The nightly rebuild clears the rest.
+ */
+export const DEMO_MAX_DOCUMENT_BYTES = 2 * 1024 * 1024;
+export const DEMO_MAX_DOCUMENTS_PER_EMPLOYEE = 3;
+export const DEMO_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
+export const DEMO_KEEP_HOURS = 24;
+
+export interface DocumentLimits {
+  maxBytes: number;
+  maxPerEmployee: number;
+}
+
+export const NORMAL_LIMITS: DocumentLimits = {
+  maxBytes: MAX_DOCUMENT_BYTES,
+  maxPerEmployee: MAX_DOCUMENTS_PER_EMPLOYEE,
+};
+
+export const DEMO_LIMITS: DocumentLimits = {
+  maxBytes: DEMO_MAX_DOCUMENT_BYTES,
+  maxPerEmployee: DEMO_MAX_DOCUMENTS_PER_EMPLOYEE,
+};
+
+export function limitsFor(isDemo: boolean): DocumentLimits {
+  return isDemo ? DEMO_LIMITS : NORMAL_LIMITS;
+}
+
+/** `2 MB` or `10 MB`, for the sentence that refuses a file. */
+export function megabytes(bytes: number) {
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
 export const MAX_ORIGINAL_NAME = 120;
 export const MAX_DOCUMENT_TITLE = 120;
 
@@ -52,12 +86,15 @@ export function sniffDocumentType(buffer: Buffer): AllowedMime | null {
   return SIGNATURES.find((signature) => signature.matches(buffer))?.mime ?? null;
 }
 
-export function documentProblem(file: UploadedDocument): string | null {
+export function documentProblem(
+  file: UploadedDocument,
+  limits: DocumentLimits = NORMAL_LIMITS,
+): string | null {
   if (file.size === 0 || file.buffer.length === 0) {
     return 'The file is empty';
   }
-  if (file.size > MAX_DOCUMENT_BYTES) {
-    return 'Each file must be 10 MB or smaller';
+  if (file.size > limits.maxBytes) {
+    return `Each file must be ${megabytes(limits.maxBytes)} or smaller`;
   }
 
   const real = sniffDocumentType(file.buffer);
