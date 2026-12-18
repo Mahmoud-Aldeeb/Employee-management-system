@@ -4,6 +4,7 @@ import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { componentName } from '@/lib/salary';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Modal from '@/components/ui/Modal';
 import {
@@ -199,7 +200,8 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                             ? '—'
                             : line.deductionLines.map((reason) => (
                                 <span key={reason.label} className="block">
-                                  {reason.label}: {reason.detail} (
+                                  {componentName(reason.label, display)}:{' '}
+                                  {reason.detail} (
                                   {formatMoney(reason.amount, currency)})
                                 </span>
                               ))}
