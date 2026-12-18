@@ -332,6 +332,28 @@ describe('a partial first month', () => {
     expect(paidDaysIn(november, joined, settings, MONTH)).toBe(12);
   });
 
+  it('pays the same share of the allowances as of the basic', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 6000,
+        components: [earning('Transport', 600)],
+        tally: { absentDays: 0, lateDays: 0, lateMinutes: 0 },
+        paidDays: 16,
+      },
+      rules(),
+    );
+
+    expect(pay).toMatchObject({
+      paidBasicSalary: 3200,
+      earnings: 320,
+      allowances: 320,
+      netSalary: 3520,
+    });
+    expect(pay.earningLines).toEqual([
+      { label: 'Transport', detail: '', amount: 320 },
+    ]);
+  });
+
   it('pays the same day rate for the partial month as for an absence', () => {
     const pay = calculatePay(
       {
