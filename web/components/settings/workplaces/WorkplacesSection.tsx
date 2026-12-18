@@ -119,7 +119,7 @@ export default function WorkplacesSection() {
 
   return (
     <>
-      <section aria-labelledby="workplaces-title" className="card mb-6 max-w-3xl p-4 sm:p-6">
+      <section aria-labelledby="workplaces-title" className="card p-4 sm:p-6">
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
             <h2

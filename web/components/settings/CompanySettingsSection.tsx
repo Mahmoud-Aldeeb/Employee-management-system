@@ -191,7 +191,7 @@ export default function CompanySettingsSection() {
   return (
     <section
       aria-labelledby="company-settings-title"
-      className="card mb-6 max-w-3xl p-4 sm:p-6"
+      className="card p-4 sm:p-6"
     >
       <div className="mb-5 border-b border-slate-100 pb-4">
         <h2

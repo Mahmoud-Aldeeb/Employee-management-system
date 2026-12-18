@@ -20,8 +20,6 @@ const profileSchema = (t: Translator) =>
 
 type ProfileValues = z.infer<ReturnType<typeof profileSchema>>;
 
-const readOnlyInput = 'cursor-not-allowed bg-slate-50 text-slate-400';
-
 export default function ProfileForm({ profile }: { profile: Profile }) {
   const { t } = useDisplay();
   const updateProfile = useUpdateProfile();
@@ -49,49 +47,19 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="card mb-6 p-4 sm:p-6">
-      <h2 className="mb-5 flex items-center gap-2 border-b border-slate-100 pb-4 text-base font-medium text-slate-900 sm:mb-6">
+    <form onSubmit={onSubmit} noValidate className="card p-4 sm:p-6">
+      <h2 className="mb-5 flex items-center gap-2 border-b border-slate-100 pb-4 text-base font-medium text-slate-900">
         <UserIcon className="size-5 text-slate-400" /> {t('profile.title')}
       </h2>
 
       <div className="space-y-5">
-        <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2">
-          <Field label={t('profile.name')} htmlFor="name">
-            <input
-              id="name"
-              type="text"
-              disabled
-              defaultValue={`${profile.firstName} ${profile.lastName}`.trim()}
-              className={readOnlyInput}
-            />
-          </Field>
-          <Field label={t('profile.email')} htmlFor="email">
-            <input
-              id="email"
-              type="email"
-              disabled
-              defaultValue={profile.email}
-              className={readOnlyInput}
-            />
-          </Field>
-          <Field label={t('profile.position')} htmlFor="position" className="sm:col-span-2">
-            <input
-              id="position"
-              type="text"
-              disabled
-              defaultValue={profile.position ?? ''}
-              className={readOnlyInput}
-            />
-          </Field>
-        </div>
-
         <Field label={t('profile.bio')} htmlFor="bio" error={errors.bio?.message}>
           <textarea
             id="bio"
-            rows={4}
+            rows={5}
             disabled={!canEdit}
             placeholder={t('profile.bioPlaceholder')}
-            className={`resize-none ${canEdit ? '' : readOnlyInput}`}
+            className={`resize-none ${canEdit ? '' : 'cursor-not-allowed bg-slate-50 text-slate-400'}`}
             {...register('bio')}
           />
           <p className="mt-1.5 text-xs text-slate-400">{t('profile.bioHint')}</p>
@@ -113,7 +81,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
         )}
 
         {canEdit && (
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end">
             <button
               type="submit"
               disabled={updateProfile.isPending}

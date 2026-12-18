@@ -16,7 +16,7 @@ export default function MyDocumentsSection() {
   if (session?.role !== 'EMPLOYEE') return null;
 
   return (
-    <section aria-labelledby="my-documents-title" className="card mb-6 max-w-3xl p-4 sm:p-6">
+    <section aria-labelledby="my-documents-title" className="card p-4 sm:p-6">
       <div className="mb-4 flex items-center gap-3">
         <div className="rounded-lg bg-slate-100 p-2.5">
           <FileTextIcon className="size-5 text-slate-600" />
