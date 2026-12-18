@@ -399,6 +399,7 @@ export const en = {
     'This account cannot view payslips. Ask the owner admin for the view salaries permission, or link the account to an employee record in Settings.',
   'payslipList.employee': 'Employee',
   'payslipList.staffNumber': 'Staff number',
+  'payrollRun.staffNumber': 'Staff number',
   'payslipList.period': 'Period',
   'payslipList.basic': 'Basic Salary',
   'payslipList.net': 'Net Salary',

@@ -372,6 +372,7 @@ export const ar: Record<MessageKey, string> = {
     'هذا الحساب لا يمكنه عرض كشوف المرتب. اطلب من مالك الشركة صلاحية عرض المرتبات، أو اربط الحساب بملف موظف من الإعدادات.',
   'payslipList.employee': 'الموظف',
   'payslipList.staffNumber': 'الرقم الوظيفي',
+  'payrollRun.staffNumber': 'الرقم الوظيفي',
   'payslipList.period': 'الفترة',
   'payslipList.basic': 'المرتب الأساسي',
   'payslipList.net': 'المرتب الصافي',

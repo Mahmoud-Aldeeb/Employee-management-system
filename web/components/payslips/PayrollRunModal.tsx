@@ -153,6 +153,9 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                 <thead>
                   <tr>
                     <th>{t('payrollRun.employee')}</th>
+                    <th className="hidden sm:table-cell">
+                      {t('payrollRun.staffNumber')}
+                    </th>
                     <th className="text-center">{t('payrollRun.absent')}</th>
                     <th className="text-center">{t('payrollRun.late')}</th>
                     <th className="text-end">{t('payrollRun.deductions')}</th>
@@ -164,7 +167,7 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                 <tbody>
                   {data.lines.length === 0 ? (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-slate-400">
+                      <td colSpan={8} className="py-10 text-center text-slate-400">
                         {t('payrollRun.empty')}
                       </td>
                     </tr>
@@ -178,6 +181,12 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                           <span className="block text-xs text-slate-400">
                             {line.position}
                           </span>
+                        </td>
+                        <td
+                          className={`${cellClass} hidden text-slate-500 sm:table-cell`}
+                          dir="ltr"
+                        >
+                          {line.staffNumber || '—'}
                         </td>
                         <td className={`${cellClass} text-center`}>
                           {formatNumber(locale, line.absentDays)}

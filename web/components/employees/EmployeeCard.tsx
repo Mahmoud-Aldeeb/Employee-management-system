@@ -36,6 +36,14 @@ export default function EmployeeCard({
         <span className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-sm">
           {employee.department || t('employees.remote')}
         </span>
+        {employee.staffNumber && (
+          <span
+            className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-500 shadow-sm backdrop-blur-sm"
+            dir="ltr"
+          >
+            {employee.staffNumber}
+          </span>
+        )}
         {employee.isDeleted && (
           <span className="rounded bg-red-500/60 px-2.5 py-1 text-xs font-medium text-white">
             {t('employees.badge.deleted')}
@@ -52,11 +60,6 @@ export default function EmployeeCard({
         <div className="min-w-0">
           <h3 className="truncate text-slate-900">{fullName}</h3>
           <p className="truncate text-xs text-slate-500">{employee.position}</p>
-          {employee.staffNumber && (
-            <p className="truncate text-xs text-slate-400" dir="ltr">
-              {employee.staffNumber}
-            </p>
-          )}
           {employee.managerName && (
             <p className="truncate text-xs text-slate-400">
               {t('employees.reportsTo', { name: employee.managerName })}
