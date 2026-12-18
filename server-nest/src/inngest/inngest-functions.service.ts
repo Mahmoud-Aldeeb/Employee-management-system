@@ -29,6 +29,7 @@ import {
   leaveReminderContent,
 } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
+import { HeartbeatsService } from '../system-status/heartbeats.service.js';
 import { InngestService } from './inngest.service.js';
 import { AccountFunctions } from './account-functions.service.js';
 
@@ -50,6 +51,7 @@ export class InngestFunctionsService {
     private readonly account: AccountFunctions,
     private readonly settings: CompanySettingsService,
     private readonly absence: AbsenceService,
+    private readonly heartbeats: HeartbeatsService,
   ) {}
 
   getFunctions() {
@@ -293,6 +295,14 @@ export class InngestFunctionsService {
           });
         }
 
+        await step.run('record-heartbeat', () =>
+          this.heartbeats.record(
+            'attendance-reminder-cron',
+            'ok',
+            `Reminded ${absent.length} employees`,
+          ),
+        );
+
         return { absent: absent.length };
       },
     );
@@ -310,9 +320,17 @@ export class InngestFunctionsService {
       },
       async ({ step }) => {
         const yesterday = new Date(cairoDay().getTime() - DAY_MS);
-        return step.run('mark-yesterday-absent', () =>
+        const marked = await step.run('mark-yesterday-absent', () =>
           this.absence.markDay(yesterday),
         );
+        await step.run('record-heartbeat', () =>
+          this.heartbeats.record(
+            'absence-marking-cron',
+            'ok',
+            `Marked ${yesterday.toISOString().slice(0, 10)}`,
+          ),
+        );
+        return marked;
       },
     );
   }
@@ -325,10 +343,18 @@ export class InngestFunctionsService {
     return this.inngest.client.createFunction(
       { id: 'demo-reset', triggers: [{ cron: 'TZ=Africa/Cairo 0 3 * * *' }] },
       async ({ step }) => {
-        if (!this.demo.isEnabled()) return { skipped: true };
+        if (!this.demo.isEnabled()) {
+          await step.run('record-heartbeat', () =>
+            this.heartbeats.record('demo-reset', 'skipped', 'Demo mode is off'),
+          );
+          return { skipped: true };
+        }
 
         const summary = await step.run('rebuild-company-data', () =>
           this.demo.rebuild(),
+        );
+        await step.run('record-heartbeat', () =>
+          this.heartbeats.record('demo-reset', 'ok', 'Company data rebuilt'),
         );
         return { skipped: false, ...summary };
       },

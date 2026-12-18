@@ -16,6 +16,7 @@ import MyDocumentsSection from './MyDocumentsSection';
 import PasswordForm from './PasswordForm';
 import ProfileForm from './ProfileForm';
 import SettingsIdentity from './SettingsIdentity';
+import SystemStatusSection from './SystemStatusSection';
 import SettingsNav, { SETTINGS_SECTIONS, type SettingsSectionId } from './SettingsNav';
 import WorkplacesSection from './workplaces/WorkplacesSection';
 
@@ -40,6 +41,7 @@ export default function SettingsView() {
         if (entry.group === 'mine') return true;
         if (entry.id === 'company') return isAdmin;
         if (entry.id === 'access') return isOwnerAdmin;
+        if (entry.id === 'status') return isOwnerAdmin;
         return canEditSettings;
       }),
     [hasEmployeeRecord, isAdmin, canEditSettings, isOwnerAdmin],
@@ -78,6 +80,8 @@ export default function SettingsView() {
         return <WorkplacesSection />;
       case 'access':
         return <AdminAccessSection />;
+      case 'status':
+        return <SystemStatusSection />;
       default:
         return (
           <section className="card p-4 sm:p-6">

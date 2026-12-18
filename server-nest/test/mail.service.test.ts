@@ -1,6 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MailService } from '../src/mail/mail.service.js';
+import type { HeartbeatsService } from '../src/system-status/heartbeats.service.js';
 
 const { sendMail } = vi.hoisted(() => ({ sendMail: vi.fn() }));
 
@@ -18,16 +19,21 @@ const BASE = {
 
 const message = { subject: 'Hello', html: '<p>Hi</p>' };
 
+const record = vi.fn();
+
 function createService(values: Record<string, unknown>) {
   const config = {
     get: (key: string) => values[key],
   } as unknown as ConfigService;
-  return new MailService(config);
+  return new MailService(config, {
+    record,
+  } as unknown as HeartbeatsService);
 }
 
 describe('MailService', () => {
   beforeEach(() => {
     sendMail.mockReset();
+    record.mockReset();
     sendMail.mockResolvedValue({ messageId: 'm-1' });
   });
 
@@ -87,5 +93,40 @@ describe('MailService', () => {
     await expect(
       service.send({ to: 'sara@company.com', ...message, kind: 'account' }),
     ).rejects.toThrow('SENDER_EMAIL is not configured');
+  });
+});
+
+describe('MailService heartbeats', () => {
+  beforeEach(() => {
+    sendMail.mockReset();
+    record.mockReset();
+    sendMail.mockResolvedValue({ messageId: 'm-1' });
+  });
+
+  it('records a send that worked', async () => {
+    const service = createService({ ...BASE, DEMO_MODE: false });
+
+    await service.send({ to: 'sara@company.com', ...message, kind: 'account' });
+
+    expect(record).toHaveBeenCalledWith('mail', 'ok', expect.stringContaining('Hello'));
+  });
+
+  it('records a send that failed, and still raises the error', async () => {
+    sendMail.mockRejectedValue(new Error('Invalid login'));
+    const service = createService({ ...BASE, DEMO_MODE: false });
+
+    await expect(
+      service.send({ to: 'sara@company.com', ...message, kind: 'account' }),
+    ).rejects.toThrow('Invalid login');
+    expect(record).toHaveBeenCalledWith('mail', 'failed', 'Invalid login');
+  });
+
+  it('records a message it deliberately skipped', async () => {
+    const service = createService({ ...BASE, DEMO_MODE: true });
+
+    await service.send({ to: 'sara@company.com', ...message, kind: 'reminder' });
+
+    expect(record).toHaveBeenCalledWith('mail', 'skipped', expect.stringContaining('demo'));
+    expect(sendMail).not.toHaveBeenCalled();
   });
 });

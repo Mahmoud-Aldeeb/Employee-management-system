@@ -15,6 +15,7 @@ import {
   LeaveApplicationSchema,
 } from '../leave/schemas/leave-application.schema.js';
 import { MailModule } from '../mail/mail.module.js';
+import { HeartbeatsModule } from '../system-status/heartbeats.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { UsersModule } from '../users/users.module.js';
 import { AbsenceModule } from '../attendance/absence/absence.module.js';
@@ -31,6 +32,7 @@ import { InngestFunctionsService } from './inngest-functions.service.js';
       { name: LeaveApplication.name, schema: LeaveApplicationSchema },
     ]),
     InngestClientModule,
+    HeartbeatsModule,
     MailModule,
     DemoModule,
     NotificationsModule,

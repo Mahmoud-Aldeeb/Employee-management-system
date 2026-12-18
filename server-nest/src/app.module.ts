@@ -17,6 +17,7 @@ import { PayrollModule } from './payroll/payroll.module.js';
 import { AnalyticsModule } from './analytics/analytics.module.js';
 import { DemoModule } from './demo/demo.module.js';
 import { HealthModule } from './health/health.module.js';
+import { SystemStatusModule } from './system-status/system-status.module.js';
 import { WorkplacesModule } from './workplaces/workplaces.module.js';
 import { AdminAccessModule } from './admin-access/admin-access.module.js';
 import { HolidaysModule } from './holidays/holidays.module.js';
@@ -53,6 +54,7 @@ import { MaintenanceModule } from './maintenance/maintenance.module.js';
     AnalyticsModule,
     DemoModule,
     HealthModule,
+    SystemStatusModule,
     AuditModule,
     NotificationsModule,
     WorkplacesModule,

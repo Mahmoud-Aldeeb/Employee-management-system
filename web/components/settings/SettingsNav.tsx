@@ -10,7 +10,8 @@ export type SettingsSectionId =
   | 'company'
   | 'holidays'
   | 'locations'
-  | 'access';
+  | 'access'
+  | 'status';
 
 export interface SettingsSection {
   id: SettingsSectionId;
@@ -26,6 +27,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: 'holidays', label: 'settings.section.holidays', group: 'company' },
   { id: 'locations', label: 'settings.section.locations', group: 'company' },
   { id: 'access', label: 'settings.section.access', group: 'company' },
+  { id: 'status', label: 'settings.section.status', group: 'company' },
 ];
 
 const GROUP_LABELS: Record<SettingsSection['group'], MessageKey> = {

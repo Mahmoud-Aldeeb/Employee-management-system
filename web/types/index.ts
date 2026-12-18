@@ -336,6 +336,33 @@ export interface Payslip {
 export type PayrollLineStatus = "ready" | "issued" | "skipped";
 
 /** One employee's row in a payroll preview. */
+export type SystemStatusLevel = "ok" | "warning" | "problem" | "unknown";
+
+/** One line of the owner's status panel. */
+export interface SystemStatusRow {
+  key: string;
+  level: SystemStatusLevel;
+  /** What the row says, so the page writes the sentence in its own language. */
+  code: 'unconfigured' | 'never' | 'failed' | 'late' | 'ok' | 'up' | 'down';
+  values: Record<string, string | number>;
+  ranAt: string | null;
+}
+
+export interface SystemStatusReport {
+  email: SystemStatusRow;
+  jobs: SystemStatusRow[];
+  database: SystemStatusRow;
+  storage: SystemStatusRow;
+  app: {
+    version: string;
+    commit: string;
+    environment: string;
+    demoMode: boolean;
+    uptimeSeconds: number;
+  };
+  checkedAt: string;
+}
+
 export interface PayrollLine {
   employeeId: string;
   staffNumber: string;
