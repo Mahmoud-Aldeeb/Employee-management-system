@@ -48,6 +48,7 @@ export default function EmployeeDocuments({
   const [type, setType] = useState<DocumentType>('CONTRACT');
   const [title, setTitle] = useState('');
   const [chosen, setChosen] = useState<File | null>(null);
+  const canAdd = mine || (canManage && Boolean(employeeId));
 
   useEffect(() => {
     if (documents.isError) {
@@ -69,11 +70,9 @@ export default function EmployeeDocuments({
       return;
     }
 
-    if (!employeeId) return;
-
     try {
       await upload.mutateAsync({
-        employeeId,
+        employeeId: mine ? undefined : employeeId,
         file: chosen,
         type,
         title: title.trim() || undefined,
@@ -88,12 +87,13 @@ export default function EmployeeDocuments({
   };
 
   const removeDocument = async (id: string, name: string) => {
-    if (!employeeId || !window.confirm(t('documents.deleteConfirm', { name }))) {
-      return;
-    }
+    if (!window.confirm(t('documents.deleteConfirm', { name }))) return;
 
     try {
-      await remove.mutateAsync({ employeeId, documentId: id });
+      await remove.mutateAsync({
+        employeeId: mine ? undefined : employeeId,
+        documentId: id,
+      });
       toast.success(t('documents.deleted'));
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -109,10 +109,13 @@ export default function EmployeeDocuments({
   };
 
   const rows = documents.data ?? [];
+  // An admin removes any file on the record; an employee only what they uploaded.
+  const canDelete = (document: { uploadedByMe?: boolean }) =>
+    canManage && employeeId ? true : mine && Boolean(document.uploadedByMe);
 
   return (
     <section aria-label={t('documents.sectionAria')} className="space-y-5">
-      {canManage && employeeId && (
+      {canAdd && (
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
           <p className="mb-3 text-sm font-medium text-slate-900">
             {t('documents.addTitle')}
@@ -205,7 +208,7 @@ export default function EmployeeDocuments({
               >
                 <DownloadIcon className="size-4" />
               </button>
-              {canManage && employeeId && (
+              {canDelete(document) && (
                 <button
                   type="button"
                   onClick={() => void removeDocument(document.id, document.name)}

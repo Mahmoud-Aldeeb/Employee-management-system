@@ -978,7 +978,8 @@ export const ar: Record<MessageKey, string> = {
   'password.error.current': 'كلمة المرور الحالية مطلوبة',
   'password.error.short': 'استخدم 8 أحرف على الأقل',
   'myDocuments.title': 'مستنداتي',
-  'myDocuments.subtitle': 'العقود والشهادات التي يحتفظ بها فريق الموارد البشرية',
+  'myDocuments.subtitle':
+    'العقود والشهادات اللي في ملفك. تقدر تضيف اللي عندك، وتمسح اللي أضفته انت.',
   'company.title': 'إعدادات الشركة',
   'company.subtitle':
     'يوم العمل وأيام العطلة والأقسام والعملة التي يتبعها باقي النظام: فحوص التأخير والغياب، وحساب أيام الإجازة، وكل مبلغ، ونموذج الموظف.',

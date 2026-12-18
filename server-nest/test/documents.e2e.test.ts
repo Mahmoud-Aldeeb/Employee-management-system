@@ -27,6 +27,7 @@ const PNG_BYTES = Buffer.from([
 
 interface DocumentView {
   id: string;
+  uploadedByMe?: boolean;
   employeeId: string;
   type: string;
   title: string;
@@ -234,7 +235,7 @@ describe('Employee documents', () => {
     expect(stolen.status).toBe(403);
   });
 
-  it('does not let an employee upload or delete', async () => {
+  it('keeps an employee out of the admin document routes', async () => {
     const uploadAttempt = await owner
       .post(`/api/employees/${ownerId}/documents`)
       .field('type', 'OTHER')
@@ -297,5 +298,73 @@ describe('Employee documents', () => {
 
     expect(actions).toContain('DOCUMENT_UPLOADED');
     expect(actions).toContain('DOCUMENT_DELETED');
+  });
+
+  it('lets an employee attach a file to their own record', async () => {
+    const res = await owner
+      .post('/api/documents/mine')
+      .field('type', 'CERTIFICATE')
+      .field('title', 'My certificate')
+      .attach('file', PNG_BYTES, {
+        filename: 'mine.png',
+        contentType: 'image/png',
+      });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.data).toMatchObject({
+      type: 'CERTIFICATE',
+      name: 'mine.png',
+      uploadedByMe: true,
+    });
+
+    const list = await owner.get('/api/documents/mine');
+    const rows = list.body.data as DocumentView[];
+    expect(rows.map((row) => row.name)).toContain('mine.png');
+    expect(rows.find((row) => row.name === 'mine.png')?.uploadedByMe).toBe(true);
+    expect(rows.find((row) => row.name === 'contract.pdf')?.uploadedByMe).toBe(
+      false,
+    );
+
+    const file = await owner.get(`/api/documents/mine/${res.body.data.id}/file`);
+    expect(file.status).toBe(200);
+  });
+
+  it('shows the admin the file the employee attached', async () => {
+    const list = await admin.get(`/api/employees/${ownerId}/documents`);
+
+    expect(list.status).toBe(200);
+    expect((list.body.data as DocumentView[]).map((row) => row.name)).toContain(
+      'mine.png',
+    );
+  });
+
+  it('refuses an employee file that is not what it claims to be', async () => {
+    const res = await owner
+      .post('/api/documents/mine')
+      .field('type', 'OTHER')
+      .attach('file', Buffer.from('not a pdf at all'), {
+        filename: 'fake.pdf',
+        contentType: 'application/pdf',
+      });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('lets an employee delete only what they uploaded', async () => {
+    const adminFile = await owner.delete(`/api/documents/mine/${contract.id}`);
+    expect(adminFile.status).toBe(403);
+
+    const list = await owner.get('/api/documents/mine');
+    const mine = (list.body.data as DocumentView[]).find(
+      (row) => row.name === 'mine.png',
+    )!;
+
+    const removed = await owner.delete(`/api/documents/mine/${mine.id}`);
+    expect(removed.status).toBe(200);
+
+    const after = await owner.get('/api/documents/mine');
+    expect((after.body.data as DocumentView[]).map((row) => row.name)).not.toContain(
+      'mine.png',
+    );
   });
 });

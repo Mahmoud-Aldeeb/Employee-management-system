@@ -60,6 +60,43 @@ export class DocumentsController {
     return this.stream(await this.documents.fileForMine(documentId, actor));
   }
 
+  @Post('documents/mine')
+  @UseInterceptors(FileInterceptor('file', UPLOAD_LIMITS))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        type: { type: 'string', enum: ['CONTRACT', 'ID', 'CERTIFICATE', 'OTHER'] },
+        title: { type: 'string' },
+      },
+      required: ['file', 'type'],
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Attach a PDF, JPG or PNG to your own record, up to 10 MB (employee)',
+  })
+  uploadMine(
+    @Body() dto: UploadDocumentDto,
+    @UploadedFile() file: UploadedDocument | undefined,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.documents.uploadForMine(dto, file, actor);
+  }
+
+  @Delete('documents/mine/:documentId')
+  @ApiOperation({
+    summary: 'Remove a document you uploaded to your own record (employee)',
+  })
+  removeMine(
+    @Param('documentId', ParseObjectIdPipe) documentId: string,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.documents.removeMine(documentId, actor);
+  }
+
   @Get('employees/:employeeId/documents')
   @Roles(Role.ADMIN)
   @ApiOperation({

@@ -27,6 +27,18 @@ const list = (documents: EmployeeDocument[]) =>
     HttpResponse.json({ data: documents }),
   );
 
+const mineList = (documents: EmployeeDocument[]) =>
+  http.get('/api/documents/mine', () => HttpResponse.json({ data: documents }));
+
+function renderMine() {
+  renderWithClient(
+    <>
+      <EmployeeDocuments mine canManage={false} />
+      <Toaster />
+    </>,
+  );
+}
+
 function renderDocuments(canManage = true) {
   renderWithClient(
     <>
@@ -183,5 +195,49 @@ describe('EmployeeDocuments', () => {
         'An employee can have at most 20 documents. Delete one first.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('lets an employee attach a file to their own record', async () => {
+    const user = userEvent.setup();
+    let parts: MultipartPart[] = [];
+    server.use(
+      mineList([]),
+      http.post('/api/documents/mine', async ({ request: incoming }) => {
+        parts = await multipartParts(incoming);
+        return HttpResponse.json(
+          { success: true, data: stored({ uploadedByMe: true }) },
+          { status: 201 },
+        );
+      }),
+    );
+    renderMine();
+
+    await user.upload(
+      await screen.findByLabelText('Choose a file'),
+      new File(['%PDF-1.4'], 'mine.pdf', { type: 'application/pdf' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Upload' }));
+
+    await waitFor(() =>
+      expect(parts.map((part) => part.name)).toEqual(['file', 'type']),
+    );
+    expect((await screen.findAllByText('Document uploaded')).length).toBeGreaterThan(0);
+  });
+
+  it('offers the employee a delete only on their own upload', async () => {
+    server.use(
+      mineList([
+        stored({ id: 'd1', title: 'My certificate', name: 'mine.pdf', uploadedByMe: true }),
+        stored({ id: 'd2', title: 'Filled by the office', name: 'contract.pdf' }),
+      ]),
+    );
+    renderMine();
+
+    expect(
+      await screen.findByRole('button', { name: 'Delete mine.pdf' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Delete contract.pdf' }),
+    ).not.toBeInTheDocument();
   });
 });
