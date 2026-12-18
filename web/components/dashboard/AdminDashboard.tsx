@@ -2,6 +2,7 @@
 
 import { CalendarCheckIcon, FileTextIcon, UsersIcon, WalletIcon } from 'lucide-react';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import DepartmentBars from '@/components/ui/DepartmentBars';
 import StatCard from '@/components/ui/StatCard';
 import { COLORS } from '@/lib/chart-colors';
@@ -14,42 +15,48 @@ import WhosOut from './WhosOut';
 
 export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
   const currency = useCurrency();
+  const { t } = useDisplay();
 
   return (
     <div className="animate-fade-in space-y-6 sm:space-y-8">
       <div className="page-header mb-0">
-        <h1 className="page-title">Dashboard</h1>
-        <p className="page-subtitle">Welcome back, Admin - here&apos;s your overview</p>
+        <h1 className="page-title">{t('dashboard.adminTitle')}</h1>
+        <p className="page-subtitle">{t('dashboard.adminSubtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
         <StatCard
           icon={UsersIcon}
-          label="Total Employees"
+          label={t('dashboard.stat.employees')}
           value={data.totalEmployees}
-          hint={`${data.newHiresThisMonth} joined this month`}
+          hint={t('dashboard.stat.employeesHint', {
+            count: data.newHiresThisMonth,
+          })}
           color={COLORS.indigo}
         />
         <StatCard
           icon={CalendarCheckIcon}
-          label="Today's Attendance"
+          label={t('dashboard.stat.attendance')}
           value={data.todayAttendance}
-          hint={`${data.attendanceRate}% attendance rate, ${data.absentToday} absent`}
+          hint={t('dashboard.stat.attendanceHint', {
+            rate: data.attendanceRate,
+            absent: data.absentToday,
+          })}
           color={COLORS.emerald}
         />
         <StatCard
           icon={FileTextIcon}
-          label="Pending Leaves"
+          label={t('dashboard.stat.pendingLeaves')}
           value={data.pendingLeaves}
-          hint="Waiting for managers"
+          hint={t('dashboard.stat.pendingLeavesHint')}
           color={COLORS.amber}
         />
         {data.monthlyPayroll !== null && (
           <StatCard
             icon={WalletIcon}
-            label="Monthly Payroll"
+            label={t('dashboard.stat.payroll')}
             value={formatMoney(data.monthlyPayroll, currency)}
-            hint="Net, active employees"
+            hint={t('dashboard.stat.payrollHint')}
             color={COLORS.violet}
           />
         )}
@@ -67,18 +74,24 @@ export default function AdminDashboard({ data }: { data: AdminDashboardData }) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <DashboardSection
           id="attendance-trend"
-          title="Attendance, last 7 days"
-          description={`Late arrivals today: ${data.lateToday}`}
+          title={t('dashboard.trendTitle')}
+          description={t('dashboard.trendDescription', {
+            count: data.lateToday,
+          })}
         >
           <AttendanceTrend days={data.attendanceTrend} />
         </DashboardSection>
         <DashboardSection
           id="headcount"
-          title="Headcount by department"
-          description={`${data.totalDepartments} departments in use`}
+          title={t('dashboard.headcountTitle')}
+          description={t('dashboard.headcountDescription', {
+            count: data.totalDepartments,
+          })}
         >
           {data.departments.length === 0 ? (
-            <p className="py-6 text-center text-slate-400">No employees yet</p>
+            <p className="py-6 text-center text-slate-400">
+              {t('dashboard.headcountEmpty')}
+            </p>
           ) : (
             <DepartmentBars items={data.departments} />
           )}

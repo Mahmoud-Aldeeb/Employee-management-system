@@ -174,4 +174,31 @@ describe('EmployeeImportView', () => {
       screen.getByText('The demo account cannot send invitations, so the employees are created without one.'),
     ).toBeInTheDocument();
   });
+
+  it('writes the import screen in Arabic', async () => {
+    server.use(
+      http.post('/api/employees/import/preview', () => HttpResponse.json(preview())),
+    );
+    const user = userEvent.setup();
+    renderWithClient(<EmployeeImportView />, 'ar');
+
+    expect(
+      screen.getByRole('heading', { name: 'استيراد الموظفين' }),
+    ).toBeVisible();
+    expect(
+      screen.getByText('ما الأعمدة المطلوبة في الملف؟'),
+    ).toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('ملف الموظفين (.xlsx)'), sheetFile());
+    await waitFor(() => expect(screen.getByText('staff.xlsx')).toBeInTheDocument());
+
+    expect(
+      screen.getByText('1 صف: 1 جاهز. لم يتم استيراد شيء بعد.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'الصف' })).toBeInTheDocument();
+    expect(screen.getByText('جاهز')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'استيراد 1 موظف' }),
+    ).toBeVisible();
+  });
 });

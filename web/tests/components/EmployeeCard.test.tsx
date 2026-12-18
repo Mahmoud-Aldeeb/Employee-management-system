@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import EmployeeCard from '@/components/employees/EmployeeCard';
 import type { Employee } from '@/types';
+import { renderWithLocale } from '../utils/render';
 
 const base: Employee = {
   _id: 'e1',
@@ -30,7 +31,7 @@ const invited: Employee = {
 
 function renderCard(employee: Employee) {
   const onResendInvite = vi.fn();
-  render(
+  renderWithLocale(
     <EmployeeCard
       employee={employee}
       onEdit={vi.fn()}
@@ -78,5 +79,23 @@ describe('EmployeeCard', () => {
     expect(screen.getByText('DELETED')).toBeInTheDocument();
     expect(screen.queryByText('INVITED')).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('writes the card in Arabic', () => {
+    renderWithLocale(
+      <EmployeeCard
+        employee={{ ...base, department: '' }}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+        onResendInvite={vi.fn()}
+        onDocuments={vi.fn()}
+      />,
+      'ar',
+    );
+
+    expect(screen.getByText('عن بُعد')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تعديل Mona Hassan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'حذف Mona Hassan' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'مستندات Mona Hassan' })).toBeInTheDocument();
   });
 });

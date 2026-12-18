@@ -1,3 +1,4 @@
+import { ENGLISH_DISPLAY, type Display } from '@/lib/i18n/display';
 import type {
   ResolvedSalaryComponent,
   SalaryComponent,
@@ -120,21 +121,23 @@ export function linesOfKind(
 /** The first problem with a list of lines, in words, or null when it is fine. */
 export function componentProblem(
   components: readonly SalaryComponent[],
+  display: Display = ENGLISH_DISPLAY,
 ): string | null {
+  const { t } = display;
   const seen = new Set<string>();
 
   for (const component of components) {
     const name = component.name.trim();
-    if (!name) return "Every salary line needs a name";
-    if (name.length > 60) return "A salary line name is longer than 60 characters";
+    if (!name) return t('salaryLine.error.name');
+    if (name.length > 60) return t('salaryLine.error.tooLong');
     if (!Number.isFinite(component.value) || component.value < 0) {
-      return `Enter an amount of 0 or more for "${name}"`;
+      return t('salaryLine.error.amount', { name });
     }
     if (component.basis === "PERCENT_OF_BASIC" && component.value > 100) {
-      return `"${name}" cannot be more than 100% of the basic salary`;
+      return t('salaryLine.error.percent', { name });
     }
     const key = name.toLowerCase();
-    if (seen.has(key)) return `Two salary lines are both called "${name}"`;
+    if (seen.has(key)) return t('salaryLine.error.duplicate', { name });
     seen.add(key);
   }
 

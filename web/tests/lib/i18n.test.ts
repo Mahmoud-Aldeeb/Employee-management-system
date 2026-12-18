@@ -49,6 +49,7 @@ describe('the dictionaries', () => {
     const sharedOnPurpose = new Set([
       'attendance.exportFilename',
       'payslips.exportFileName',
+      'employees.exportFileName',
     ]);
     const untranslated = Object.keys(MESSAGES.en).filter((key) => {
       if (sharedOnPurpose.has(key)) return false;

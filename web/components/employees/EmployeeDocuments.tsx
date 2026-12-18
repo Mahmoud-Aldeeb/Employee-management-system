@@ -3,6 +3,7 @@
 import { DownloadIcon, FileTextIcon, Loader2Icon, Trash2Icon, UploadIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import {
   useDeleteDocument,
@@ -14,8 +15,8 @@ import {
 import {
   ACCEPTED_DOCUMENT_TYPES,
   DOCUMENT_TYPES,
-  DOCUMENT_TYPE_LABELS,
   documentFileProblem,
+  documentTypeLabel,
   formatFileSize,
 } from '@/lib/documents';
 import { getErrorMessage } from '@/lib/errors';
@@ -35,6 +36,8 @@ export default function EmployeeDocuments({
   mine = false,
   canManage,
 }: EmployeeDocumentsProps) {
+  const display = useDisplay();
+  const { t } = display;
   const byEmployee = useEmployeeDocuments(employeeId ?? null, !mine);
   const own = useMyDocuments(mine);
   const documents = mine ? own : byEmployee;
@@ -48,17 +51,19 @@ export default function EmployeeDocuments({
 
   useEffect(() => {
     if (documents.isError) {
-      toast.error(getErrorMessage(documents.error, 'Failed to load the documents'));
+      toast.error(
+        getErrorMessage(documents.error, t('documents.loadFailed')),
+      );
     }
-  }, [documents.isError, documents.error]);
+  }, [documents.isError, documents.error, t]);
 
   const send = async () => {
     if (!chosen) {
-      toast.error('Choose a file first');
+      toast.error(t('documents.chooseFirst'));
       return;
     }
 
-    const problem = documentFileProblem(chosen);
+    const problem = documentFileProblem(chosen, display);
     if (problem) {
       toast.error(problem);
       return;
@@ -73,7 +78,7 @@ export default function EmployeeDocuments({
         type,
         title: title.trim() || undefined,
       });
-      toast.success('Document uploaded');
+      toast.success(t('documents.uploaded'));
       setChosen(null);
       setTitle('');
       if (fileInput.current) fileInput.current.value = '';
@@ -83,11 +88,13 @@ export default function EmployeeDocuments({
   };
 
   const removeDocument = async (id: string, name: string) => {
-    if (!employeeId || !window.confirm(`Delete ${name}?`)) return;
+    if (!employeeId || !window.confirm(t('documents.deleteConfirm', { name }))) {
+      return;
+    }
 
     try {
       await remove.mutateAsync({ employeeId, documentId: id });
-      toast.success('Document deleted');
+      toast.success(t('documents.deleted'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -97,19 +104,21 @@ export default function EmployeeDocuments({
     try {
       await download.mutateAsync(document);
     } catch (error) {
-      toast.error(getErrorMessage(error, 'The file could not be downloaded'));
+      toast.error(getErrorMessage(error, t('documents.downloadFailed')));
     }
   };
 
   const rows = documents.data ?? [];
 
   return (
-    <section aria-label="Employee documents" className="space-y-5">
+    <section aria-label={t('documents.sectionAria')} className="space-y-5">
       {canManage && employeeId && (
         <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-          <p className="mb-3 text-sm font-medium text-slate-900">Add a document</p>
+          <p className="mb-3 text-sm font-medium text-slate-900">
+            {t('documents.addTitle')}
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Type" htmlFor="documentType">
+            <Field label={t('documents.typeLabel')} htmlFor="documentType">
               <select
                 id="documentType"
                 value={type}
@@ -117,17 +126,17 @@ export default function EmployeeDocuments({
               >
                 {DOCUMENT_TYPES.map((value) => (
                   <option key={value} value={value}>
-                    {DOCUMENT_TYPE_LABELS[value]}
+                    {documentTypeLabel(value, display)}
                   </option>
                 ))}
               </select>
             </Field>
-            <Field label="Label (optional)" htmlFor="documentTitle">
+            <Field label={t('documents.titleLabel')} htmlFor="documentTitle">
               <input
                 id="documentTitle"
                 value={title}
                 maxLength={120}
-                placeholder="2026 contract"
+                placeholder={t('documents.titlePlaceholder')}
                 onChange={(event) => setTitle(event.target.value)}
               />
             </Field>
@@ -136,7 +145,7 @@ export default function EmployeeDocuments({
             <input
               ref={fileInput}
               type="file"
-              aria-label="Choose a file"
+              aria-label={t('documents.chooseFile')}
               accept={ACCEPTED_DOCUMENT_TYPES}
               onChange={(event) => setChosen(event.target.files?.[0] ?? null)}
               className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-medium file:text-slate-700 file:shadow-sm"
@@ -152,10 +161,10 @@ export default function EmployeeDocuments({
               ) : (
                 <UploadIcon className="size-4" />
               )}
-              Upload
+              {t('documents.upload')}
             </button>
           </div>
-          <p className="mt-2 text-xs text-slate-500">PDF, JPG or PNG, up to 10 MB each.</p>
+          <p className="mt-2 text-xs text-slate-500">{t('documents.hint')}</p>
         </div>
       )}
 
@@ -165,7 +174,7 @@ export default function EmployeeDocuments({
         </div>
       ) : rows.length === 0 ? (
         <p className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-sm text-slate-400">
-          No documents yet
+          {t('documents.empty')}
         </p>
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
@@ -180,9 +189,9 @@ export default function EmployeeDocuments({
                 </p>
                 <p className="truncate text-xs text-slate-500">
                   {[
-                    DOCUMENT_TYPE_LABELS[document.type],
+                    documentTypeLabel(document.type, display),
                     document.title ? document.name : null,
-                    formatFileSize(document.sizeBytes),
+                    formatFileSize(document.sizeBytes, display),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
@@ -191,7 +200,7 @@ export default function EmployeeDocuments({
               <button
                 type="button"
                 onClick={() => void save(document)}
-                aria-label={`Download ${document.name}`}
+                aria-label={t('documents.download', { name: document.name })}
                 className="flex size-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
               >
                 <DownloadIcon className="size-4" />
@@ -200,7 +209,7 @@ export default function EmployeeDocuments({
                 <button
                   type="button"
                   onClick={() => void removeDocument(document.id, document.name)}
-                  aria-label={`Delete ${document.name}`}
+                  aria-label={t('documents.delete', { name: document.name })}
                   className="flex size-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
                 >
                   <Trash2Icon className="size-4" />

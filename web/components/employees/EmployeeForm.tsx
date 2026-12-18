@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import SalaryComponentsEditor from '@/components/salary/SalaryComponentsEditor';
 import Field from '@/components/ui/Field';
 import { useSession } from '@/hooks/use-auth';
@@ -13,6 +14,7 @@ import { useDepartments } from '@/hooks/use-company-settings';
 import { useDemoStatus } from '@/hooks/use-demo';
 import { useCreateEmployee, useUpdateEmployee } from '@/hooks/use-employees';
 import { getErrorMessage } from '@/lib/errors';
+import type { Translator } from '@/lib/i18n/translate';
 import { buildManagerOptions } from '@/lib/managers';
 import {
   componentProblem,
@@ -26,62 +28,44 @@ import type {
   SalaryComponent,
 } from '@/types';
 
-const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
-const PASSWORD_RULE = 'Use at least 8 characters';
+/** The fields and their rules, written in the language of the screen. */
+function fieldsFor(t: Translator) {
+  const amount = z
+    .number({ error: t('employeeForm.error.amount') })
+    .min(0, t('employeeForm.error.min'));
+  const passwordRule = t('employeeForm.error.password');
 
-const baseFields = {
-  firstName: z.string().trim().min(1, 'First name is required'),
-  lastName: z.string().trim().min(1, 'Last name is required'),
-  phone: z.string().trim().min(1, 'Phone number is required'),
-  joinDate: z.string().min(1, 'Join date is required'),
-  bio: z.string(),
-  position: z.string().trim().min(1, 'Position is required'),
-  basicSalary: amount,
-  employmentStatus: z.enum(['ACTIVE', 'INACTIVE']),
-  email: z.email('Enter a valid email address'),
-  role: z.enum(['EMPLOYEE', 'ADMIN']),
-  sendInvite: z.boolean(),
-  canCheckInAnywhere: z.boolean(),
-  managerId: z.string(),
-};
+  return {
+    firstName: z.string().trim().min(1, t('employeeForm.error.firstName')),
+    lastName: z.string().trim().min(1, t('employeeForm.error.lastName')),
+    phone: z.string().trim().min(1, t('employeeForm.error.phone')),
+    joinDate: z.string().min(1, t('employeeForm.error.joinDate')),
+    bio: z.string(),
+    position: z.string().trim().min(1, t('employeeForm.error.position')),
+    basicSalary: amount,
+    employmentStatus: z.enum(['ACTIVE', 'INACTIVE']),
+    email: z.email(t('employeeForm.error.email')),
+    role: z.enum(['EMPLOYEE', 'ADMIN']),
+    sendInvite: z.boolean(),
+    canCheckInAnywhere: z.boolean(),
+    managerId: z.string(),
+    department: z.string(),
+    password: z
+      .string()
+      .refine((value) => value === '' || value.length >= 8, passwordRule),
+  };
+}
+
+type EmployeeFormFields = ReturnType<typeof fieldsFor>;
+type EmployeeFormValues = z.infer<z.ZodObject<EmployeeFormFields>>;
 
 /** The departments come from the company settings, not from the code. */
-function departmentField(departments: readonly string[]) {
+function departmentField(t: Translator, departments: readonly string[]) {
   return z
     .string()
     .refine(
       (value) => value === '' || departments.includes(value),
-      'Choose a department from the company settings',
-    );
-}
-
-const editFields = {
-  ...baseFields,
-  department: z.string(),
-  password: z
-    .string()
-    .refine((value) => value === '' || value.length >= 8, PASSWORD_RULE),
-};
-
-type EmployeeFormValues = z.infer<z.ZodObject<typeof editFields>>;
-
-const buildEditSchema = (departments: readonly string[]) =>
-  z.object({ ...editFields, department: departmentField(departments) });
-
-function buildCreateSchema(
-  inviteAvailable: boolean,
-  departments: readonly string[],
-) {
-  return z
-    .object({
-      ...editFields,
-      department: departmentField(departments),
-      password: z.string(),
-    })
-    .refine(
-      (values) =>
-        (inviteAvailable && values.sendInvite) || values.password.length >= 8,
-      { path: ['password'], error: PASSWORD_RULE },
+      t('employeeForm.error.department'),
     );
 }
 
@@ -113,15 +97,13 @@ function toDefaultValues(employee?: Employee): EmployeeFormValues {
   };
 }
 
-function announceCreated(invite: InviteStatus | undefined) {
+function announceCreated(invite: InviteStatus | undefined, t: Translator) {
   if (invite === 'QUEUED') {
-    toast.success('Employee created. An invitation email is on its way.');
+    toast.success(t('employeeForm.createdInvited'));
   } else if (invite === 'FAILED') {
-    toast.error(
-      'Employee created, but the invitation could not be sent. Use "Resend invite" on their card.',
-    );
+    toast.error(t('employeeForm.createdInviteFailed'));
   } else {
-    toast.success('Employee created');
+    toast.success(t('employeeForm.created'));
   }
 }
 
@@ -137,6 +119,8 @@ export default function EmployeeForm({
   onSuccess,
   onCancel,
 }: EmployeeFormProps) {
+  const display = useDisplay();
+  const { t } = display;
   const isEdit = Boolean(initialData);
   const { data: session } = useSession();
   // Only the owner admin decides who gets admin access. Until the session is
@@ -167,13 +151,18 @@ export default function EmployeeForm({
     return departments;
   }, [departments, initialData?.department]);
   const inviteAvailable = !isEdit && demoStatus.data === false;
-  const schema = useMemo(
-    () =>
-      isEdit
-        ? buildEditSchema(departments)
-        : buildCreateSchema(inviteAvailable, departments),
-    [isEdit, inviteAvailable, departments],
-  );
+  const schema = useMemo(() => {
+    const fields = fieldsFor(t);
+    const department = departmentField(t, departments);
+    if (isEdit) return z.object({ ...fields, department });
+    return z
+      .object({ ...fields, department, password: z.string() })
+      .refine(
+        (values) =>
+          (inviteAvailable && values.sendInvite) || values.password.length >= 8,
+        { path: ['password'], error: t('employeeForm.error.password') },
+      );
+  }, [t, isEdit, inviteAvailable, departments]);
   const createEmployee = useCreateEmployee();
   const updateEmployee = useUpdateEmployee();
 
@@ -203,7 +192,7 @@ export default function EmployeeForm({
       ...rest
     } = values;
     if (canViewSalaries) {
-      const problem = componentProblem(components);
+      const problem = componentProblem(components, display);
       if (problem) {
         setSalaryError(problem);
         return;
@@ -242,7 +231,7 @@ export default function EmployeeForm({
           ...managerChange,
           ...(inviteAvailable && wantsInvite ? {} : { password }),
         });
-        announceCreated(created.invite);
+        announceCreated(created.invite, t);
       }
       onSuccess();
     } catch (error) {
@@ -253,22 +242,22 @@ export default function EmployeeForm({
   return (
     <form onSubmit={onSubmit} noValidate className="animate-fade-in space-y-5 sm:space-y-6">
       <div className="card p-4 sm:p-6">
-        <h3 className={sectionTitle}>Personal Information</h3>
+        <h3 className={sectionTitle}>{t('employeeForm.section.personal')}</h3>
         <div className={sectionGrid}>
-          <Field label="First Name" htmlFor="firstName" error={errors.firstName?.message}>
+          <Field label={t('employeeForm.firstName')} htmlFor="firstName" error={errors.firstName?.message}>
             <input id="firstName" type="text" autoComplete="given-name" {...register('firstName')} />
           </Field>
-          <Field label="Last Name" htmlFor="lastName" error={errors.lastName?.message}>
+          <Field label={t('employeeForm.lastName')} htmlFor="lastName" error={errors.lastName?.message}>
             <input id="lastName" type="text" autoComplete="family-name" {...register('lastName')} />
           </Field>
-          <Field label="Phone Number" htmlFor="phone" error={errors.phone?.message}>
+          <Field label={t('employeeForm.phone')} htmlFor="phone" error={errors.phone?.message}>
             <input id="phone" type="tel" autoComplete="tel" {...register('phone')} />
           </Field>
-          <Field label="Join Date" htmlFor="joinDate" error={errors.joinDate?.message}>
+          <Field label={t('employeeForm.joinDate')} htmlFor="joinDate" error={errors.joinDate?.message}>
             <input id="joinDate" type="date" {...register('joinDate')} />
           </Field>
           <Field
-            label="Bio (Optional)"
+            label={t('employeeForm.bio')}
             htmlFor="bio"
             error={errors.bio?.message}
             className="sm:col-span-2"
@@ -276,7 +265,7 @@ export default function EmployeeForm({
             <textarea
               id="bio"
               rows={3}
-              placeholder="Brief description..."
+              placeholder={t('employeeForm.bioPlaceholder')}
               className="resize-none"
               {...register('bio')}
             />
@@ -285,11 +274,11 @@ export default function EmployeeForm({
       </div>
 
       <div className="card p-4 sm:p-6">
-        <h3 className={sectionTitle}>Employment Details</h3>
+        <h3 className={sectionTitle}>{t('employeeForm.section.employment')}</h3>
         <div className={sectionGrid}>
-          <Field label="Department" htmlFor="department" error={errors.department?.message}>
+          <Field label={t('employeeForm.department')} htmlFor="department" error={errors.department?.message}>
             <select id="department" {...register('department')}>
-              <option value="">Select Department</option>
+              <option value="">{t('employeeForm.selectDepartment')}</option>
               {departmentOptions.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -297,13 +286,13 @@ export default function EmployeeForm({
               ))}
             </select>
           </Field>
-          <Field label="Position" htmlFor="position" error={errors.position?.message}>
+          <Field label={t('employeeForm.position')} htmlFor="position" error={errors.position?.message}>
             <input id="position" type="text" {...register('position')} />
           </Field>
           {canViewSalaries && (
             <>
               <Field
-                label="Basic Salary"
+                label={t('employeeForm.basicSalary')}
                 htmlFor="basicSalary"
                 error={errors.basicSalary?.message}
               >
@@ -319,25 +308,25 @@ export default function EmployeeForm({
           )}
           {isEdit && (
             <Field
-              label="State"
+              label={t('employeeForm.state')}
               htmlFor="employmentStatus"
               error={errors.employmentStatus?.message}
             >
               <select id="employmentStatus" {...register('employmentStatus')}>
-                <option value="ACTIVE">Active</option>
-                <option value="INACTIVE">Inactive</option>
+                <option value="ACTIVE">{t('employeeForm.active')}</option>
+                <option value="INACTIVE">{t('employeeForm.inactive')}</option>
               </select>
             </Field>
           )}
           {role !== 'ADMIN' && (
             <Field
-              label="Reports to"
+              label={t('employeeForm.reportsTo')}
               htmlFor="managerId"
               error={errors.managerId?.message}
               className="sm:col-span-2"
             >
               <select id="managerId" aria-describedby="managerId-hint" {...register('managerId')}>
-                <option value="">No manager (top of the hierarchy)</option>
+                <option value="">{t('employeeForm.noManager')}</option>
                 {managerOptions.map((option) => (
                   <option key={option.id} value={option.id}>
                     {option.label}
@@ -345,7 +334,7 @@ export default function EmployeeForm({
                 ))}
               </select>
               <p id="managerId-hint" className="mt-1.5 text-xs text-slate-500">
-                The direct manager. Only active employees with the Employee role are listed.
+                {t('employeeForm.managerHint')}
               </p>
             </Field>
           )}
@@ -359,10 +348,10 @@ export default function EmployeeForm({
             />
             <div>
               <label htmlFor="canCheckInAnywhere" className="block">
-                Can check in from anywhere
+                {t('employeeForm.anywhere')}
               </label>
               <p id="canCheckInAnywhere-hint" className="mt-0.5 text-xs text-slate-500">
-                For field or remote staff who do not have to be at a work location to clock in.
+                {t('employeeForm.anywhereHint')}
               </p>
             </div>
           </div>
@@ -371,11 +360,9 @@ export default function EmployeeForm({
 
       {canViewSalaries && (
         <div className="card p-4 sm:p-6">
-          <h3 className={sectionTitle}>Salary Components</h3>
+          <h3 className={sectionTitle}>{t('employeeForm.section.salary')}</h3>
           <p className="mb-4 -mt-2 text-xs text-slate-500">
-            Everything the pay is made of beyond the basic salary. Each line has
-            its own name and shows on the payslip, so insurance, tax and a loan
-            are never one anonymous figure.
+            {t('employeeForm.salaryNote')}
           </p>
           <SalaryComponentsEditor
             basicSalary={basicSalary}
@@ -394,10 +381,10 @@ export default function EmployeeForm({
       )}
 
       <div className="card p-4 sm:p-6">
-        <h3 className={sectionTitle}>Account Setup</h3>
+        <h3 className={sectionTitle}>{t('employeeForm.section.account')}</h3>
         <div className={sectionGrid}>
           <Field
-            label="Work Email"
+            label={t('employeeForm.workEmail')}
             htmlFor="email"
             error={errors.email?.message}
             className="sm:col-span-2"
@@ -415,18 +402,19 @@ export default function EmployeeForm({
               />
               <div>
                 <label htmlFor="sendInvite" className="block">
-                  Send an invitation email instead of setting a password
+                  {t('employeeForm.sendInvite')}
                 </label>
                 <p id="sendInvite-hint" className="mt-0.5 text-xs text-slate-500">
-                  The employee chooses their own password from a link that works once and expires
-                  in 48 hours.
+                  {t('employeeForm.sendInviteHint')}
                 </p>
               </div>
             </div>
           )}
           {!inviting && (
             <Field
-              label={isEdit ? 'Change Password' : 'Password'}
+              label={
+                isEdit ? t('employeeForm.changePassword') : t('employeeForm.password')
+              }
               htmlFor="password"
               error={errors.password?.message}
             >
@@ -434,25 +422,26 @@ export default function EmployeeForm({
                 id="password"
                 type="password"
                 autoComplete="new-password"
-                placeholder={isEdit ? 'Leave blank to keep current' : undefined}
+                placeholder={
+                  isEdit ? t('employeeForm.keepPassword') : undefined
+                }
                 {...register('password')}
               />
             </Field>
           )}
           {canManageRoles && (
             <Field
-              label="System Role"
+              label={t('employeeForm.role')}
               htmlFor="role"
               error={errors.role?.message}
               className="sm:col-span-2"
             >
               <select id="role" aria-describedby="role-hint" {...register('role')}>
-                <option value="EMPLOYEE">Employee</option>
-                <option value="ADMIN">Admin</option>
+                <option value="EMPLOYEE">{t('employeeForm.role.employee')}</option>
+                <option value="ADMIN">{t('employeeForm.role.admin')}</option>
               </select>
               <p id="role-hint" className="mt-1.5 text-xs text-slate-500">
-                A new admin starts with no permissions. Tick them in Settings, Team
-                access.
+                {t('employeeForm.roleHint')}
               </p>
             </Field>
           )}
@@ -461,7 +450,7 @@ export default function EmployeeForm({
 
       <div className="flex flex-col-reverse gap-3 pt-1 sm:flex-row sm:justify-end">
         <button type="button" className="btn-secondary" onClick={onCancel}>
-          Cancel
+          {t('employeeForm.cancel')}
         </button>
         <button
           type="submit"
@@ -469,7 +458,7 @@ export default function EmployeeForm({
           className="btn-primary flex items-center justify-center disabled:opacity-50"
         >
           {isSubmitting && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-          {isEdit ? 'Update Employee' : 'Create Employee'}
+          {isEdit ? t('employeeForm.update') : t('employeeForm.create')}
         </button>
       </div>
     </form>

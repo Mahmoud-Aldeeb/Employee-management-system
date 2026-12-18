@@ -62,6 +62,13 @@ export function formatClock(locale: Locale, date: Date) {
 }
 
 /** A month heading: "December 2026" or "ديسمبر ٢٠٢٦". */
+/** A day and its month, the way a card writes it: "Dec 17" or "17 ديسمبر". */
+export function formatDayMonth(locale: Locale, date: Date) {
+  return locale === 'ar'
+    ? intl(locale, { day: 'numeric', month: 'short' }).format(date)
+    : format(date, 'MMM dd');
+}
+
 export function formatMonth(locale: Locale, date: Date) {
   return locale === 'ar'
     ? intl(locale, { month: 'long', year: 'numeric' }).format(date)

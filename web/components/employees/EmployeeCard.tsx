@@ -1,4 +1,7 @@
+'use client';
+
 import { FileTextIcon, MailIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { useT } from '@/components/i18n/LocaleProvider';
 import type { Employee } from '@/types';
 
 interface EmployeeCardProps {
@@ -16,6 +19,7 @@ export default function EmployeeCard({
   onResendInvite,
   onDocuments,
 }: EmployeeCardProps) {
+  const t = useT();
   const fullName = `${employee.firstName} ${employee.lastName}`;
   const initials = `${employee.firstName[0] ?? ''}${employee.lastName[0] ?? ''}`.toUpperCase();
   const invited = Boolean(employee.user?.invitedAt) && !employee.isDeleted;
@@ -30,16 +34,16 @@ export default function EmployeeCard({
 
       <div className="absolute left-3 top-3 flex gap-2">
         <span className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm backdrop-blur-sm">
-          {employee.department || 'Remote'}
+          {employee.department || t('employees.remote')}
         </span>
         {employee.isDeleted && (
           <span className="rounded bg-red-500/60 px-2.5 py-1 text-xs font-medium text-white">
-            DELETED
+            {t('employees.badge.deleted')}
           </span>
         )}
         {invited && (
           <span className="rounded bg-amber-500/90 px-2.5 py-1 text-xs font-medium text-white">
-            INVITED
+            {t('employees.badge.invited')}
           </span>
         )}
       </div>
@@ -49,7 +53,9 @@ export default function EmployeeCard({
           <h3 className="truncate text-slate-900">{fullName}</h3>
           <p className="truncate text-xs text-slate-500">{employee.position}</p>
           {employee.managerName && (
-            <p className="truncate text-xs text-slate-400">{`Reports to ${employee.managerName}`}</p>
+            <p className="truncate text-xs text-slate-400">
+              {t('employees.reportsTo', { name: employee.managerName })}
+            </p>
           )}
         </div>
         {!employee.isDeleted && (
@@ -58,7 +64,7 @@ export default function EmployeeCard({
               <button
                 type="button"
                 onClick={() => onResendInvite(employee)}
-                aria-label={`Resend invite to ${fullName}`}
+                aria-label={t('employees.resendInvite', { name: fullName })}
                 className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-amber-200 hover:text-amber-600"
               >
                 <MailIcon className="size-4" />
@@ -68,7 +74,7 @@ export default function EmployeeCard({
               <button
                 type="button"
                 onClick={() => onDocuments(employee)}
-                aria-label={`Documents for ${fullName}`}
+                aria-label={t('employees.documentsFor', { name: fullName })}
                 className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
               >
                 <FileTextIcon className="size-4" />
@@ -77,7 +83,7 @@ export default function EmployeeCard({
             <button
               type="button"
               onClick={() => onEdit(employee)}
-              aria-label={`Edit ${fullName}`}
+              aria-label={t('employees.edit', { name: fullName })}
               className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
             >
               <PencilIcon className="size-4" />
@@ -85,7 +91,7 @@ export default function EmployeeCard({
             <button
               type="button"
               onClick={() => onDelete(employee)}
-              aria-label={`Delete ${fullName}`}
+              aria-label={t('employees.delete', { name: fullName })}
               className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
             >
               <Trash2Icon className="size-4" />

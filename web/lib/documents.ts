@@ -1,3 +1,6 @@
+import { ENGLISH_DISPLAY, type Display } from '@/lib/i18n/display';
+import { formatDecimal, formatNumber } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
 import type { DocumentType, EmployeeDocument } from '@/types';
 
 export const DOCUMENT_TYPES: readonly DocumentType[] = [
@@ -14,23 +17,49 @@ export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
   OTHER: 'Other',
 };
 
+const DOCUMENT_TYPE_KEYS: Record<DocumentType, MessageKey> = {
+  CONTRACT: 'documents.type.CONTRACT',
+  ID: 'documents.type.ID',
+  CERTIFICATE: 'documents.type.CERTIFICATE',
+  OTHER: 'documents.type.OTHER',
+};
+
+/** The document's kind in the reader's language. */
+export function documentTypeLabel(
+  type: DocumentType,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  return display.t(DOCUMENT_TYPE_KEYS[type]);
+}
+
 export const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_DOCUMENT_TYPES = '.pdf,.jpg,.jpeg,.png';
 
-export function formatFileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+export function formatFileSize(
+  bytes: number,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const { locale } = display;
+  if (bytes < 1024) return `${formatNumber(locale, bytes)} B`;
+  if (bytes < 1024 * 1024) {
+    return `${formatNumber(locale, Math.round(bytes / 1024))} KB`;
+  }
+  return `${formatDecimal(locale, bytes / (1024 * 1024), 1)} MB`;
 }
 
 /** The check the browser can do before the file is sent at all. */
-export function documentFileProblem(file: File) {
-  if (file.size === 0) return 'The file is empty';
-  if (file.size > MAX_DOCUMENT_BYTES) return 'Each file must be 10 MB or smaller';
+export function documentFileProblem(
+  file: File,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  if (file.size === 0) return display.t('documents.problem.empty');
+  if (file.size > MAX_DOCUMENT_BYTES) {
+    return display.t('documents.problem.tooBig');
+  }
 
   const extension = file.name.split('.').pop()?.toLowerCase();
   if (!extension || !['pdf', 'jpg', 'jpeg', 'png'].includes(extension)) {
-    return 'Only PDF, JPG and PNG files can be uploaded';
+    return display.t('documents.problem.type');
   }
 
   return null;
