@@ -9,10 +9,12 @@ import { z } from 'zod';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
+import { useCompanySettings } from '@/hooks/use-company-settings';
 import { useCreateCorrection } from '@/hooks/use-corrections';
 import { useLeaveApprovers } from '@/hooks/use-leaves';
 import {
   CORRECTION_TYPES,
+  DEFAULT_WEEKEND_DAYS,
   correctionTypeLabel,
   describeCorrectionRoute,
   fieldsFor,
@@ -25,7 +27,11 @@ import { getErrorMessage } from '@/lib/errors';
 import type { Display } from '@/lib/i18n/display';
 import type { CorrectionInput, CorrectionType } from '@/types';
 
-function buildSchema(today: string, { t }: Display) {
+function buildSchema(
+  today: string,
+  { t }: Display,
+  weekendDays: readonly number[],
+) {
   const earliest = windowStart(today);
   const visible = (type: CorrectionType, date: string) => fieldsFor(type, date === today);
 
@@ -51,7 +57,7 @@ function buildSchema(today: string, { t }: Display) {
       error: t('correctionForm.error.window'),
       path: ['date'],
     })
-    .refine((value) => !value.date || !isWeekendKey(value.date), {
+    .refine((value) => !value.date || !isWeekendKey(value.date, weekendDays), {
       error: t('correctionForm.error.weekend'),
       path: ['date'],
     })
@@ -104,7 +110,12 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
   const { t } = display;
   const [today] = useState(() => cairoDateKey());
   const [file, setFile] = useState<File | null>(null);
-  const schema = useMemo(() => buildSchema(today, display), [today, display]);
+  const { data: settings } = useCompanySettings();
+  const weekendDays = settings?.weekendDays ?? DEFAULT_WEEKEND_DAYS;
+  const schema = useMemo(
+    () => buildSchema(today, display, weekendDays),
+    [today, display, weekendDays],
+  );
   const create = useCreateCorrection();
   const { data: route } = useLeaveApprovers(true);
 
@@ -117,7 +128,7 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
     resolver: zodResolver(schema),
     defaultValues: {
       type: initialType ?? 'MISSING_CHECK_OUT',
-      date: initialDate ?? latestWorkday(today),
+      date: initialDate ?? latestWorkday(today, weekendDays),
       checkIn: '',
       checkOut: '',
       reason: '',
