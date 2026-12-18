@@ -15,6 +15,8 @@ export interface ImportValues {
   joinDate: string;
   basicSalary: number;
   managerEmail: string;
+  /** What the sheet typed, empty when the importer should give the next one. */
+  staffNumber: string;
 }
 
 export interface ImportRow {
@@ -34,6 +36,7 @@ export interface ImportContext {
   departments: string[];
   defaultDepartment: string;
   takenEmails: Set<string>;
+  takenStaffNumbers: Set<string>;
   managers: Map<string, ImportManager>;
   links: ManagerLinks;
 }
@@ -179,6 +182,7 @@ function readRow(
       joinDate: joinDate ?? '',
       basicSalary: basicSalary ?? 0,
       managerEmail: text('managerEmail').toLowerCase(),
+      staffNumber: text('staffNumber'),
     },
     errors,
   };
@@ -261,6 +265,7 @@ export function validateRows(rows: ImportRow[], context: ImportContext) {
       .filter((row) => row.values.email && !row.errors.length)
       .map((row) => [row.values.email, row]),
   );
+  const byStaffNumber = new Map<string, ImportRow>();
 
   for (const row of validated) {
     if (row.errors.length) continue;
@@ -268,6 +273,20 @@ export function validateRows(rows: ImportRow[], context: ImportContext) {
 
     if (context.takenEmails.has(values.email)) {
       row.errors.push('This email already has an account');
+    }
+
+    if (values.staffNumber) {
+      const key = values.staffNumber.toUpperCase();
+      const earlier = byStaffNumber.get(key);
+      if (earlier) {
+        row.errors.push(
+          `This staff number is already on row ${earlier.rowNumber}`,
+        );
+      } else if (context.takenStaffNumbers.has(key)) {
+        row.errors.push(`The staff number "${values.staffNumber}" is taken`);
+      } else {
+        byStaffNumber.set(key, row);
+      }
     }
 
     if (values.department) {

@@ -31,7 +31,12 @@ export class ProfileController {
     if (!employee) {
       return { firstName: 'Admin', lastName: '', email: user.email };
     }
-    return employee;
+    return {
+      ...employee.toObject(),
+      // The employee reads their own number, so a record that predates the
+      // numbering gets one the first time they open the page.
+      staffNumber: await this.employees.ensureStaffNumber(String(employee._id)),
+    };
   }
 
   @Post()

@@ -29,6 +29,10 @@ export class Employee {
   @Prop({ required: true })
   position!: string;
 
+  /** EMP-001: the number the company knows the employee by. */
+  @Prop({ type: String, trim: true })
+  staffNumber?: string;
+
   @Prop({
     type: String,
     enum: EmploymentStatus,
@@ -61,3 +65,10 @@ export class Employee {
 }
 
 export const EmployeeSchema = SchemaFactory.createForClass(Employee);
+
+// One employee per number, whatever case it was typed in. Sparse, because a
+// record that predates the number has none until the backfill runs.
+EmployeeSchema.index(
+  { staffNumber: 1 },
+  { unique: true, sparse: true, collation: { locale: 'en', strength: 2 } },
+);

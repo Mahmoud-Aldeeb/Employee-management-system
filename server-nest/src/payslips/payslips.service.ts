@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import type { Connection, Model } from 'mongoose';
+import type { Connection, Model, Types } from 'mongoose';
 import { describeValues } from '../audit/audit-diff.js';
 import { AuditAction } from '../audit/audit.types.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -100,6 +100,9 @@ export class PayslipsService {
             [
               {
                 employeeId: employee._id,
+                staffNumber: await this.employees.ensureStaffNumber(
+                  String(employee._id),
+                ),
                 month: dto.month,
                 year: dto.year,
                 basicSalary,
@@ -172,7 +175,9 @@ export class PayslipsService {
       .lean()
       .exec();
 
-    return found.map((payslip) => ({
+    return Promise.all(
+      found.map(async (payslip) => ({
+      staffNumber: await this.settledStaffNumber(payslip),
       employee: payslip.employeeId,
       month: payslip.month,
       year: payslip.year,
@@ -185,7 +190,8 @@ export class PayslipsService {
       allowances: payslip.allowances,
       deductions: payslip.deductions,
       netSalary: payslip.netSalary,
-    }));
+      })),
+    );
   }
 
   /**
@@ -249,6 +255,7 @@ export class PayslipsService {
     return {
       ...payslip,
       id: String(payslip._id),
+      staffNumber: await this.settledStaffNumber(payslip),
       employee: payslip.employeeId,
     };
   }
@@ -270,6 +277,7 @@ export class PayslipsService {
       employee: {
         firstName: employee.firstName,
         lastName: employee.lastName,
+        staffNumber: payslip.staffNumber ?? employee.staffNumber ?? '',
         position: employee.position,
         department: employee.department ?? null,
         email: employee.email,
@@ -335,6 +343,34 @@ export class PayslipsService {
     return normalizeComponents(current);
   }
 
+  /**
+   * The number a payslip shows. A payslip issued before the numbering has none
+   * of its own, so it is given the employee's once, and keeps it from then on.
+   */
+  private async settledStaffNumber(payslip: {
+    _id: unknown;
+    staffNumber?: string;
+    employeeId: unknown;
+  }) {
+    if (payslip.staffNumber) return payslip.staffNumber;
+    const employee = payslip.employeeId as {
+      _id?: Types.ObjectId | string;
+    } | null;
+    if (!employee?._id) return '';
+
+    const number = await this.employees.ensureStaffNumber(String(employee._id));
+    if (number) {
+      await this.payslipModel
+        .updateOne(
+          { _id: payslip._id, staffNumber: { $exists: false } },
+          { $set: { staffNumber: number } },
+        )
+        .exec()
+        .catch(() => undefined);
+    }
+    return number;
+  }
+
   private async page(scope: MongoFilter, query: PageQueryDto) {
     const [found, total] = await Promise.all([
       this.payslipModel
@@ -350,15 +386,18 @@ export class PayslipsService {
     ]);
     const { rows, nextCursor } = slicePage(found, query.limit, createdAtOf);
 
-    const data = rows.map((payslip) => ({
+    const data = await Promise.all(
+      rows.map(async (payslip) => ({
       ...payslip,
       id: String(payslip._id),
+      staffNumber: await this.settledStaffNumber(payslip),
       employee: payslip.employeeId,
       employeeId: payslip.employeeId ? String(payslip.employeeId._id) : null,
       // A partial month paid less than the contract, so the row shows the
       // figure the net was worked out from.
       basicSalary: payslip.paidBasicSalary ?? payslip.basicSalary,
-    }));
+      })),
+    );
 
     return { data, nextCursor, ...(total === undefined ? {} : { total }) };
   }

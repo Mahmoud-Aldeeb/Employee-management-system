@@ -13,6 +13,7 @@ export interface PayrollSheetInput {
 }
 
 const HEADERS = [
+  'Staff number',
   'Employee',
   'Department',
   'Position',
@@ -30,7 +31,7 @@ const HEADERS = [
   'Deduction reasons',
 ];
 
-const WIDTHS = [24, 18, 20, 18, 14, 12, 12, 10, 12, 17, 17, 16, 16, 14, 60];
+const WIDTHS = [16, 24, 18, 20, 18, 14, 12, 12, 10, 12, 17, 17, 16, 16, 14, 60];
 
 /** `Payroll 11-2026`, the one sheet of a month's export. */
 export function payrollSheetName(period: MonthPeriod) {
@@ -59,6 +60,7 @@ function reasonsOf(line: PayrollLine, currency: string) {
 function lineRow(line: PayrollLine, currency: string): XlsxRow {
   return {
     cells: [
+      { value: line.staffNumber },
       { value: `${line.firstName} ${line.lastName}` },
       { value: line.department ?? '' },
       { value: line.position },

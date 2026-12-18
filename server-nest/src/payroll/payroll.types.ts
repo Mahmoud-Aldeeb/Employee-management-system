@@ -6,6 +6,7 @@ export type PayrollLineStatus = 'ready' | 'issued' | 'skipped';
 /** One employee's row in a payroll preview or export. */
 export interface PayrollLine {
   employeeId: string;
+  staffNumber: string;
   firstName: string;
   lastName: string;
   position: string;
