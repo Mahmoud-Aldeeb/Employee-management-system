@@ -50,6 +50,16 @@ describe('days', () => {
     expect(isWeekendKey('2026-11-29')).toBe(false);
   });
 
+  it('follows the company weekend days', () => {
+    const saturdayAndSunday = [6, 0];
+
+    expect(isWeekendKey('2026-11-27', saturdayAndSunday)).toBe(false);
+    expect(isWeekendKey('2026-11-29', saturdayAndSunday)).toBe(true);
+    expect(latestWorkday('2026-11-30', saturdayAndSunday)).toBe('2026-11-27');
+    expect(canCorrectDay('2026-11-27', TODAY, saturdayAndSunday)).toBe(true);
+    expect(canCorrectDay('2026-11-29', TODAY, saturdayAndSunday)).toBe(false);
+  });
+
   it('finds the latest workday before today', () => {
     expect(latestWorkday('2026-11-30')).toBe('2026-11-29');
     expect(latestWorkday('2026-11-29')).toBe('2026-11-26');
