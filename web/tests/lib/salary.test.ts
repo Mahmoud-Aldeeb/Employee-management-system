@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { createDisplay } from '@/lib/i18n/display';
 import {
   componentAmount,
   componentDetail,
+  componentName,
   componentProblem,
   legacyComponents,
   salaryTotals,
@@ -87,5 +89,19 @@ describe('salary lines', () => {
     expect(componentProblem([percent('Tax', 'DEDUCTION', 120)])).toMatch(/more than 100%/);
     expect(componentProblem([percent('Tax', 'DEDUCTION', 100)])).toBeNull();
     expect(componentProblem([fixed('Loan', 'DEDUCTION', -1)])).toMatch(/0 or more/);
+  });
+});
+
+describe('the names the app writes itself', () => {
+  it('translates the two lines the app writes itself', () => {
+    const arabic = createDisplay('ar');
+    expect(componentName('Allowances', arabic)).toBe('البدلات');
+    expect(componentName('Deductions on record', arabic)).toBe('الخصومات');
+  });
+
+  it('leaves a name the admin typed alone', () => {
+    const arabic = createDisplay('ar');
+    expect(componentName('Social insurance', arabic)).toBe('Social insurance');
+    expect(componentName('بدل مواصلات', arabic)).toBe('بدل مواصلات');
   });
 });

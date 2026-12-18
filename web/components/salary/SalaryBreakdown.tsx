@@ -2,6 +2,7 @@
 
 import { WalletIcon } from 'lucide-react';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { componentName } from '@/lib/salary';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { formatMoney } from '@/lib/format';
 import { formatDayLabel } from '@/lib/i18n/format';
@@ -20,7 +21,8 @@ interface Row {
 
 export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakdownProps) {
   const currency = useCurrency();
-  const { t, locale } = useDisplay();
+  const display = useDisplay();
+  const { t, locale } = display;
   const components = salary.components ?? [];
 
   // A salary written before the lines existed still shows the two figures it
@@ -28,7 +30,7 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
   const rows: Row[] =
     components.length > 0
       ? components.map((component) => ({
-          label: component.name,
+          label: componentName(component.name, display),
           detail: component.detail,
           value: `${component.kind === 'EARNING' ? '+' : '-'} ${formatMoney(component.amount, currency)}`,
         }))
