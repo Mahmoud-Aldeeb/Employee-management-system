@@ -42,22 +42,34 @@ export interface TimeFields {
   checkOut: FieldRule;
 }
 
-export function isWeekendKey(key: string) {
-  const weekday = getDay(parseISO(key));
-  return weekday === 5 || weekday === 6;
+/** Friday and Saturday, until the company settings load. */
+export const DEFAULT_WEEKEND_DAYS: readonly number[] = [5, 6];
+
+export function isWeekendKey(
+  key: string,
+  weekendDays: readonly number[] = DEFAULT_WEEKEND_DAYS,
+) {
+  return weekendDays.includes(getDay(parseISO(key)));
 }
 
-export function canCorrectDay(key: string, todayKey: string) {
+export function canCorrectDay(
+  key: string,
+  todayKey: string,
+  weekendDays: readonly number[] = DEFAULT_WEEKEND_DAYS,
+) {
   return (
     key <= todayKey &&
     key >= addDaysToKey(todayKey, -CORRECTION_WINDOW_DAYS) &&
-    !isWeekendKey(key)
+    !isWeekendKey(key, weekendDays)
   );
 }
 
-export function latestWorkday(todayKey: string) {
+export function latestWorkday(
+  todayKey: string,
+  weekendDays: readonly number[] = DEFAULT_WEEKEND_DAYS,
+) {
   let key = addDaysToKey(todayKey, -1);
-  while (isWeekendKey(key)) key = addDaysToKey(key, -1);
+  while (isWeekendKey(key, weekendDays)) key = addDaysToKey(key, -1);
   return key;
 }
 
