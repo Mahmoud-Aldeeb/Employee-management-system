@@ -58,14 +58,28 @@ export function useAllCorrections({
   });
 }
 
+/** The request as a form, when the employee attached a file to it. */
+function correctionForm(
+  input: Omit<CorrectionInput, "file">,
+  file: File,
+) {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined && value !== "") form.append(key, String(value));
+  }
+  form.append("file", file);
+  return form;
+}
+
 export function useCreateCorrection() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (input: CorrectionInput) => {
+    mutationFn: async ({ file, ...input }: CorrectionInput) => {
+      const body = file ? correctionForm(input, file) : input;
       const { data } = await api.post<{ data: { status: LeaveStatus } }>(
         "/attendance/corrections",
-        input,
+        body,
       );
       return data.data;
     },

@@ -132,6 +132,10 @@ export const ar: Record<MessageKey, string> = {
   'correctionForm.cairoTime': 'الأوقات بتوقيت القاهرة.',
   'correctionForm.reason': 'السبب',
   'correctionForm.reasonPlaceholder': 'اشرح باختصار ما الذي حدث...',
+  'corrections.attachedFile': 'الملف المرفق: {name}',
+  'correctionForm.attachFile': 'أرفق ملف (اختياري)',
+  'correctionForm.attachHint':
+    'PDF أو JPG أو PNG بحجم أقصى 10 ميجابايت. سكرين شوت من التذكرة أو المحادثة بيساعد مديرك يقرر.',
   'correctionForm.evidence': 'رابط يدعم الطلب (اختياري)',
   'correctionForm.cancel': 'إلغاء',
   'correctionForm.send': 'إرسال الطلب',

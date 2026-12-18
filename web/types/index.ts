@@ -240,6 +240,13 @@ export interface AttendanceCorrection {
   date: string;
   reason: string;
   evidenceUrl: string | null;
+  /** The file the employee attached, when they attached one. */
+  evidence?: {
+    name: string;
+    mimeType: string;
+    sizeBytes: number;
+    downloadUrl: string;
+  } | null;
   proposedCheckIn: string | null;
   proposedCheckOut: string | null;
   status: LeaveStatus;
@@ -272,6 +279,8 @@ export interface CorrectionInput {
   checkOut?: string;
   reason: string;
   evidenceUrl?: string;
+  /** A PDF or picture that backs the request up, sent as the form's file. */
+  file?: File;
 }
 
 export interface LeaveApprover {
