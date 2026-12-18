@@ -39,6 +39,8 @@ export interface DocumentView {
   sizeBytes: number;
   createdAt: Date;
   downloadUrl: string;
+  /** True when the signed-in account uploaded this file itself. */
+  uploadedByMe: boolean;
 }
 
 export interface DocumentFile {
@@ -58,12 +60,14 @@ interface StoredDocument {
   mimeType: string;
   sizeBytes: number;
   createdAt: Date;
+  uploadedById: unknown;
 }
 
 /**
- * Files attached to an employee record: contracts, IDs, certificates. Only the
- * admins who manage that employee can list, upload or delete them; the
- * employee sees and downloads their own. Nothing is ever served from a public
+ * Files attached to an employee record: contracts, IDs, certificates. An admin
+ * who manages the employee can list, upload and delete any of them; the
+ * employee lists, downloads and uploads to their own record, and may delete
+ * only what they uploaded themselves. Nothing is ever served from a public
  * URL: every byte goes through a signed-in request that passes these checks.
  */
 @Injectable()
@@ -90,8 +94,10 @@ export class DocumentsService {
       );
     }
 
-    return this.listOf(employeeId, (documentId) =>
-      `/employees/${employeeId}/documents/${documentId}/file`,
+    return this.listOf(
+      employeeId,
+      (documentId) => `/employees/${employeeId}/documents/${documentId}/file`,
+      actor,
     );
   }
 
@@ -100,8 +106,10 @@ export class DocumentsService {
     const employeeId = await this.ownEmployeeId(actor);
     if (!employeeId) throw new NotFoundException('Employee not found');
 
-    return this.listOf(employeeId, (documentId) =>
-      `/documents/mine/${documentId}/file`,
+    return this.listOf(
+      employeeId,
+      (documentId) => `/documents/mine/${documentId}/file`,
+      actor,
     );
   }
 
@@ -176,8 +184,41 @@ export class DocumentsService {
       data: this.toView(
         created,
         `/employees/${employeeId}/documents/${String(created._id)}/file`,
+        actor,
       ),
     };
+  }
+
+  /** An employee attaching a file to their own record. */
+  async uploadForMine(
+    dto: UploadDocumentDto,
+    file: UploadedDocument | undefined,
+    actor: JwtPayload,
+  ) {
+    const employeeId = await this.ownEmployeeId(actor);
+    if (!employeeId) throw new NotFoundException('Employee not found');
+
+    return this.upload(employeeId, dto, file, actor);
+  }
+
+  /** An employee removing a file they uploaded themselves. */
+  async removeMine(documentId: string, actor: JwtPayload) {
+    const employeeId = await this.ownEmployeeId(actor);
+    if (!employeeId) throw new NotFoundException('Employee not found');
+
+    const document = await this.documentModel
+      .findOne({ _id: documentId, employeeId })
+      .lean()
+      .exec();
+    if (!document) throw new NotFoundException('Document not found');
+
+    if (String(document.uploadedById) !== String(actor.id)) {
+      throw new ForbiddenException(
+        'You can only delete a document you uploaded',
+      );
+    }
+
+    return this.remove(employeeId, documentId, actor);
   }
 
   async fileForEmployee(
@@ -245,6 +286,7 @@ export class DocumentsService {
   private async listOf(
     employeeId: string,
     downloadUrl: (documentId: string) => string,
+    actor: JwtPayload,
   ): Promise<{ data: DocumentView[] }> {
     const documents = await this.documentModel
       .find({ employeeId })
@@ -254,7 +296,11 @@ export class DocumentsService {
 
     return {
       data: documents.map((document) =>
-        this.toView(document as StoredDocument, downloadUrl(String(document._id))),
+        this.toView(
+          document as StoredDocument,
+          downloadUrl(String(document._id)),
+          actor,
+        ),
       ),
     };
   }
@@ -280,6 +326,7 @@ export class DocumentsService {
   private toView(
     document: StoredDocument,
     downloadUrl: string,
+    actor: JwtPayload,
   ): DocumentView {
     return {
       id: String(document._id),
@@ -291,6 +338,7 @@ export class DocumentsService {
       sizeBytes: document.sizeBytes,
       createdAt: document.createdAt,
       downloadUrl,
+      uploadedByMe: String(document.uploadedById) === String(actor.id),
     };
   }
 
