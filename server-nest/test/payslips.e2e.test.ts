@@ -163,8 +163,8 @@ describe('Payslips', () => {
     expect(xml).toContain('>Net Salary<');
     // The period and the amounts are numbers, not text: newest first, so the
     // September payslip is the first row and the November one the second.
-    expect(xml).toContain('<c r="C2"><v>9</v></c>');
-    expect(xml).toContain('<c r="H3" s="2"><v>5300</v></c>');
+    expect(xml).toContain('<c r="D2"><v>9</v></c>');
+    expect(xml).toContain('<c r="I3" s="2"><v>5300</v></c>');
   });
 
   it('exports only the payslips the list would show', async () => {
