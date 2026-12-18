@@ -1,6 +1,6 @@
 'use client';
 
-import { CheckIcon, Loader2Icon, XIcon } from 'lucide-react';
+import { CheckIcon, Loader2Icon, PaperclipIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
@@ -112,6 +112,17 @@ export default function CorrectionApprovalsList({ requests, onTrack }: Correctio
                         {t(STATUS_KEY[request.status])}
                       </span>
                       {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
+                      {request.evidence && (
+                        <a
+                          href={`/api${request.evidence.downloadUrl}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:underline"
+                        >
+                          <PaperclipIcon className="size-3" />
+                          {t('corrections.attachedFile', { name: request.evidence.name })}
+                        </a>
+                      )}
                     </td>
                     <td>
                       <div className="flex items-center justify-end gap-2">

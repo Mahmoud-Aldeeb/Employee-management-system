@@ -103,6 +103,7 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
   const display = useDisplay();
   const { t } = display;
   const [today] = useState(() => cairoDateKey());
+  const [file, setFile] = useState<File | null>(null);
   const schema = useMemo(() => buildSchema(today, display), [today, display]);
   const create = useCreateCorrection();
   const { data: route } = useLeaveApprovers(true);
@@ -129,7 +130,8 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      const result = await create.mutateAsync(toInput(values, today));
+      const input = toInput(values, today);
+      const result = await create.mutateAsync(file ? { ...input, file } : input);
       toast.success(
         result.status === 'APPROVED' ? t('correctionForm.applied') : t('correctionForm.sent'),
       );
@@ -216,6 +218,20 @@ function CorrectionForm({ initialDate, initialType, onClose }: CorrectionFormPro
           {...register('evidenceUrl')}
         />
       </Field>
+
+      <Field
+        label={t('correctionForm.attachFile')}
+        htmlFor="correctionFile"
+        error={undefined}
+      >
+        <input
+          id="correctionFile"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+        />
+      </Field>
+      <p className="text-xs text-slate-500">{t('correctionForm.attachHint')}</p>
 
       <div className="flex gap-3 pt-2">
         <button type="button" onClick={onClose} className="btn-secondary flex-1">

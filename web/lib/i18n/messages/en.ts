@@ -145,6 +145,10 @@ export const en = {
   'correctionForm.cairoTime': 'Times are in Cairo time.',
   'correctionForm.reason': 'Reason',
   'correctionForm.reasonPlaceholder': 'Briefly explain what went wrong...',
+  'corrections.attachedFile': 'Attached file: {name}',
+  'correctionForm.attachFile': 'Attach a file (optional)',
+  'correctionForm.attachHint':
+    'A PDF, JPG or PNG up to 10 MB. A screenshot of the ticket or the chat helps your manager decide.',
   'correctionForm.evidence': 'Link that backs it up (optional)',
   'correctionForm.cancel': 'Cancel',
   'correctionForm.send': 'Send request',

@@ -9,6 +9,25 @@ import {
   ApprovalStepSchema,
 } from '../../leave/schemas/approval-step.schema.js';
 
+/** A file the employee attached to back a correction up. */
+@Schema({ _id: false })
+export class CorrectionEvidence {
+  @Prop({ required: true })
+  storedName!: string;
+
+  @Prop({ required: true })
+  originalName!: string;
+
+  @Prop({ required: true })
+  mimeType!: string;
+
+  @Prop({ type: Number, required: true })
+  sizeBytes!: number;
+}
+
+export const CorrectionEvidenceSchema =
+  SchemaFactory.createForClass(CorrectionEvidence);
+
 export type AttendanceCorrectionDocument =
   HydratedDocument<AttendanceCorrection>;
 
@@ -60,6 +79,10 @@ export class AttendanceCorrection {
 
   @Prop({ type: String, default: null })
   evidenceUrl!: string | null;
+
+  /** The picture or PDF the employee attached, if they attached one. */
+  @Prop({ type: CorrectionEvidenceSchema, default: null })
+  evidenceFile!: CorrectionEvidence | null;
 
   @Prop({ type: Date, default: null })
   proposedCheckIn!: Date | null;
