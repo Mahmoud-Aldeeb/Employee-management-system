@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto';
 import type { Connection } from 'mongoose';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
+import { DocumentStorageService } from '../documents/document-storage.service.js';
 import { UsersService } from '../users/users.service.js';
 import { identityOf } from '../auth/admin-access.js';
 import { buildDemoDataset } from './demo-dataset.js';
@@ -27,6 +28,7 @@ export class DemoService {
   constructor(
     private readonly config: ConfigService,
     private readonly users: UsersService,
+    private readonly storage: DocumentStorageService,
     private readonly store: DemoDataStore,
     private readonly settings: CompanySettingsService,
     @InjectConnection() private readonly connection: Connection,
@@ -53,15 +55,26 @@ export class DemoService {
     const passwordHash = await bcrypt.hash(randomUUID(), 10);
     const dataset = buildDemoDataset({ now: new Date(), passwordHash });
     const session = await this.connection.startSession();
+    let files: string[] = [];
 
     try {
       await session.withTransaction(async () => {
-        await this.store.clear(session);
+        files = await this.store.clear(session);
         await this.store.insert(dataset, session);
       });
     } finally {
       await session.endSession();
     }
+
+    // The rows went with the transaction; the bytes go now, and a file that
+    // cannot be removed is only a warning, never a failed rebuild.
+    await Promise.all(
+      files.map((file) =>
+        this.storage.remove(file).catch((error: unknown) => {
+          this.logger.warn(`Could not remove ${file}: ${String(error)}`);
+        }),
+      ),
+    );
 
     this.settings.invalidate();
     this.logger.log(`Demo data rebuilt: ${dataset.employees.length} employees`);

@@ -19,8 +19,11 @@ import { fullName } from '../employees/employee-name.js';
 import { EmployeesService } from '../employees/employees.service.js';
 import type { UploadDocumentDto } from './dto/upload-document.dto.js';
 import {
+  DEMO_KEEP_HOURS,
+  DEMO_MAX_TOTAL_BYTES,
   documentProblem,
-  MAX_DOCUMENTS_PER_EMPLOYEE,
+  limitsFor,
+  megabytes,
   safeOriginalName,
   sniffDocumentType,
   storedNameFor,
@@ -119,9 +122,6 @@ export class DocumentsService {
     file: UploadedDocument | undefined,
     actor: JwtPayload,
   ) {
-    if (isDemoEmail(actor.email)) {
-      throw new BadRequestException('Documents cannot be uploaded in the demo');
-    }
     if (!file) throw new BadRequestException('Choose a file to upload');
 
     const employee = await this.employees.findById(employeeId);
@@ -130,17 +130,25 @@ export class DocumentsService {
       throw new BadRequestException('This employee is deactivated');
     }
 
-    const problem = documentProblem(file);
+    const demo = isDemoEmail(actor.email);
+    const limits = limitsFor(demo);
+    const problem = documentProblem(file, limits);
     if (problem) throw new BadRequestException(problem);
+
+    // A demo visitor's files are swept after a day, whatever the nightly
+    // rebuild does, so the disk cannot grow while a cron is down.
+    if (demo) await this.sweepDemoDocuments();
 
     const count = await this.documentModel
       .countDocuments({ employeeId: employee._id })
       .exec();
-    if (count >= MAX_DOCUMENTS_PER_EMPLOYEE) {
+    if (count >= limits.maxPerEmployee) {
       throw new BadRequestException(
-        `An employee can have at most ${MAX_DOCUMENTS_PER_EMPLOYEE} documents. Delete one first.`,
+        `An employee can have at most ${limits.maxPerEmployee} documents. Delete one first.`,
       );
     }
+
+    if (demo) await this.assertDemoRoomLeft(file.size);
 
     const mimeType = sniffDocumentType(file.buffer)!;
     const storedName = storedNameFor(mimeType);
@@ -187,6 +195,51 @@ export class DocumentsService {
         actor,
       ),
     };
+  }
+
+  /**
+   * The demo's own housekeeping, run before every demo upload: anything older
+   * than a day goes, rows and files. It is cheap because the demo is small, and
+   * it means a broken cron cannot let the folder grow without limit.
+   */
+  private async sweepDemoDocuments() {
+    const demoIds = await this.employees.demoEmployeeIds();
+    if (demoIds.length === 0) return;
+
+    const cutoff = new Date(Date.now() - DEMO_KEEP_HOURS * 3_600_000);
+    const stale = await this.documentModel
+      .find({ employeeId: { $in: demoIds }, createdAt: { $lt: cutoff } })
+      .select('storedName')
+      .lean()
+      .exec();
+    if (stale.length === 0) return;
+
+    await this.documentModel
+      .deleteMany({ _id: { $in: stale.map((document) => document._id) } })
+      .exec();
+    await Promise.all(
+      stale.map((document) =>
+        this.storage.remove(document.storedName).catch(() => undefined),
+      ),
+    );
+  }
+
+  /** Refuses a demo upload once the demo holds as much as it is allowed to. */
+  private async assertDemoRoomLeft(incomingBytes: number) {
+    const demoIds = await this.employees.demoEmployeeIds();
+    const [totals] = await this.documentModel
+      .aggregate<{ total: number }>([
+        { $match: { employeeId: { $in: demoIds } } },
+        { $group: { _id: null, total: { $sum: '$sizeBytes' } } },
+      ])
+      .exec();
+
+    const used = totals?.total ?? 0;
+    if (used + incomingBytes <= DEMO_MAX_TOTAL_BYTES) return;
+
+    throw new BadRequestException(
+      `The demo is holding its limit of ${megabytes(DEMO_MAX_TOTAL_BYTES)} of documents. Try again after the nightly reset, or delete a file first.`,
+    );
   }
 
   /** An employee attaching a file to their own record. */

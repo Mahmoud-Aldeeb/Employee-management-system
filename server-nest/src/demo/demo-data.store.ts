@@ -18,6 +18,7 @@ import { Notification } from '../notifications/schemas/notification.schema.js';
 import { Workplace } from '../workplaces/schemas/workplace.schema.js';
 import { CompanySettings } from '../company-settings/schemas/company-settings.schema.js';
 import { Holiday } from '../holidays/schemas/holiday.schema.js';
+import { EmployeeDocument } from '../documents/schemas/employee-document.schema.js';
 
 /**
  * Writes the sample data of the one company and takes it away again.
@@ -52,9 +53,16 @@ export class DemoDataStore {
     @InjectModel(CompanySettings.name)
     private readonly companySettings: Model<CompanySettings>,
     @InjectModel(Holiday.name) private readonly holidays: Model<Holiday>,
+    @InjectModel(EmployeeDocument.name)
+    private readonly documents: Model<EmployeeDocument>,
   ) {}
 
-  async clear(session: ClientSession) {
+  /**
+   * Empties the demo company. It returns the files it could not delete itself,
+   * because the rows go inside the transaction and the files on disk go after
+   * it commits.
+   */
+  async clear(session: ClientSession): Promise<string[]> {
     // The seeded accounts are rebuilt from the sample data, so only the admin
     // accounts that are not seeded survive.
     const admins = await this.users
@@ -77,6 +85,16 @@ export class DemoDataStore {
       .exec();
     const employeeIds = employees.map((employee) => employee._id);
     const ownedByEmployee = { employeeId: { $in: employeeIds } };
+
+    // The documents of the demo employees go with them, rows now and files
+    // after the transaction, so a rebuild leaves nothing behind on disk.
+    const demoDocuments = await this.documents
+      .find(ownedByEmployee)
+      .select('storedName')
+      .session(session)
+      .lean()
+      .exec();
+    await this.documents.deleteMany(ownedByEmployee, { session });
 
     await this.attendance.deleteMany(ownedByEmployee, { session });
     await this.corrections.deleteMany(ownedByEmployee, { session });
@@ -113,6 +131,8 @@ export class DemoDataStore {
     await this.workplaces.deleteMany({}, { session });
     await this.holidays.deleteMany({}, { session });
     await this.companySettings.deleteMany({}, { session });
+
+    return demoDocuments.map((document) => document.storedName);
   }
 
   async insert(dataset: DemoDataset, session: ClientSession) {

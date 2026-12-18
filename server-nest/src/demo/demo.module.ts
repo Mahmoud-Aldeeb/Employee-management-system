@@ -44,6 +44,11 @@ import {
   CompanySettingsSchema,
 } from '../company-settings/schemas/company-settings.schema.js';
 import { Holiday, HolidaySchema } from '../holidays/schemas/holiday.schema.js';
+import { DocumentsModule } from '../documents/documents.module.js';
+import {
+  EmployeeDocument,
+  EmployeeDocumentSchema,
+} from '../documents/schemas/employee-document.schema.js';
 import {
   PasswordToken,
   PasswordTokenSchema,
@@ -67,11 +72,13 @@ import { CompanySettingsModule } from '../company-settings/company-settings.modu
       { name: CompanySettings.name, schema: CompanySettingsSchema },
       { name: Holiday.name, schema: HolidaySchema },
       { name: PasswordToken.name, schema: PasswordTokenSchema },
+      { name: EmployeeDocument.name, schema: EmployeeDocumentSchema },
     ]),
     UsersModule,
     AuthModule,
     AuditModule,
     CompanySettingsModule,
+    DocumentsModule,
   ],
   controllers: [DemoController],
   providers: [DemoService, DemoDataStore, DemoModeGuard],
