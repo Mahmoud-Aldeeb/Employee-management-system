@@ -56,8 +56,8 @@ export default function EmployeeCard({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 p-4 sm:p-5">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4 sm:p-5">
+        <div className="min-w-0 grow basis-40">
           <h3 className="truncate text-slate-900">{fullName}</h3>
           <p className="truncate text-xs text-slate-500">{employee.position}</p>
           {employee.managerName && (
@@ -67,13 +67,13 @@ export default function EmployeeCard({
           )}
         </div>
         {!employee.isDeleted && (
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 gap-1.5">
             {invited && (
               <button
                 type="button"
                 onClick={() => onResendInvite(employee)}
                 aria-label={t('employees.resendInvite', { name: fullName })}
-                className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-amber-200 hover:text-amber-600"
+                className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-amber-200 hover:text-amber-600"
               >
                 <MailIcon className="size-4" />
               </button>
@@ -83,7 +83,7 @@ export default function EmployeeCard({
                 type="button"
                 onClick={() => onDocuments(employee)}
                 aria-label={t('employees.documentsFor', { name: fullName })}
-                className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
+                className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-slate-300 hover:text-slate-900"
               >
                 <FileTextIcon className="size-4" />
               </button>
@@ -92,7 +92,7 @@ export default function EmployeeCard({
               type="button"
               onClick={() => onEdit(employee)}
               aria-label={t('employees.edit', { name: fullName })}
-              className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+              className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
             >
               <PencilIcon className="size-4" />
             </button>
@@ -100,7 +100,7 @@ export default function EmployeeCard({
               type="button"
               onClick={() => onDelete(employee)}
               aria-label={t('employees.delete', { name: fullName })}
-              className="flex size-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
+              className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
             >
               <Trash2Icon className="size-4" />
             </button>
