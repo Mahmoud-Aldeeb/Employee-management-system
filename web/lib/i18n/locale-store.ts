@@ -2,6 +2,7 @@
 
 import {
   DEFAULT_LOCALE,
+  LOCALE_COOKIE,
   LOCALE_DIRECTION,
   LOCALE_STORAGE_KEY,
   isLocale,
@@ -54,6 +55,9 @@ export function setLocale(next: Locale) {
   cached = next;
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    // The server reads this one before it renders, so a cold visit lands in the
+    // same language the reader left the app in.
+    document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=31536000; samesite=lax`;
   } catch {
     // Not being able to remember the choice is not worth failing the switch.
   }

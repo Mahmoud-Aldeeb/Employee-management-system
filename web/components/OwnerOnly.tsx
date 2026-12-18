@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useLocaleRouter as useRouter } from '@/components/i18n/use-locale-router';
 import { useEffect, type ReactNode } from 'react';
 import { useSession } from '@/hooks/use-auth';
 import Loading from './Loading';

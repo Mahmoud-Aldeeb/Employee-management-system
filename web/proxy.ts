@@ -1,4 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { LOCALE_COOKIE } from "@/lib/i18n/locale";
+import { localeFromPath, negotiateLocale, stripLocale } from "@/lib/i18n/paths";
 
 const SESSION_COOKIE = "session_active";
 const PUBLIC_ROUTES = [
@@ -14,12 +16,30 @@ function isPublicRoute(pathname: string) {
   );
 }
 
+/**
+ * Puts the language into the address bar before anything renders: a visitor
+ * who arrives without one is sent to the language they chose last time, or to
+ * the one their browser asks for. Every page below is then server-rendered
+ * with the right `lang` and `dir`, so nothing flips after the first paint.
+ */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const hasSession = request.cookies.has(SESSION_COOKIE);
+  const locale = negotiateLocale(
+    request.headers.get("accept-language"),
+    request.cookies.get(LOCALE_COOKIE)?.value ?? null,
+  );
 
-  if (!hasSession && !isPublicRoute(pathname)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+  if (!localeFromPath(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
+    return NextResponse.redirect(url);
+  }
+
+  const hasSession = request.cookies.has(SESSION_COOKIE);
+  if (!hasSession && !isPublicRoute(stripLocale(pathname))) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}/login`;
+    return NextResponse.redirect(url);
   }
 
   return NextResponse.next();

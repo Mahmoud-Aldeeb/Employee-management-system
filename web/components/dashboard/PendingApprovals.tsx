@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { LEAVE_TYPE_LABELS } from '@/lib/constants';
 import { formatDayRange } from '@/lib/dates';
 import type { PendingLeaveItem } from '@/types';

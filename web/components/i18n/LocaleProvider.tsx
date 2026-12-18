@@ -18,15 +18,23 @@ interface LocaleContextValue extends Display {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-export default function LocaleProvider({ children }: { children: ReactNode }) {
-  const locale = useSyncExternalStore(
+export default function LocaleProvider({
+  children,
+  locale: fromUrl,
+}: {
+  children: ReactNode;
+  /** The language in the address. The server passes it, so it never changes after paint. */
+  locale?: Locale;
+}) {
+  const stored = useSyncExternalStore(
     subscribeToLocale,
     getLocaleSnapshot,
     getServerLocaleSnapshot,
   );
+  const locale = fromUrl ?? stored;
 
-  // The boot script in the root layout already set this before the first paint;
-  // running it again keeps the document right after a switch.
+  // The layout already rendered `lang` and `dir` on the server; this keeps the
+  // document right if a test or a switch changes the language in place.
   useEffect(() => {
     applyDocumentLocale(locale);
   }, [locale]);

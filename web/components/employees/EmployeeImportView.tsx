@@ -7,7 +7,7 @@ import {
   Loader2Icon,
   UploadIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {

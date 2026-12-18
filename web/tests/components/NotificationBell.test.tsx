@@ -152,7 +152,7 @@ describe('NotificationBell', () => {
     await user.click(await within(panel).findByRole('button', { name: /Leave approved/ }));
 
     await waitFor(() => expect(read).toEqual(['n1']));
-    expect(router.push).toHaveBeenCalledWith('/leave');
+    expect(router.push).toHaveBeenCalledWith('/en/leave');
     expect(screen.queryByRole('dialog', { name: 'Notifications panel' })).not.toBeInTheDocument();
   });
 
@@ -171,7 +171,7 @@ describe('NotificationBell', () => {
 
     await user.click(await within(panel).findByRole('button', { name: /Leave approved/ }));
 
-    expect(router.push).toHaveBeenCalledWith('/leave');
+    expect(router.push).toHaveBeenCalledWith('/en/leave');
     expect(read).toEqual([]);
   });
 

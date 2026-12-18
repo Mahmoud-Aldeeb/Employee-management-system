@@ -1,4 +1,4 @@
-import { useRouter } from "next/navigation";
+import { useLocaleRouter as useRouter } from "@/components/i18n/use-locale-router";
 import { useMarkNotificationRead } from "@/hooks/use-notifications";
 import { isInternalLink } from "@/lib/notifications";
 import type { NotificationEntry } from "@/types";

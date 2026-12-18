@@ -73,7 +73,7 @@ describe('PayslipList', () => {
     expect(screen.getByText('Print only')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Print/ })).toHaveAttribute(
       'href',
-      '/print/payslips/p1',
+      '/en/print/payslips/p1',
     );
   });
 
@@ -82,7 +82,7 @@ describe('PayslipList', () => {
 
     expect(screen.getByRole('link', { name: /Print/ })).toHaveAttribute(
       'href',
-      '/print/payslips/p1',
+      '/en/print/payslips/p1',
     );
   });
 });

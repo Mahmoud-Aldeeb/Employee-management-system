@@ -60,7 +60,7 @@ describe('Sidebar', () => {
 
     await user.click(screen.getAllByRole('button', { name: /log out/i })[0]);
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/login'));
     expect(loggedOut).toBe(true);
   });
 

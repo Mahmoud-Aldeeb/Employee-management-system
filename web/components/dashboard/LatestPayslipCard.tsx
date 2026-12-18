@@ -1,7 +1,7 @@
 'use client';
 
 import { format } from 'date-fns';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { useCurrency } from '@/components/CurrencyProvider';
 import { formatMoney } from '@/lib/format';
 import type { Payslip } from '@/types';

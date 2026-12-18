@@ -36,7 +36,7 @@ describe('DemoLogin', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Explore as Admin' }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(body).toEqual({ role: 'admin' });
   });
 
@@ -54,7 +54,7 @@ describe('DemoLogin', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Explore as Employee' }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(body).toEqual({ role: 'employee' });
   });
 

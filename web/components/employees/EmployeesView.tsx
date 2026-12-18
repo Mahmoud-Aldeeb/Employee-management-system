@@ -1,7 +1,7 @@
 'use client';
 
 import { DownloadIcon, Loader2Icon, PlusIcon, SearchIcon, UploadIcon } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';

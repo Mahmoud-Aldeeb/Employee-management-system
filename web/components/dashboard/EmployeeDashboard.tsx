@@ -4,7 +4,7 @@ import {
   FileTextIcon,
   UserXIcon,
 } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import CheckInCard from '@/components/attendance/CheckInCard';
 import SalaryBreakdown from '@/components/salary/SalaryBreakdown';
 import StatCard from '@/components/ui/StatCard';

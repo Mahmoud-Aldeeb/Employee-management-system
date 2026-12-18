@@ -72,7 +72,7 @@ describe('LoginForm', () => {
 
     await fillAndSubmit(user);
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(body).toEqual({
       email: 'admin@test.local',
       password: 'Secret#123',
@@ -99,7 +99,7 @@ describe('LoginForm', () => {
 
     expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute(
       'href',
-      '/forgot-password',
+      '/en/forgot-password',
     );
   });
 

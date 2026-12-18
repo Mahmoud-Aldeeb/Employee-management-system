@@ -24,7 +24,7 @@ describe('AppShell', () => {
       </AppShell>,
     );
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/login'));
     expect(screen.queryByText('Secret page')).not.toBeInTheDocument();
   });
 
@@ -54,7 +54,7 @@ describe('AdminOnly', () => {
       </AdminOnly>,
     );
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(screen.queryByText('Admins only')).not.toBeInTheDocument();
   });
 
@@ -92,7 +92,7 @@ describe('OwnerOnly', () => {
       </OwnerOnly>,
     );
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(screen.queryByText('Owner only')).not.toBeInTheDocument();
   });
 
@@ -104,7 +104,7 @@ describe('OwnerOnly', () => {
       </OwnerOnly>,
     );
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/dashboard'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/dashboard'));
     expect(screen.queryByText('Owner only')).not.toBeInTheDocument();
   });
 });

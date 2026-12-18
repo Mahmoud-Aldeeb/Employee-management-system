@@ -15,8 +15,9 @@ import {
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
-import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from '@/components/i18n/LocaleLink';
+import { usePathname } from 'next/navigation';
+import { useLocaleRouter as useRouter } from '@/components/i18n/use-locale-router';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import LanguageSwitcher from '@/components/i18n/LanguageSwitcher';
 import { useLogout } from '@/hooks/use-auth';

@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCheckIcon } from 'lucide-react';
-import Link from 'next/link';
+import Link from '@/components/i18n/LocaleLink';
 import { toast } from 'react-hot-toast';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {

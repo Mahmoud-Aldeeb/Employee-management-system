@@ -9,6 +9,9 @@ export const DEFAULT_LOCALE: Locale = 'en';
 /** Where the browser keeps the choice, shared with the boot script in the root layout. */
 export const LOCALE_STORAGE_KEY = 'ems.locale';
 
+/** The same choice, kept in a cookie so the server can read it before it renders. */
+export const LOCALE_COOKIE = 'ems.locale';
+
 export const LOCALE_DIRECTION: Record<Locale, 'ltr' | 'rtl'> = {
   en: 'ltr',
   ar: 'rtl',

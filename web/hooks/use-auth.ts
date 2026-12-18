@@ -5,7 +5,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 import axios from "axios";
-import { useRouter } from "next/navigation";
+import { useLocaleRouter as useRouter } from "@/components/i18n/use-locale-router";
 import { useEffect } from "react";
 import { api } from "@/lib/api";
 import type { PortalRole, SessionUser } from "@/types";

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useLocaleRouter as useRouter } from '@/components/i18n/use-locale-router';
 import { toast } from 'react-hot-toast';
 import { useDemoLogin, useDemoStatus } from '@/hooks/use-demo';
 import { getErrorMessage } from '@/lib/errors';

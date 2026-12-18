@@ -29,7 +29,7 @@ describe('ResetPasswordForm', () => {
     expect(screen.getByRole('heading', { name: 'This link cannot be used' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Request a new link' })).toHaveAttribute(
       'href',
-      '/forgot-password',
+      '/en/forgot-password',
     );
   });
 
@@ -68,7 +68,7 @@ describe('ResetPasswordForm', () => {
     await user.type(screen.getByLabelText('New password'), 'Chosen#12345');
     await user.click(screen.getByRole('button', { name: 'Set password' }));
 
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/en/login'));
     expect(body).toEqual({ token: 'tok-123', newPassword: 'Chosen#12345' });
   });
 
