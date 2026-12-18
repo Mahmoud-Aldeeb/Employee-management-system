@@ -19,6 +19,7 @@ const HEADERS = [
   'Last name',
   'Work email',
   'Phone',
+  'Staff number',
   'Position',
   'Department',
   'Join date',
@@ -33,6 +34,7 @@ function staffRow(overrides: Record<string, string> = {}) {
     'Work email': 'mona@test.local',
     Phone: '01000000000',
     Position: 'Developer',
+    'Staff number': '',
     Department: 'Engineering',
     'Join date': '2026-01-15',
     'Basic salary': '5000',
@@ -316,6 +318,28 @@ describe('Employee import', () => {
       (cell) => cell.text,
     );
     expect(headers).toEqual(HEADERS);
+  });
+
+  it('refuses a staff number two rows of the sheet share', async () => {
+    const body = await preview([
+      staffRow({ 'Staff number': 'HR-1' }),
+      staffRow({ 'Work email': 'hassan@test.local', 'Staff number': 'HR-1' }),
+    ]);
+
+    expect(body.rows[1].errors).toContain(
+      'This staff number is already on row 2',
+    );
+    expect(body.summary.blocked).toBe(1);
+  });
+
+  it('takes the staff number a row carries', async () => {
+    const body = await preview([staffRow({ 'Staff number': 'HR-2' })]);
+    expect(body.summary.ready).toBe(1);
+
+    await commit(body.batchId);
+
+    const saved = await employees.findOne({ email: 'mona@test.local' }).lean();
+    expect(saved?.staffNumber).toBe('HR-2');
   });
 
   it('refuses an admin who may not change salaries', async () => {
