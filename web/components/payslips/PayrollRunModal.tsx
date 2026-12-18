@@ -1,10 +1,10 @@
 'use client';
 
-import { format } from 'date-fns';
 import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Modal from '@/components/ui/Modal';
 import {
   useDownloadPayrollSheet,
@@ -13,6 +13,7 @@ import {
 } from '@/hooks/use-payroll';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
+import { formatNumber, formatMonth } from '@/lib/i18n/format';
 import {
   MONTHS,
   payrollLineStatus,
@@ -30,6 +31,8 @@ const cellClass = 'px-3 py-2.5 align-top';
 
 export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps) {
   const currency = useCurrency();
+  const display = useDisplay();
+  const { t, locale } = display;
   const [period, setPeriod] = useState(previousMonth);
   const preview = usePayrollPreview(period.month, period.year, open);
   const run = useRunPayroll();
@@ -37,25 +40,37 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
 
   useEffect(() => {
     if (preview.isError) {
-      toast.error(getErrorMessage(preview.error, 'Failed to load the payroll preview'));
+      toast.error(getErrorMessage(preview.error, t('payrollRun.previewLoadFailed')));
     }
-  }, [preview.isError, preview.error]);
+  }, [preview.isError, preview.error, t]);
 
   const data = preview.data;
   const ready = data?.totals.ready ?? 0;
-  const periodLabel = payrollPeriodName(period.month, period.year);
+  const periodLabel = payrollPeriodName(
+    period.month,
+    period.year,
+    display,
+  );
 
   const handleRun = async () => {
     try {
       const result = await run.mutateAsync(period);
       toast.success(
         result.created === 0
-          ? `Nothing new for ${result.name}: ${result.alreadyIssued} payslip(s) already exist`
-          : `Created ${result.created} payslip(s) for ${result.name}`,
+          ? t('payrollRun.nothingNew', {
+              name: result.name,
+              count: formatNumber(locale, result.alreadyIssued),
+            })
+          : result.created === 1
+            ? t('payrollRun.createdOne', { name: result.name })
+            : t('payrollRun.created', {
+                count: formatNumber(locale, result.created),
+                name: result.name,
+              }),
       );
       onClose();
     } catch (error) {
-      toast.error(getErrorMessage(error, 'The payroll run did not go through'));
+      toast.error(getErrorMessage(error, t('payrollRun.runFailed')));
     }
   };
 
@@ -63,7 +78,7 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
     try {
       await download.mutateAsync(period);
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not build the spreadsheet'));
+      toast.error(getErrorMessage(error, t('payrollRun.sheetFailed')));
     }
   };
 
@@ -71,16 +86,16 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
     <Modal
       open={open}
       onClose={onClose}
-      title="Run payroll"
-      subtitle="Review what everyone is owed, then create the month's payslips in one go."
+      title={t('payrollRun.title')}
+      subtitle={t('payrollRun.subtitle')}
       maxWidth="max-w-5xl"
     >
       <div className="space-y-4 text-sm text-slate-700">
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-sm">
-            <span className="mb-2 block">Month</span>
+            <span className="mb-2 block">{t('payrollRun.month')}</span>
             <select
-              aria-label="Payroll month"
+              aria-label={t('payrollRun.monthAria')}
               value={period.month}
               onChange={(event) =>
                 setPeriod({ ...period, month: Number(event.target.value) })
@@ -88,15 +103,18 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
             >
               {MONTHS.map((month) => (
                 <option key={month} value={month}>
-                  {format(new Date(2026, month - 1, 1), 'MMMM')}
+                  {formatMonth(locale, new Date(2026, month - 1, 1)).replace(
+                    /\s*\d{4}$/,
+                    '',
+                  )}
                 </option>
               ))}
             </select>
           </label>
           <label className="text-sm">
-            <span className="mb-2 block">Year</span>
+            <span className="mb-2 block">{t('payrollRun.year')}</span>
             <select
-              aria-label="Payroll year"
+              aria-label={t('payrollRun.yearAria')}
               value={period.year}
               onChange={(event) =>
                 setPeriod({ ...period, year: Number(event.target.value) })
@@ -114,18 +132,18 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
           </label>
           {data && (
             <p className="text-xs text-slate-500 sm:max-w-sm">
-              {payrollRuleSummary(data.rules)} Change this in Settings.
+              {payrollRuleSummary(data.rules, display)} {t('payrollRun.rulesSuffix')}
             </p>
           )}
         </div>
 
         {preview.isPending ? (
           <div className="flex items-center justify-center py-12 text-slate-400">
-            <Loader2Icon className="mr-2 size-4 animate-spin" /> Working out {periodLabel}
+            <Loader2Icon className="me-2 size-4 animate-spin" /> {t('payrollRun.working', { period: periodLabel })}
           </div>
         ) : !data ? (
           <p className="py-10 text-center text-slate-500">
-            Could not load the payroll preview
+            {t('payrollRun.previewFailed')}
           </p>
         ) : (
           <>
@@ -133,20 +151,20 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
               <table className="table-modern">
                 <thead>
                   <tr>
-                    <th>Employee</th>
-                    <th className="text-center">Absent</th>
-                    <th className="text-center">Late</th>
-                    <th className="text-right">Deductions</th>
-                    <th>Reasons</th>
-                    <th className="text-right">Net pay</th>
-                    <th>Status</th>
+                    <th>{t('payrollRun.employee')}</th>
+                    <th className="text-center">{t('payrollRun.absent')}</th>
+                    <th className="text-center">{t('payrollRun.late')}</th>
+                    <th className="text-end">{t('payrollRun.deductions')}</th>
+                    <th>{t('payrollRun.reasons')}</th>
+                    <th className="text-end">{t('payrollRun.net')}</th>
+                    <th>{t('payrollRun.status')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.lines.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-10 text-center text-slate-400">
-                        Nobody is on the payroll yet
+                        {t('payrollRun.empty')}
                       </td>
                     </tr>
                   ) : (
@@ -160,16 +178,20 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                             {line.position}
                           </span>
                         </td>
-                        <td className={`${cellClass} text-center`}>{line.absentDays}</td>
                         <td className={`${cellClass} text-center`}>
-                          {line.lateDays}
+                          {formatNumber(locale, line.absentDays)}
+                        </td>
+                        <td className={`${cellClass} text-center`}>
+                          {formatNumber(locale, line.lateDays)}
                           {line.lateMinutes > 0 && (
                             <span className="block text-xs text-slate-400">
-                              {line.lateMinutes} min
+                              {t('payrollRun.minutes', {
+                                count: formatNumber(locale, line.lateMinutes),
+                              })}
                             </span>
                           )}
                         </td>
-                        <td className={`${cellClass} text-right`}>
+                        <td className={`${cellClass} text-end`}>
                           {formatMoney(line.deductions, currency)}
                         </td>
                         <td className={`${cellClass} max-w-xs text-xs text-slate-500`}>
@@ -182,11 +204,11 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                                 </span>
                               ))}
                         </td>
-                        <td className={`${cellClass} text-right font-medium text-slate-800`}>
+                        <td className={`${cellClass} text-end font-medium text-slate-800`}>
                           {formatMoney(line.netSalary, currency)}
                         </td>
                         <td className={`${cellClass} text-xs text-slate-500`}>
-                          {payrollLineStatus(line)}
+                          {payrollLineStatus(line, display)}
                         </td>
                       </tr>
                     ))
@@ -195,16 +217,19 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
                 <tfoot>
                   <tr className="bg-slate-50 font-medium text-slate-800">
                     <td className={cellClass}>
-                      Total ({data.totals.ready} to create, {data.totals.issued} already
-                      issued, {data.totals.skipped} skipped)
+                      {t('payrollRun.total', {
+                        ready: formatNumber(locale, data.totals.ready),
+                        issued: formatNumber(locale, data.totals.issued),
+                        skipped: formatNumber(locale, data.totals.skipped),
+                      })}
                     </td>
                     <td className={cellClass} />
                     <td className={cellClass} />
-                    <td className={`${cellClass} text-right`}>
+                    <td className={`${cellClass} text-end`}>
                       {formatMoney(data.totals.deductions, currency)}
                     </td>
                     <td className={cellClass} />
-                    <td className={`${cellClass} text-right`}>
+                    <td className={`${cellClass} text-end`}>
                       {formatMoney(data.totals.netSalary, currency)}
                     </td>
                     <td className={cellClass} />
@@ -214,15 +239,14 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
             </div>
 
             <p className="text-xs text-slate-500">
-              Running {periodLabel} again later only adds the payslips that are still
-              missing: a payslip that already exists is never changed.
+              {t('payrollRun.rerunNote', { period: periodLabel })}
             </p>
           </>
         )}
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} className="btn-secondary">
-            Cancel
+            {t('payrollRun.cancel')}
           </button>
           <button
             type="button"
@@ -235,7 +259,7 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
             ) : (
               <DownloadIcon className="size-4" />
             )}
-            Download Excel
+            {t('payrollRun.download')}
           </button>
           <button
             type="button"
@@ -243,8 +267,10 @@ export default function PayrollRunModal({ open, onClose }: PayrollRunModalProps)
             disabled={run.isPending || ready === 0}
             className="btn-primary flex items-center justify-center disabled:opacity-50"
           >
-            {run.isPending && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-            Create {ready} payslip{ready === 1 ? '' : 's'}
+            {run.isPending && <Loader2Icon className="me-2 size-4 animate-spin" />}
+            {ready === 1
+              ? t('payrollRun.createOne')
+              : t('payrollRun.create', { count: formatNumber(locale, ready) })}
           </button>
         </div>
       </div>

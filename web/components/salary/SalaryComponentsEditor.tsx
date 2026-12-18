@@ -2,6 +2,7 @@
 
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { formatMoney } from '@/lib/format';
 import {
   componentAmount,
@@ -43,6 +44,7 @@ export default function SalaryComponentsEditor({
   totalsLabel = 'What this salary comes to',
 }: SalaryComponentsEditorProps) {
   const currency = useCurrency();
+  const { locale, t } = useDisplay();
   const totals: SalaryTotals = salaryTotals(basicSalary, components);
 
   const update = (index: number, patch: Partial<SalaryComponent>) => {
@@ -56,34 +58,38 @@ export default function SalaryComponentsEditor({
   return (
     <div className="space-y-3">
       <div className={`${rowGrid} border-b border-slate-100 pb-2`}>
-        <span className={headClass}>Line</span>
-        <span className={headClass}>Adds or takes</span>
-        <span className={headClass}>Based on</span>
-        <span className={headClass}>Amount</span>
+        <span className={headClass}>{t('salaryLines.line')}</span>
+        <span className={headClass}>{t('salaryLines.addsOrTakes')}</span>
+        <span className={headClass}>{t('salaryLines.basedOn')}</span>
+        <span className={headClass}>{t('salaryLines.value')}</span>
         <span className="hidden sm:block" />
       </div>
 
       {components.length === 0 ? (
         <p className="text-xs text-slate-500">
-          No extra lines yet: the pay is the basic salary alone. Add one for an
-          allowance, insurance, tax or a loan.
+          {t('salaryLines.empty')}
         </p>
       ) : (
         components.map((component, index) => {
           const amount = componentAmount(component, basicSalary);
 
+          const lineLabel =
+            locale === 'ar'
+              ? `${t('salaryLines.line')} ${index + 1}`
+              : `${idPrefix} ${index + 1}`;
+
           return (
             <div key={index} className={rowGrid}>
               <input
                 type="text"
-                aria-label={`${idPrefix} ${index + 1} name`}
-                placeholder="Social insurance"
+                aria-label={`${lineLabel} ${t('salaryLines.field.name')}`}
+                placeholder={t('salaryLines.namePlaceholder')}
                 value={component.name}
                 maxLength={60}
                 onChange={(event) => update(index, { name: event.target.value })}
               />
               <select
-                aria-label={`${idPrefix} ${index + 1} adds or takes`}
+                aria-label={`${lineLabel} ${t('salaryLines.field.addsOrTakes')}`}
                 value={component.kind}
                 onChange={(event) =>
                   update(index, {
@@ -91,11 +97,11 @@ export default function SalaryComponentsEditor({
                   })
                 }
               >
-                <option value="EARNING">Adds to the pay</option>
-                <option value="DEDUCTION">Takes from the pay</option>
+                <option value="EARNING">{t('salaryLines.adds')}</option>
+                <option value="DEDUCTION">{t('salaryLines.takes')}</option>
               </select>
               <select
-                aria-label={`${idPrefix} ${index + 1} based on`}
+                aria-label={`${lineLabel} ${t('salaryLines.field.basedOn')}`}
                 value={component.basis}
                 onChange={(event) =>
                   update(index, {
@@ -103,8 +109,8 @@ export default function SalaryComponentsEditor({
                   })
                 }
               >
-                <option value="FIXED">A fixed amount</option>
-                <option value="PERCENT_OF_BASIC">A % of basic</option>
+                <option value="FIXED">{t('salaryLines.basisFixed')}</option>
+                <option value="PERCENT_OF_BASIC">{t('salaryLines.basisPercent')}</option>
               </select>
               <div className="flex items-center gap-2">
                 <input
@@ -113,7 +119,7 @@ export default function SalaryComponentsEditor({
                   step="any"
                   min="0"
                   max={component.basis === 'PERCENT_OF_BASIC' ? 100 : undefined}
-                  aria-label={`${idPrefix} ${index + 1} value`}
+                  aria-label={`${lineLabel} ${t('salaryLines.field.value')}`}
                   className="min-w-0 flex-1"
                   value={Number.isFinite(component.value) ? component.value : 0}
                   onChange={(event) =>
@@ -126,19 +132,21 @@ export default function SalaryComponentsEditor({
               </div>
               <div className="flex items-center justify-between gap-3 sm:justify-end">
                 <span
-                  aria-label={`${idPrefix} ${index + 1} amount`}
+                  aria-label={`${lineLabel} ${t('salaryLines.field.amount')}`}
                   className="text-xs font-medium text-slate-700 sm:w-24 sm:text-right"
                 >
                   {formatMoney(amount, currency)}
                   {component.basis === 'PERCENT_OF_BASIC' && (
                     <span className="block text-[11px] font-normal text-slate-400">
-                      {percentLabel(component.value)} of basic
+                      {t('salaryLines.percentOfBasic', {
+                        percent: percentLabel(component.value),
+                      })}
                     </span>
                   )}
                 </span>
                 <button
                   type="button"
-                  aria-label={`Remove ${idPrefix} ${index + 1}`}
+                  aria-label={t('salaryLines.remove', { line: lineLabel })}
                   className="rounded p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
                   onClick={() =>
                     onChange(
@@ -160,25 +168,25 @@ export default function SalaryComponentsEditor({
           className="btn-secondary flex items-center gap-1.5 text-xs"
           onClick={() => onChange([...components, emptyComponent()])}
         >
-          <PlusIcon className="size-4" /> Add a line
+          <PlusIcon className="size-4" /> {t('salaryLines.add')}
         </button>
 
         <dl className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500">
           <span className="font-medium text-slate-600">{totalsLabel}</span>
           <div className="flex items-center gap-1.5">
-            <dt>Added</dt>
+            <dt>{t('salaryLines.added')}</dt>
             <dd className="font-medium text-slate-800">
               + {formatMoney(totals.earnings, currency)}
             </dd>
           </div>
           <div className="flex items-center gap-1.5">
-            <dt>Taken</dt>
+            <dt>{t('salaryLines.taken')}</dt>
             <dd className="font-medium text-slate-800">
               - {formatMoney(totals.deductions, currency)}
             </dd>
           </div>
           <div className="flex items-center gap-1.5">
-            <dt>Net</dt>
+            <dt>{t('salaryLines.net')}</dt>
             <dd className="font-semibold text-slate-900">
               {formatMoney(totals.netSalary, currency)}
             </dd>

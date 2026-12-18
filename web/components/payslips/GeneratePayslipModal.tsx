@@ -2,11 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import SalaryComponentsEditor from '@/components/salary/SalaryComponentsEditor';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import Modal from '@/components/ui/Modal';
 import { useCreatePayslip } from '@/hooks/use-payslips';
@@ -17,18 +18,27 @@ import {
   legacyComponents,
   toStoredComponents,
 } from '@/lib/salary';
+import type { Translator } from '@/lib/i18n/translate';
 import type { DirectoryEntry, SalaryComponent, SalarySummary } from '@/types';
 
-const amount = z.number({ error: 'Enter a valid number' }).min(0, 'Must be 0 or more');
+function buildPayslipSchema(t: Translator) {
+  const amount = z
+    .number({ error: t('generatePayslip.error.amount') })
+    .min(0, t('generatePayslip.error.negative'));
 
-const payslipSchema = z.object({
-  employeeId: z.string().min(1, 'Select an employee'),
-  month: z.number().int().min(1).max(12),
-  year: z.number({ error: 'Enter a valid year' }).int().min(2000).max(2100),
-  basicSalary: amount,
-});
+  return z.object({
+    employeeId: z.string().min(1, t('generatePayslip.error.employee')),
+    month: z.number().int().min(1).max(12),
+    year: z
+      .number({ error: t('generatePayslip.error.year') })
+      .int()
+      .min(2000)
+      .max(2100),
+    basicSalary: amount,
+  });
+}
 
-type PayslipValues = z.infer<typeof payslipSchema>;
+type PayslipValues = z.infer<ReturnType<typeof buildPayslipSchema>>;
 
 function getDefaultValues(): PayslipValues {
   const now = new Date();
@@ -54,6 +64,8 @@ export default function GeneratePayslipModal({
   employees,
 }: GeneratePayslipModalProps) {
   const createPayslip = useCreatePayslip();
+  const { t } = useDisplay();
+  const payslipSchema = useMemo(() => buildPayslipSchema(t), [t]);
   const [components, setComponents] = useState<SalaryComponent[]>([]);
   const [salaryError, setSalaryError] = useState<string | null>(null);
 
@@ -91,7 +103,7 @@ export default function GeneratePayslipModal({
       );
       setSalaryError(null);
     } catch {
-      toast.error('Could not load the current salary. Enter the amounts manually.');
+      toast.error(t('generatePayslip.salaryFailed'));
     }
   };
 
@@ -115,7 +127,7 @@ export default function GeneratePayslipModal({
         ...values,
         components: toStoredComponents(components),
       });
-      toast.success('Payslip generated');
+      toast.success(t('generatePayslip.done'));
       handleClose();
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -123,9 +135,9 @@ export default function GeneratePayslipModal({
   });
 
   return (
-    <Modal open={open} onClose={handleClose} title="Generate Monthly Payslip" maxWidth="max-w-lg">
+    <Modal open={open} onClose={handleClose} title={t('generatePayslip.title')} maxWidth="max-w-lg">
       <form onSubmit={onSubmit} noValidate className="space-y-4 text-sm text-slate-700">
-        <Field label="Employee" htmlFor="employeeId" error={errors.employeeId?.message}>
+        <Field label={t('generatePayslip.employee')} htmlFor="employeeId" error={errors.employeeId?.message}>
           <select
             id="employeeId"
             {...register('employeeId', {
@@ -134,7 +146,7 @@ export default function GeneratePayslipModal({
               },
             })}
           >
-            <option value="">Select employee</option>
+            <option value="">{t('generatePayslip.selectEmployee')}</option>
             {employees.map((employee) => (
               <option key={employee.id} value={employee.id}>
                 {employee.firstName} {employee.lastName} ({employee.position})
@@ -144,7 +156,7 @@ export default function GeneratePayslipModal({
         </Field>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Month" htmlFor="month" error={errors.month?.message}>
+          <Field label={t('generatePayslip.month')} htmlFor="month" error={errors.month?.message}>
             <select id="month" {...register('month', { valueAsNumber: true })}>
               {MONTHS.map((month) => (
                 <option key={month} value={month}>
@@ -153,7 +165,7 @@ export default function GeneratePayslipModal({
               ))}
             </select>
           </Field>
-          <Field label="Year" htmlFor="year" error={errors.year?.message}>
+          <Field label={t('generatePayslip.year')} htmlFor="year" error={errors.year?.message}>
             <input
               id="year"
               type="number"
@@ -163,7 +175,7 @@ export default function GeneratePayslipModal({
           </Field>
         </div>
 
-        <Field label="Basic Salary" htmlFor="basicSalary" error={errors.basicSalary?.message}>
+        <Field label={t('generatePayslip.basic')} htmlFor="basicSalary" error={errors.basicSalary?.message}>
           <input
             id="basicSalary"
             type="number"
@@ -175,7 +187,7 @@ export default function GeneratePayslipModal({
         </Field>
 
         <div className="space-y-2 rounded-xl border border-slate-200 p-3">
-          <p className="text-xs font-medium text-slate-600">Salary lines</p>
+          <p className="text-xs font-medium text-slate-600">{t('generatePayslip.lines')}</p>
           <SalaryComponentsEditor
             basicSalary={safe(basicSalary)}
             components={components}
@@ -184,7 +196,7 @@ export default function GeneratePayslipModal({
               setSalaryError(null);
             }}
             idPrefix="payslip line"
-            totalsLabel="This payslip"
+            totalsLabel={t('generatePayslip.totals')}
           />
           {salaryError && (
             <p role="alert" className="text-xs font-medium text-red-600">
@@ -194,20 +206,20 @@ export default function GeneratePayslipModal({
         </div>
 
         <p className="text-xs text-slate-400">
-          Amounts are filled from the employee&apos;s current salary. You can adjust them before generating.
+          {t('generatePayslip.hint')}
         </p>
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={handleClose} className="btn-secondary">
-            Cancel
+            {t('generatePayslip.cancel')}
           </button>
           <button
             type="submit"
             disabled={createPayslip.isPending}
             className="btn-primary flex items-center justify-center disabled:opacity-50"
           >
-            {createPayslip.isPending && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-            Generate
+            {createPayslip.isPending && <Loader2Icon className="me-2 size-4 animate-spin" />}
+            {t('generatePayslip.submit')}
           </button>
         </div>
       </form>

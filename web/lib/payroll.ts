@@ -1,4 +1,5 @@
-import { format } from "date-fns";
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
+import { formatMonth, formatNumber } from "@/lib/i18n/format";
 import type { LatenessPolicy, PayrollLine } from "@/types";
 
 export const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -10,8 +11,12 @@ export const LATENESS_POLICY_LABELS: Record<LatenessPolicy, string> = {
 };
 
 /** `November 2026`, the way a payslip names its month. */
-export function payrollPeriodName(month: number, year: number) {
-  return format(new Date(year, month - 1, 1), "MMMM yyyy");
+export function payrollPeriodName(
+  month: number,
+  year: number,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  return formatMonth(display.locale, new Date(year, month - 1, 1));
 }
 
 /** The month payroll is usually run for: the one that just ended. */
@@ -44,30 +49,48 @@ export function payslipFileName(payslip: {
   return `payslip-${name || "employee"}-${String(payslip.month).padStart(2, "0")}-${payslip.year}.pdf`;
 }
 
-export function payrollLineStatus(line: PayrollLine) {
-  if (line.status === "issued") return "Already issued";
-  if (line.status === "skipped") return `Skipped: ${line.skipReason ?? "not eligible"}`;
-  return "Ready";
+export function payrollLineStatus(line: PayrollLine, display: Display = ENGLISH_DISPLAY) {
+  if (line.status === "issued") return display.t("payrollStatus.issued");
+  if (line.status === "skipped") {
+    return display.t("payrollStatus.skipped", {
+      reason: line.skipReason ?? display.t("payrollStatus.notEligible"),
+    });
+  }
+  return display.t("payrollStatus.ready");
 }
 
 /** What a run would charge, in the words of the settings it follows. */
-export function payrollRuleSummary(rules: {
-  absencePayDays: number;
-  latenessPolicy: LatenessPolicy;
-  latenessPayDays: number;
-  payrollDaysPerMonth: number;
-}) {
+export function payrollRuleSummary(
+  rules: {
+    absencePayDays: number;
+    latenessPolicy: LatenessPolicy;
+    latenessPayDays: number;
+    payrollDaysPerMonth: number;
+  },
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const { t, locale } = display;
+  const count = (value: number) => formatNumber(locale, value);
+
   const absence =
     rules.absencePayDays === 0
-      ? "Absence is not charged"
-      : `Each absent day costs ${rules.absencePayDays} ${rules.absencePayDays === 1 ? "day" : "days"} of pay`;
+      ? t("payrollRules.noAbsence")
+      : rules.absencePayDays === 1
+        ? t("payrollRules.absenceOne")
+        : t("payrollRules.absence", { days: count(rules.absencePayDays) });
 
   const lateness =
     rules.latenessPolicy === "NONE"
-      ? "lateness is not charged"
+      ? t("payrollRules.noLateness")
       : rules.latenessPolicy === "PER_LATE_DAY"
-        ? `each late day costs ${rules.latenessPayDays} ${rules.latenessPayDays === 1 ? "day" : "days"} of pay`
-        : "the minutes late are charged pro rata";
+        ? rules.latenessPayDays === 1
+          ? t("payrollRules.latenessOne")
+          : t("payrollRules.lateness", { days: count(rules.latenessPayDays) })
+        : t("payrollRules.latenessProrated");
 
-  return `${absence} and ${lateness}, on a ${rules.payrollDaysPerMonth}-day month.`;
+  return t("payrollRules.summary", {
+    absence,
+    lateness,
+    days: count(rules.payrollDaysPerMonth),
+  });
 }

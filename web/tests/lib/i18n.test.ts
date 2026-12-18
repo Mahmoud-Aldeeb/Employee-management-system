@@ -46,7 +46,10 @@ describe('the dictionaries', () => {
     // A copy-paste slip is the likeliest way a screen ends up half English, so
     // the Arabic file may not repeat an English message that has letters. The
     // download name is the one value both languages share on purpose.
-    const sharedOnPurpose = new Set(['attendance.exportFilename']);
+    const sharedOnPurpose = new Set([
+      'attendance.exportFilename',
+      'payslips.exportFileName',
+    ]);
     const untranslated = Object.keys(MESSAGES.en).filter((key) => {
       if (sharedOnPurpose.has(key)) return false;
       return looksUntranslated(

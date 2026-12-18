@@ -1,9 +1,10 @@
 'use client';
 
-import { format } from 'date-fns';
 import { WalletIcon } from 'lucide-react';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { formatMoney } from '@/lib/format';
+import { formatDayLabel } from '@/lib/i18n/format';
 import type { SalarySummary } from '@/types';
 
 interface SalaryBreakdownProps {
@@ -19,6 +20,7 @@ interface Row {
 
 export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakdownProps) {
   const currency = useCurrency();
+  const { t, locale } = useDisplay();
   const components = salary.components ?? [];
 
   // A salary written before the lines existed still shows the two figures it
@@ -34,7 +36,7 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
           ...(salary.allowances > 0
             ? [
                 {
-                  label: 'Allowances',
+                  label: t('salary.allowances'),
                   detail: '',
                   value: `+ ${formatMoney(salary.allowances, currency)}`,
                 },
@@ -43,7 +45,7 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
           ...(salary.deductions > 0
             ? [
                 {
-                  label: 'Deductions',
+                  label: t('salary.deductions'),
                   detail: '',
                   value: `- ${formatMoney(salary.deductions, currency)}`,
                 },
@@ -55,17 +57,17 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
     <section className={`card p-4 sm:p-6 ${className}`}>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-          <WalletIcon className="size-5 text-slate-400" /> Current Salary
+          <WalletIcon className="size-5 text-slate-400" /> {t('salary.current')}
         </h2>
         {salary.updatedAt && (
           <span className="text-xs text-slate-400">
-            Updated {format(new Date(salary.updatedAt), 'MMM dd, yyyy')}
+            {t('salary.updated', { date: formatDayLabel(locale, new Date(salary.updatedAt)) })}
           </span>
         )}
       </div>
       <dl className="space-y-3 text-sm">
         <div className="flex items-center justify-between">
-          <dt className="text-slate-500">Basic salary</dt>
+          <dt className="text-slate-500">{t('salary.basic')}</dt>
           <dd className="font-medium text-slate-900">
             {formatMoney(salary.basicSalary, currency)}
           </dd>
@@ -83,7 +85,7 @@ export default function SalaryBreakdown({ salary, className = '' }: SalaryBreakd
         ))}
       </dl>
       <div className="mt-4 flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-        <span className="text-slate-500">Net salary</span>
+        <span className="text-slate-500">{t('salary.net')}</span>
         <span className="text-lg font-bold text-slate-900">
           {formatMoney(salary.netSalary, currency)}
         </span>

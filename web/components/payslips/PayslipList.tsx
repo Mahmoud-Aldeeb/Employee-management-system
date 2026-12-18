@@ -1,13 +1,14 @@
 'use client';
 
-import { format } from 'date-fns';
 import { DownloadIcon, Loader2Icon, PrinterIcon } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useDownloadPayslipPdf } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
+import { formatMonth } from '@/lib/i18n/format';
 import { printsAsPdf } from '@/lib/printable';
 import type { Payslip } from '@/types';
 
@@ -22,12 +23,13 @@ const actionClass =
 export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
   const downloadPdf = useDownloadPayslipPdf();
   const currency = useCurrency();
+  const { t, locale } = useDisplay();
 
   const handleDownload = async (payslip: Payslip) => {
     try {
       await downloadPdf.mutateAsync(payslip);
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not download the payslip'));
+      toast.error(getErrorMessage(error, t('payslipList.downloadFailed')));
     }
   };
 
@@ -37,18 +39,18 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
         <table className="table-modern">
           <thead>
             <tr>
-              {isAdmin && <th>Employee</th>}
-              <th>Period</th>
-              <th className="hidden sm:table-cell">Basic Salary</th>
-              <th>Net Salary</th>
-              <th className="text-center">Actions</th>
+              {isAdmin && <th>{t('payslipList.employee')}</th>}
+              <th>{t('payslipList.period')}</th>
+              <th className="hidden sm:table-cell">{t('payslipList.basic')}</th>
+              <th>{t('payslipList.net')}</th>
+              <th className="text-center">{t('payslipList.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {payslips.length === 0 ? (
               <tr>
                 <td colSpan={isAdmin ? 5 : 4} className="py-12 text-center text-slate-400">
-                  No payslips found
+                  {t('payslipList.empty')}
                 </td>
               </tr>
             ) : (
@@ -62,7 +64,7 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                     </td>
                   )}
                   <td className="whitespace-nowrap text-slate-500">
-                    {format(new Date(payslip.year, payslip.month - 1), 'MMMM yyyy')}
+                    {formatMonth(locale, new Date(payslip.year, payslip.month - 1))}
                   </td>
                   <td className="hidden text-slate-500 sm:table-cell">
                     {formatMoney(payslip.basicSalary, currency)}
@@ -80,25 +82,27 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                           type="button"
                           onClick={() => void handleDownload(payslip)}
                           disabled={downloadPdf.isPending}
-                          aria-label={`Download the PDF of the payslip for ${format(
-                            new Date(payslip.year, payslip.month - 1),
-                            'MMMM yyyy',
-                          )}`}
+                          aria-label={t('payslipList.downloadFor', {
+                            period: formatMonth(
+                              locale,
+                              new Date(payslip.year, payslip.month - 1),
+                            ),
+                          })}
                           className={`${actionClass} disabled:opacity-50`}
                         >
                           {downloadPdf.isPending ? (
-                            <Loader2Icon className="mr-1.5 size-3 animate-spin" />
+                            <Loader2Icon className="me-1.5 size-3 animate-spin" />
                           ) : (
-                            <DownloadIcon className="mr-1.5 size-3" />
+                            <DownloadIcon className="me-1.5 size-3" />
                           )}
                           PDF
                         </button>
                       ) : (
                         <span
                           className="text-xs text-slate-400"
-                          title="The downloaded PDF cannot print Arabic letters"
+                          title={t('payslipList.printOnlyHint')}
                         >
-                          Print only
+                          {t('payslipList.printOnly')}
                         </span>
                       )}
                       <Link
@@ -106,7 +110,7 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                         target="_blank"
                         className={actionClass}
                       >
-                        <PrinterIcon className="mr-1.5 size-3" /> Print
+                        <PrinterIcon className="me-1.5 size-3" /> {t('payslipList.print')}
                       </Link>
                     </div>
                   </td>

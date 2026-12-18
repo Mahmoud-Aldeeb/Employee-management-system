@@ -6,20 +6,23 @@ import { useParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Loading from '@/components/Loading';
 import { useCompanySettings } from '@/hooks/use-company-settings';
 import { useDownloadPayslipPdf, usePayslip } from '@/hooks/use-payslips';
 import { getErrorMessage } from '@/lib/errors';
 import { formatMoney } from '@/lib/format';
+import { formatMonth } from '@/lib/i18n/format';
 import { printsAsPdf } from '@/lib/printable';
 
-const labelClass = 'mb-1 text-xs uppercase tracking-wider text-slate-400';
+const labelClass = 'mb-1 text-xs text-slate-400 ltr:uppercase ltr:tracking-wider';
 const valueClass = 'break-words font-semibold text-slate-900';
-const headClass = 'px-4 py-3 text-xs uppercase tracking-wider text-slate-500';
+const headClass = 'px-4 py-3 text-xs text-slate-500 ltr:uppercase ltr:tracking-wider';
 
 export default function PrintPayslipView() {
   const { id } = useParams<{ id: string }>();
   const currency = useCurrency();
+  const { t, locale } = useDisplay();
   const { data: payslip, isPending } = usePayslip(id);
   const { data: settings } = useCompanySettings();
   const downloadPdf = useDownloadPayslipPdf();
@@ -31,7 +34,12 @@ export default function PrintPayslipView() {
 
   // The browser names a saved page after its title, so the file that comes out
   // of Print is named like the one the server sends.
-  const title = payslip ? `Payslip ${name} ${format(period, 'MM-yyyy')}` : '';
+  const title = payslip
+    ? t('printPayslip.documentTitle', {
+        name,
+        period: locale === 'ar' ? formatMonth(locale, period) : format(period, 'MM-yyyy'),
+      })
+    : '';
 
   useEffect(() => {
     if (title) document.title = title;
@@ -40,7 +48,7 @@ export default function PrintPayslipView() {
   if (isPending) return <Loading />;
 
   if (!payslip) {
-    return <p className="py-12 text-center text-slate-500">Payslip not found</p>;
+    return <p className="py-12 text-center text-slate-500">{t('printPayslip.notFound')}</p>;
   }
 
   const earnings = payslip.earningLines ?? [];
@@ -61,7 +69,7 @@ export default function PrintPayslipView() {
     try {
       await downloadPdf.mutateAsync(payslip);
     } catch (error) {
-      toast.error(getErrorMessage(error, 'Could not download the payslip'));
+      toast.error(getErrorMessage(error, t('payslipList.downloadFailed')));
     }
   };
 
@@ -75,33 +83,33 @@ export default function PrintPayslipView() {
             </p>
           )}
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            PAYSLIP
+            {t('printPayslip.heading')}
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            {format(period, 'MMM yyyy')}
+            {formatMonth(locale, period)}
           </p>
         </div>
 
         <div className="mb-6 grid grid-cols-1 gap-4 sm:mb-8 sm:grid-cols-2 sm:gap-6">
           <div>
-            <p className={labelClass}>Employee Name</p>
+            <p className={labelClass}>{t('printPayslip.employeeName')}</p>
             <p className={valueClass} dir="auto">
               {payslip.employee?.firstName} {payslip.employee?.lastName}
             </p>
           </div>
           <div>
-            <p className={labelClass}>Position</p>
+            <p className={labelClass}>{t('printPayslip.position')}</p>
             <p className={valueClass} dir="auto">
               {payslip.employee?.position}
             </p>
           </div>
           <div>
-            <p className={labelClass}>Email</p>
+            <p className={labelClass}>{t('printPayslip.email')}</p>
             <p className={valueClass}>{payslip.employee?.email}</p>
           </div>
           <div>
-            <p className={labelClass}>Period</p>
-            <p className={valueClass}>{format(period, 'MMMM yyyy')}</p>
+            <p className={labelClass}>{t('printPayslip.period')}</p>
+            <p className={valueClass}>{formatMonth(locale, period)}</p>
           </div>
         </div>
 
@@ -109,14 +117,14 @@ export default function PrintPayslipView() {
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50">
-                <th className={`${headClass} text-left`}>Description</th>
-                <th className={`${headClass} text-right`}>Amount</th>
+                <th className={`${headClass} text-start`}>{t('printPayslip.description')}</th>
+                <th className={`${headClass} text-end`}>{t('printPayslip.amount')}</th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-t border-slate-100">
-                <td className="px-4 py-3 text-slate-700">Basic Salary</td>
-                <td className="px-4 py-3 text-right font-medium text-slate-900">
+                <td className="px-4 py-3 text-slate-700">{t('printPayslip.basic')}</td>
+                <td className="px-4 py-3 text-end font-medium text-slate-900">
                   {formatMoney(payslip.basicSalary, currency)}
                 </td>
               </tr>
@@ -131,15 +139,15 @@ export default function PrintPayslipView() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-900">
+                    <td className="px-4 py-3 text-end font-medium text-slate-900">
                       + {formatMoney(line.amount, currency)}
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr className="border-t border-slate-100">
-                  <td className="px-4 py-3 text-slate-700">Allowances</td>
-                  <td className="px-4 py-3 text-right font-medium text-slate-900">
+                  <td className="px-4 py-3 text-slate-700">{t('printPayslip.allowances')}</td>
+                  <td className="px-4 py-3 text-end font-medium text-slate-900">
                     + {formatMoney(payslip.allowances, currency)}
                   </td>
                 </tr>
@@ -154,20 +162,20 @@ export default function PrintPayslipView() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right font-medium text-slate-900">
+                  <td className="px-4 py-3 text-end font-medium text-slate-900">
                     - {formatMoney(reason.amount, currency)}
                   </td>
                 </tr>
               ))}
               <tr className="border-t border-slate-100">
-                <td className="px-4 py-3 text-slate-700">Total deductions</td>
-                <td className="px-4 py-3 text-right font-medium text-slate-900">
+                <td className="px-4 py-3 text-slate-700">{t('printPayslip.totalDeductions')}</td>
+                <td className="px-4 py-3 text-end font-medium text-slate-900">
                   - {formatMoney(payslip.deductions, currency)}
                 </td>
               </tr>
               <tr className="border-t-2 border-slate-200 bg-slate-50">
-                <td className="px-4 py-4 font-bold text-slate-900">Net Salary</td>
-                <td className="p-4 text-right text-lg font-bold text-slate-900">
+                <td className="px-4 py-4 font-bold text-slate-900">{t('printPayslip.net')}</td>
+                <td className="p-4 text-end text-lg font-bold text-slate-900">
                   {formatMoney(payslip.netSalary, currency)}
                 </td>
               </tr>
@@ -181,7 +189,7 @@ export default function PrintPayslipView() {
             className="btn-primary flex items-center justify-center gap-2"
             onClick={() => window.print()}
           >
-            <PrinterIcon className="size-4" /> Print or save as PDF
+            <PrinterIcon className="size-4" /> {t('printPayslip.print')}
           </button>
           {canDownload ? (
             <button
@@ -195,12 +203,11 @@ export default function PrintPayslipView() {
               ) : (
                 <DownloadIcon className="size-4" />
               )}
-              Download PDF
+              {t('printPayslip.download')}
             </button>
           ) : (
             <p className="max-w-md text-center text-xs text-slate-500">
-              This payslip holds Arabic letters, which the downloaded PDF cannot
-              draw. Use Print and choose Save as PDF in the print dialog.
+              {t('printPayslip.arabicNote')}
             </p>
           )}
         </div>

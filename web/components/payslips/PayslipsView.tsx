@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Loading from '@/components/Loading';
 import PermissionNotice from '@/components/PermissionNotice';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
@@ -21,6 +22,7 @@ import { getErrorMessage } from '@/lib/errors';
 import { hasPermission } from '@/lib/permissions';
 import { exportToCSV, type CsvColumn } from '@/lib/export-csv';
 import { fetchAllPages } from '@/lib/fetch-all-pages';
+import type { Display } from '@/lib/i18n/display';
 import type { Payslip } from '@/types';
 import GeneratePayslipModal from './GeneratePayslipModal';
 import PayrollRunModal from './PayrollRunModal';
@@ -28,18 +30,22 @@ import PayslipList from './PayslipList';
 import { useMySalary } from '@/hooks/use-salary';
 import SalaryBreakdown from '../salary/SalaryBreakdown';
 
-const EXPORT_COLUMNS: CsvColumn[] = [
-  { label: 'Employee First Name', key: 'employee.firstName' },
-  { label: 'Employee Last Name', key: 'employee.lastName' },
-  { label: 'Month', key: 'month' },
-  { label: 'Year', key: 'year' },
-  { label: 'Basic Salary', key: 'basicSalary' },
-  { label: 'Allowances', key: 'allowances' },
-  { label: 'Deductions', key: 'deductions' },
-  { label: 'Net Salary', key: 'netSalary' },
-];
+function exportColumns({ t }: Display): CsvColumn[] {
+  return [
+    { label: t('leaveHistory.employee'), key: 'employee.firstName' },
+    { label: t('leaveHistory.employee'), key: 'employee.lastName' },
+    { label: t('generatePayslip.month'), key: 'month' },
+    { label: t('generatePayslip.year'), key: 'year' },
+    { label: t('payslipList.basic'), key: 'basicSalary' },
+    { label: t('salary.allowances'), key: 'allowances' },
+    { label: t('salary.deductions'), key: 'deductions' },
+    { label: t('payslipList.net'), key: 'netSalary' },
+  ];
+}
 
 export default function PayslipsView() {
+  const display = useDisplay();
+  const { t } = display;
   const [modalOpen, setModalOpen] = useState(false);
   const [payrollOpen, setPayrollOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -65,14 +71,13 @@ export default function PayslipsView() {
   const failed = list.isError && !list.data && !blocked;
 
   useEffect(() => {
-    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load payslips'));
-  }, [failed, list.error]);
+    if (failed) toast.error(getErrorMessage(list.error, t('payslips.loadFailed')));
+  }, [failed, list.error, t]);
 
   if (blocked) {
     return (
-      <PermissionNotice title="Payslips are not available to this admin account">
-        This account cannot view payslips. Ask the owner admin for the view salaries
-        permission, or link the account to an employee record in Settings.
+      <PermissionNotice title={t('payslips.blockedTitle')}>
+        {t('payslips.blockedBody')}
       </PermissionNotice>
     );
   }
@@ -80,15 +85,15 @@ export default function PayslipsView() {
   if (list.isPending) return <Loading fullScreen={false} />;
 
   if (!list.data) {
-    return <p className="py-12 text-center text-slate-500">Failed to load payslips</p>;
+    return <p className="py-12 text-center text-slate-500">{t('payslips.loadFailed')}</p>;
   }
 
   const handleExport = async () => {
     setExporting(true);
     try {
       const rows = await fetchAllPages<Payslip>('/payslips', term.trim() ? { search: term.trim() } : {});
-      if (!exportToCSV(rows, 'payslips_report', EXPORT_COLUMNS)) {
-        toast.error('No payslips to export');
+      if (!exportToCSV(rows, t('payslips.exportFileName'), exportColumns(display))) {
+        toast.error(t('payslips.exportEmpty'));
       }
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -99,7 +104,7 @@ export default function PayslipsView() {
 
   const handleExportSheet = () => {
     if (list.items.length === 0) {
-      toast.error('No payslips to export');
+      toast.error(t('payslips.exportEmpty'));
       return;
     }
 
@@ -112,11 +117,9 @@ export default function PayslipsView() {
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Payslips</h1>
+          <h1 className="page-title">{t('payslips.title')}</h1>
           <p className="page-subtitle">
-            {seesEveryPayslip
-              ? 'Generate and manage employee payslips'
-              : 'Your payslip history'}
+            {seesEveryPayslip ? t('payslips.subtitle.admin') : t('payslips.subtitle.employee')}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto sm:justify-end">
@@ -131,7 +134,7 @@ export default function PayslipsView() {
             ) : (
               <FileSpreadsheetIcon className="size-4" />
             )}{' '}
-            Export Excel
+            {t('payslips.exportExcel')}
           </button>
           <button
             type="button"
@@ -144,7 +147,7 @@ export default function PayslipsView() {
             ) : (
               <DownloadIcon className="size-4" />
             )}{' '}
-            Export CSV
+            {t('payslips.exportCsv')}
           </button>
           {canRunPayroll && (
             <button
@@ -152,7 +155,7 @@ export default function PayslipsView() {
               onClick={() => setPayrollOpen(true)}
               className="btn-primary flex flex-1 items-center justify-center gap-2 sm:flex-none"
             >
-              <PlayIcon className="size-4" /> Run payroll
+              <PlayIcon className="size-4" /> {t('payslips.runPayroll')}
             </button>
           )}
           {canRunPayroll && (
@@ -161,7 +164,7 @@ export default function PayslipsView() {
               onClick={() => setModalOpen(true)}
               className="btn-secondary flex flex-1 items-center justify-center gap-2 sm:flex-none"
             >
-              <PlusIcon className="size-4" /> Generate Payslip
+              <PlusIcon className="size-4" /> {t('payslips.generate')}
             </button>
           )}
         </div>
@@ -172,12 +175,12 @@ export default function PayslipsView() {
       )}
       {seesEveryPayslip && (
         <div className="relative mb-4 max-w-md">
-          <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <SearchIcon className="absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
-            aria-label="Search payslips"
-            placeholder="Search by employee name..."
-            className="pl-10"
+            aria-label={t('payslips.search')}
+            placeholder={t('payslips.searchPlaceholder')}
+            className="ps-10"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
