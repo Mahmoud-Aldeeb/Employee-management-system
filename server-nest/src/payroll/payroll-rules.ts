@@ -66,10 +66,19 @@ export interface PayInput {
   /** The salary's named lines; their amounts are worked out here. */
   components: readonly SalaryComponent[];
   tally: AttendanceTally;
+  /** The days of the month this employee is paid for; omitted means all of them. */
+  paidDays?: number;
 }
 
 export interface PayCalculation {
   basicSalary: number;
+  /** What the basic comes to for the days of the month they are paid for. */
+  paidBasicSalary: number;
+  /** The days paid, and the days the month is counted as. */
+  paidDays: number;
+  basisDays: number;
+  /** True when the month is a partial one, so the payslip says why. */
+  prorated: boolean;
   /** What the earning components come to. */
   earnings: number;
   /** The same figure under the name the payslip has always carried. */
@@ -178,6 +187,54 @@ export function payrollDaysFor(
     settings.weekendDays,
     month.holidays,
   );
+}
+
+/** A day the company works in the month, for the working-days basis. */
+function isWorkday(
+  day: Date,
+  weekendDays: readonly number[],
+  holidays: HolidayCalendar,
+) {
+  return (
+    !weekendDays.includes(day.getUTCDay()) && !isHolidayDay(holidays, day)
+  );
+}
+
+/**
+ * The days of the month an employee is paid for. Someone who joined before it
+ * started is paid for the whole month; someone who joined during it is paid
+ * from the day they joined, counted the way the company counts a month.
+ */
+export function paidDaysIn(
+  period: MonthPeriod,
+  joinDate: Date,
+  settings: CompanySettingsValues,
+  month: PayrollMonth,
+) {
+  const { start, end } = monthDays(period);
+  const joined = new Date(
+    Date.UTC(
+      joinDate.getUTCFullYear(),
+      joinDate.getUTCMonth(),
+      joinDate.getUTCDate(),
+    ),
+  );
+  if (joined.getTime() <= start.getTime()) {
+    return payrollDaysFor(settings, month);
+  }
+
+  const byWorkingDays =
+    settings.payrollMonthBasis === PayrollMonthBasis.WORKING_DAYS;
+  let days = 0;
+  for (let time = joined.getTime(); time <= end.getTime(); time += DAY_MS) {
+    const day = new Date(time);
+    if (byWorkingDays && !isWorkday(day, settings.weekendDays, month.holidays)) {
+      continue;
+    }
+    days += 1;
+  }
+
+  return days;
 }
 
 export function rulesFromSettings(
@@ -325,6 +382,12 @@ export function calculatePay(
   const totals = componentTotals(components);
   const dailyRate = dailyRateOf(basicSalary, rules);
 
+  const basisDays = rules.payrollDaysPerMonth;
+  const paidDays = input.paidDays ?? basisDays;
+  const prorated = paidDays < basisDays;
+  const paidBasicSalary = prorated
+    ? roundMoney((basicSalary * paidDays) / basisDays)
+    : basicSalary;
   const absenceDeduction = roundMoney(
     input.tally.absentDays * rules.absencePayDays * dailyRate,
   );
@@ -335,13 +398,17 @@ export function calculatePay(
 
   return {
     basicSalary,
+    paidBasicSalary,
+    paidDays,
+    basisDays,
+    prorated,
     earnings: totals.earnings,
     allowances: totals.earnings,
     salaryDeductions: totals.deductions,
     absenceDeduction,
     latenessDeduction,
     deductions,
-    netSalary: roundMoney(basicSalary + totals.earnings - deductions),
+    netSalary: roundMoney(paidBasicSalary + totals.earnings - deductions),
     dailyRate,
     earningLines: salaryEarningLines(components, basicSalary),
     deductionLines: linesOf(

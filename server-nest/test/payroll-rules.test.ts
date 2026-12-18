@@ -15,6 +15,7 @@ import {
   periodLabel,
   periodName,
   roundMoney,
+  paidDaysIn,
   payrollDaysFor,
   rulesFromSettings,
   skipReasonFor,
@@ -299,6 +300,57 @@ describe('the payroll month basis', () => {
       dailyRate: 300,
       absenceDeduction: 300,
       netSalary: 6300,
+    });
+  });
+});
+
+describe('a partial first month', () => {
+  const november = { month: 11, year: 2026 };
+  const joined = new Date('2026-11-15T00:00:00.000Z');
+
+  it('pays the days from the join date on the fixed basis', () => {
+    expect(paidDaysIn(november, joined, DEFAULT_COMPANY_SETTINGS, MONTH)).toBe(
+      16,
+    );
+    expect(
+      paidDaysIn(
+        november,
+        new Date('2026-10-20T00:00:00.000Z'),
+        DEFAULT_COMPANY_SETTINGS,
+        MONTH,
+      ),
+    ).toBe(30);
+  });
+
+  it('counts the working days from the join date on that basis', () => {
+    const settings = {
+      ...DEFAULT_COMPANY_SETTINGS,
+      payrollMonthBasis: PayrollMonthBasis.WORKING_DAYS,
+    };
+
+    // 15 November 2026 is a Sunday: 16 days, four of them Fridays or Saturdays.
+    expect(paidDaysIn(november, joined, settings, MONTH)).toBe(12);
+  });
+
+  it('pays the same day rate for the partial month as for an absence', () => {
+    const pay = calculatePay(
+      {
+        basicSalary: 6000,
+        components: [],
+        tally: { absentDays: 0, lateDays: 0, lateMinutes: 0 },
+        paidDays: 16,
+      },
+      rules(),
+    );
+
+    expect(pay).toMatchObject({
+      basicSalary: 6000,
+      paidBasicSalary: 3200,
+      paidDays: 16,
+      basisDays: 30,
+      prorated: true,
+      dailyRate: 200,
+      netSalary: 3200,
     });
   });
 });

@@ -16,6 +16,13 @@ export interface PayrollLine {
   /** The payslip that already covers the month, when there is one. */
   payslipId: string | null;
   basicSalary: number;
+  /** What the basic comes to for the days of the month they are paid for. */
+  paidBasicSalary: number;
+  /** The days paid, and the days the month is counted as. */
+  paidDays: number;
+  basisDays: number;
+  /** True when the month is a partial one. */
+  prorated: boolean;
   /** What the salary's earning components come to. */
   earnings: number;
   /** The same figure under the name the payslip has always carried. */

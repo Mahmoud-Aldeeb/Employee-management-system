@@ -24,6 +24,10 @@ export interface PayslipPdfInput {
   };
   pay: {
     basicSalary: number;
+    /** The basic for the days of the month a partial month pays for. */
+    paidBasicSalary?: number;
+    paidDays?: number | null;
+    basisDays?: number | null;
     allowances: number;
     deductions: number;
     netSalary: number;
@@ -293,8 +297,11 @@ export function buildPayslipPdf(input: PayslipPdfInput) {
   const rows: TableRow[] = [
     {
       label: 'Basic salary',
-      detail: '',
-      amount: money(pay.basicSalary, input.currency),
+      detail:
+        pay.paidDays && pay.basisDays && pay.paidDays < pay.basisDays
+          ? `${pay.paidDays} of ${pay.basisDays} days at ${money((pay.paidBasicSalary ?? pay.basicSalary) / pay.paidDays, input.currency)} a day`
+          : '',
+      amount: money(pay.paidBasicSalary ?? pay.basicSalary, input.currency),
     },
     ...earningRows,
     ...pay.deductionLines.map((line) => ({

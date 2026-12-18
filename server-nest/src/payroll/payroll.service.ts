@@ -18,6 +18,7 @@ import type { RunPayrollDto } from './dto/run-payroll.dto.js';
 import {
   calculatePay,
   monthRange,
+  paidDaysIn,
   periodLabel,
   periodName,
   rulesFromSettings,
@@ -36,6 +37,9 @@ export interface PlannedPayslip {
   month: number;
   year: number;
   basicSalary: number;
+  paidBasicSalary: number;
+  paidDays: number;
+  basisDays: number;
   allowances: number;
   deductions: number;
   netSalary: number;
@@ -65,6 +69,9 @@ interface IssuedPayslip {
   _id: unknown;
   employeeId: unknown;
   basicSalary: number;
+  paidBasicSalary?: number | null;
+  paidDays?: number | null;
+  basisDays?: number | null;
   allowances: number;
   deductions: number;
   netSalary: number;
@@ -253,6 +260,10 @@ export class PayrollService {
           skipReason,
           payslipId: null,
           basicSalary: 0,
+          paidBasicSalary: 0,
+          paidDays: 0,
+          basisDays: rules.payrollDaysPerMonth,
+          prorated: false,
           earnings: 0,
           allowances: 0,
           salaryDeductions: 0,
@@ -275,6 +286,12 @@ export class PayrollService {
           basicSalary: salary?.basicSalary ?? 0,
           components: salary?.components ?? [],
           tally,
+          paidDays: paidDaysIn(
+            period,
+            new Date(employee.joinDate),
+            settings,
+            { period, holidays },
+          ),
         },
         rules,
       );
@@ -285,6 +302,10 @@ export class PayrollService {
         skipReason: null,
         payslipId: null,
         basicSalary: pay.basicSalary,
+        paidBasicSalary: pay.paidBasicSalary,
+        paidDays: pay.paidDays,
+        basisDays: pay.basisDays,
+        prorated: pay.prorated,
         earnings: pay.earnings,
         allowances: pay.allowances,
         salaryDeductions: pay.salaryDeductions,
@@ -304,6 +325,9 @@ export class PayrollService {
         month: period.month,
         year: period.year,
         basicSalary: pay.basicSalary,
+        paidBasicSalary: pay.paidBasicSalary,
+        paidDays: pay.paidDays,
+        basisDays: pay.basisDays,
         allowances: pay.allowances,
         deductions: pay.deductions,
         netSalary: pay.netSalary,
@@ -391,8 +415,14 @@ function storedAmounts(payslip: IssuedPayslip) {
   const latenessDeduction = payslip.latenessDeduction ?? 0;
   const lines = payslip.deductionLines ?? [];
 
+  const paidBasicSalary = payslip.paidBasicSalary ?? payslip.basicSalary;
+
   return {
     basicSalary: payslip.basicSalary,
+    paidBasicSalary,
+    paidDays: payslip.paidDays ?? payslip.basisDays ?? 0,
+    basisDays: payslip.basisDays ?? payslip.paidDays ?? 0,
+    prorated: paidBasicSalary < payslip.basicSalary,
     earnings: payslip.allowances,
     allowances: payslip.allowances,
     salaryDeductions: round2(

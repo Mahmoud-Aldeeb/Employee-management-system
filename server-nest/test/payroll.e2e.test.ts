@@ -373,4 +373,30 @@ describe('Payroll', () => {
     expect(sheet).toContain('>Total<');
     expect(sheet).toContain('<v>5600</v>');
   });
+
+  it('pays a month from the day someone joined it', async () => {
+    const joined = employeePayload('joined.payroll@test.local', {
+      firstName: 'Mona',
+      lastName: 'Fathy',
+      basicSalary: 4500,
+      allowances: 0,
+      deductions: 0,
+      joinDate: '2026-11-15',
+    });
+    const created = await owner.post('/api/employees').send(joined);
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+
+    const res = await preview(viewer);
+    const line = lineOf(res.body, 'Mona');
+
+    // November 2026: 16 of its 30 days, at 4,500 / 30 = 150 a day.
+    expect(line).toMatchObject({
+      basicSalary: 4500,
+      paidBasicSalary: 2400,
+      paidDays: 16,
+      basisDays: 30,
+      prorated: true,
+      netSalary: 2400,
+    });
+  });
 });

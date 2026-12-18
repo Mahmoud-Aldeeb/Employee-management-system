@@ -36,6 +36,17 @@ export class Payslip {
   @Prop({ required: true })
   basicSalary!: number;
 
+  /** What the basic came to for a partial month; absent on a full one. */
+  @Prop({ type: Number, default: null })
+  paidBasicSalary?: number | null;
+
+  /** The days a partial month paid for, and the days it is counted as. */
+  @Prop({ type: Number, default: null })
+  paidDays?: number | null;
+
+  @Prop({ type: Number, default: null })
+  basisDays?: number | null;
+
   /** What the earning lines came to. */
   @Prop({ default: 0 })
   allowances!: number;
