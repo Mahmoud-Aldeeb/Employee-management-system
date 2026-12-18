@@ -40,6 +40,7 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
           <thead>
             <tr>
               {isAdmin && <th>{t('payslipList.employee')}</th>}
+              <th className="hidden sm:table-cell">{t('payslipList.staffNumber')}</th>
               <th>{t('payslipList.period')}</th>
               <th className="hidden sm:table-cell">{t('payslipList.basic')}</th>
               <th>{t('payslipList.net')}</th>
@@ -49,7 +50,7 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
           <tbody>
             {payslips.length === 0 ? (
               <tr>
-                <td colSpan={isAdmin ? 5 : 4} className="py-12 text-center text-slate-400">
+                <td colSpan={isAdmin ? 6 : 5} className="py-12 text-center text-slate-400">
                   {t('payslipList.empty')}
                 </td>
               </tr>
@@ -63,6 +64,9 @@ export default function PayslipList({ payslips, isAdmin }: PayslipListProps) {
                         : '—'}
                     </td>
                   )}
+                  <td className="hidden whitespace-nowrap text-slate-500 sm:table-cell" dir="ltr">
+                    {payslip.staffNumber || '—'}
+                  </td>
                   <td className="whitespace-nowrap text-slate-500">
                     {formatMonth(locale, new Date(payslip.year, payslip.month - 1))}
                   </td>

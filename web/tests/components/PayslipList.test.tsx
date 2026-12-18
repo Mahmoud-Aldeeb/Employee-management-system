@@ -12,6 +12,7 @@ vi.mock('@/lib/download', () => ({ saveBlob }));
 
 const payslip: Payslip = {
   _id: 'p1',
+  staffNumber: 'EMP-007',
   employeeId: 'e1',
   month: 11,
   year: 2026,
@@ -24,6 +25,21 @@ const payslip: Payslip = {
 };
 
 describe('PayslipList', () => {
+  it('shows the staff number the payslip was issued with', () => {
+    renderWithClient(<PayslipList payslips={[payslip]} isAdmin />);
+
+    expect(screen.getByRole('columnheader', { name: 'Staff number' })).toBeInTheDocument();
+    expect(screen.getByText('EMP-007')).toBeInTheDocument();
+  });
+
+  it('shows a dash for a payslip with no number', () => {
+    renderWithClient(
+      <PayslipList payslips={[{ ...payslip, staffNumber: undefined }]} isAdmin />,
+    );
+
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
   it('downloads the payslip as a PDF', async () => {
     const user = userEvent.setup();
     const seen: string[] = [];

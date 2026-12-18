@@ -52,6 +52,11 @@ export default function EmployeeCard({
         <div className="min-w-0">
           <h3 className="truncate text-slate-900">{fullName}</h3>
           <p className="truncate text-xs text-slate-500">{employee.position}</p>
+          {employee.staffNumber && (
+            <p className="truncate text-xs text-slate-400" dir="ltr">
+              {employee.staffNumber}
+            </p>
+          )}
           {employee.managerName && (
             <p className="truncate text-xs text-slate-400">
               {t('employees.reportsTo', { name: employee.managerName })}

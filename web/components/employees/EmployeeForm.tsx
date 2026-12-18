@@ -50,6 +50,13 @@ function fieldsFor(t: Translator) {
     canCheckInAnywhere: z.boolean(),
     managerId: z.string(),
     department: z.string(),
+    staffNumber: z
+      .string()
+      .trim()
+      .refine(
+        (value) => value === '' || /^[A-Za-z0-9][A-Za-z0-9/-]{1,19}$/.test(value),
+        t('employeeForm.error.staffNumber'),
+      ),
     password: z
       .string()
       .refine((value) => value === '' || value.length >= 8, passwordRule),
@@ -86,6 +93,7 @@ function toDefaultValues(employee?: Employee): EmployeeFormValues {
     bio: employee?.bio ?? '',
     department: employee?.department ?? '',
     position: employee?.position ?? '',
+    staffNumber: employee?.staffNumber ?? '',
     basicSalary: employee?.basicSalary ?? 0,
     employmentStatus: employee?.employmentStatus ?? 'ACTIVE',
     email: employee?.email ?? '',
@@ -189,8 +197,11 @@ export default function EmployeeForm({
       managerId,
       role: wantedRole,
       basicSalary,
+      staffNumber,
       ...rest
     } = values;
+    // An empty field asks for the next number, so it is not sent at all.
+    const numberField = staffNumber.trim() ? { staffNumber: staffNumber.trim() } : {};
     if (canViewSalaries) {
       const problem = componentProblem(components, display);
       if (problem) {
@@ -206,6 +217,7 @@ export default function EmployeeForm({
       ...rest,
       ...salary,
       ...roleField,
+      ...numberField,
       ...(department ? { department } : {}),
     };
     const wantedManager = values.role === 'ADMIN' ? '' : managerId;
@@ -288,6 +300,20 @@ export default function EmployeeForm({
           </Field>
           <Field label={t('employeeForm.position')} htmlFor="position" error={errors.position?.message}>
             <input id="position" type="text" {...register('position')} />
+          </Field>
+          <Field
+            label={t('employeeForm.staffNumber')}
+            htmlFor="staffNumber"
+            error={errors.staffNumber?.message}
+            hint={t('employeeForm.staffNumberHint')}
+          >
+            <input
+              id="staffNumber"
+              type="text"
+              autoComplete="off"
+              dir="ltr"
+              {...register('staffNumber')}
+            />
           </Field>
           {canViewSalaries && (
             <>
