@@ -6,6 +6,7 @@ import { useParams } from 'next/navigation';
 import { useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useCurrency } from '@/components/CurrencyProvider';
+import { componentName } from '@/lib/salary';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Loading from '@/components/Loading';
 import { useCompanySettings } from '@/hooks/use-company-settings';
@@ -22,7 +23,8 @@ const headClass = 'px-4 py-3 text-xs text-slate-500 ltr:uppercase ltr:tracking-w
 export default function PrintPayslipView() {
   const { id } = useParams<{ id: string }>();
   const currency = useCurrency();
-  const { t, locale } = useDisplay();
+  const display = useDisplay();
+  const { t, locale } = display;
   const { data: payslip, isPending } = usePayslip(id);
   const { data: settings } = useCompanySettings();
   const downloadPdf = useDownloadPayslipPdf();
@@ -147,7 +149,7 @@ export default function PrintPayslipView() {
                 earnings.map((line) => (
                   <tr key={`earning-${line.label}`} className="border-t border-slate-100">
                     <td className="px-4 py-3 text-slate-700">
-                      {line.label}
+                      {componentName(line.label, display)}
                       {line.detail && (
                         <span className="block text-xs text-slate-400">
                           {line.detail}
@@ -170,7 +172,7 @@ export default function PrintPayslipView() {
               {reasons.map((reason) => (
                 <tr key={reason.label} className="border-t border-slate-100">
                   <td className="px-4 py-3 text-slate-700">
-                    {reason.label}
+                    {componentName(reason.label, display)}
                     {reason.detail && (
                       <span className="block text-xs text-slate-400">
                         {reason.detail}

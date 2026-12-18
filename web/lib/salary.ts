@@ -1,4 +1,5 @@
 import { ENGLISH_DISPLAY, type Display } from '@/lib/i18n/display';
+import type { MessageKey } from '@/lib/i18n/messages/en';
 import type {
   ResolvedSalaryComponent,
   SalaryComponent,
@@ -10,6 +11,25 @@ import type {
  * amounts out when it stores a payslip; this copy is what lets the admin see
  * what a line comes to while typing it.
  */
+
+/** The names the app itself gives the two lines a salary had before components. */
+const BUILT_IN_NAMES: Record<string, MessageKey> = {
+  Allowances: 'salary.allowances',
+  'Deductions on record': 'salary.deductions',
+};
+
+/**
+ * A line's name as the screen should write it. The app's own two lines are
+ * translated, so an Arabic payslip does not carry an English row; a name an
+ * admin typed is left exactly as they typed it.
+ */
+export function componentName(
+  name: string,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const key = BUILT_IN_NAMES[name];
+  return key ? display.t(key) : name;
+}
 
 export function roundMoney(value: number) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
