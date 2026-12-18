@@ -66,20 +66,22 @@ describe('payslip list spreadsheet', () => {
   it('writes the amounts and the period as numbers, not text', () => {
     const xml = sheetOf();
 
-    expect(xml).toContain('<c r="C2"><v>11</v></c>');
-    expect(xml).toContain('<c r="D2"><v>2026</v></c>');
+    expect(xml).toContain('<c r="D2"><v>11</v></c>');
+    expect(xml).toContain('<c r="E2"><v>2026</v></c>');
     // Money cells carry the two-decimal number format: style 2.
-    expect(xml).toContain('<c r="E2" s="2"><v>5000</v></c>');
-    expect(xml).toContain('<c r="F2" s="2"><v>500</v></c>');
-    expect(xml).toContain('<c r="G2" s="2"><v>200</v></c>');
-    expect(xml).toContain('<c r="H2" s="2"><v>5300</v></c>');
+    expect(xml).toContain('<c r="F2" s="2"><v>5000</v></c>');
+    expect(xml).toContain('<c r="G2" s="2"><v>500</v></c>');
+    expect(xml).toContain('<c r="H2" s="2"><v>200</v></c>');
+    expect(xml).toContain('<c r="I2" s="2"><v>5300</v></c>');
   });
 
   it('gives every column a width', () => {
     const xml = sheetOf();
 
-    expect(xml.match(/customWidth="1"/g)).toHaveLength(8);
-    expect(xml).toContain('<col min="1" max="1" width="22"');
+    expect(xml.match(/customWidth="1"/g)).toHaveLength(9);
+    // The staff number comes first, then the name columns.
+    expect(xml).toContain('<col min="1" max="1" width="16"');
+    expect(xml).toContain('<col min="2" max="2" width="22"');
   });
 
   it('escapes a name the XML would refuse', () => {
@@ -98,9 +100,11 @@ describe('payslip list spreadsheet', () => {
   it('leaves the names empty for a payslip whose employee is gone', () => {
     const xml = sheetOf([row({ employee: null })]);
 
-    expect(xml).toContain('<c r="A2"/>');
-    expect(xml).toContain('<c r="B2"/>');
-    expect(xml).toContain('<c r="E2" s="2"><v>5000</v></c>');
+    const start = xml.indexOf('<row r="2"');
+    const secondRow = xml.slice(start, xml.indexOf('</row>', start));
+
+    expect(secondRow).not.toContain('Sara');
+    expect(secondRow).toContain('<c r="F2" s="2"><v>5000</v></c>');
   });
 
   it('names the file after the day it was exported', () => {
