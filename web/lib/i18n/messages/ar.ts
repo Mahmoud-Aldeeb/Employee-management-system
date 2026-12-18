@@ -609,7 +609,7 @@ export const ar: Record<MessageKey, string> = {
   'documents.titlePlaceholder': 'عقد 2026',
   'documents.chooseFile': 'اختر ملفًا',
   'documents.upload': 'رفع',
-  'documents.hint': 'PDF أو JPG أو PNG، بحجم أقصى 10 ميجابايت للملف.',
+  'documents.hint': 'PDF أو JPG أو PNG، بحجم أقصى 10 ميجابايت للملف، و2 ميجابايت في العرض التجريبي.',
   'documents.empty': 'لا توجد مستندات بعد',
   'documents.download': 'تنزيل {name}',
   'documents.delete': 'حذف {name}',

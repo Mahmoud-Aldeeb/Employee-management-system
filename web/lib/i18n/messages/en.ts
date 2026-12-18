@@ -640,7 +640,7 @@ export const en = {
   'documents.titlePlaceholder': '2026 contract',
   'documents.chooseFile': 'Choose a file',
   'documents.upload': 'Upload',
-  'documents.hint': 'PDF, JPG or PNG, up to 10 MB each.',
+  'documents.hint': 'PDF, JPG or PNG, up to 10 MB each, and 2 MB in the demo.',
   'documents.empty': 'No documents yet',
   'documents.download': 'Download {name}',
   'documents.delete': 'Delete {name}',
