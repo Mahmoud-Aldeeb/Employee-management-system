@@ -977,6 +977,15 @@ export const en = {
   'correctionsAdmin.loadFailed': 'Failed to load corrections',
 
   // ── Settings ──────────────────────────────────────────────────────────
+  'settings.nav.aria': 'Settings sections',
+  'settings.group.mine': 'My settings',
+  'settings.group.company': 'Company',
+  'settings.section.profile': 'Profile',
+  'settings.section.security': 'Password',
+  'settings.section.company': 'Company details',
+  'settings.section.holidays': 'Public holidays',
+  'settings.section.locations': 'Work locations',
+  'settings.section.access': 'Team access',
   'settings.title': 'Settings',
   'settings.subtitle': 'Manage your account and preferences',
   'settings.loadFailed': 'Failed to load profile',
@@ -1026,6 +1035,10 @@ export const en = {
   'company.weekend': 'Weekend days',
   'company.weekendHint':
     'Nobody is expected to work on these days, and leave does not count them.',
+  'company.group.company': 'Company',
+  'company.group.workday': 'Workday',
+  'company.group.weekend': 'Weekend',
+  'company.group.payroll': 'Payroll',
   'company.payroll': 'Payroll',
   'company.payrollDays': 'Payroll days a month',
   'company.payrollDaysHint':

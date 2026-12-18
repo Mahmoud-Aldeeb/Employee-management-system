@@ -55,6 +55,7 @@ test.afterAll(async () => {
 test("the admin adds a work location from settings", async () => {
   const { page } = admin;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Work locations" }).click();
 
   const section = page.getByRole("region", { name: "Work locations" });
   await section.getByRole("button", { name: "Add location" }).click();
@@ -99,6 +100,7 @@ test("at the office the employee clocks in and the location is recorded", async 
 test("the admin removes the location", async () => {
   const { page } = admin;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Work locations" }).click();
 
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button", { name: `Delete ${NAME}` }).click();

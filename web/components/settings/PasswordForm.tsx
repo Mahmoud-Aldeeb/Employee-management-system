@@ -8,7 +8,6 @@ import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
-import Modal from '@/components/ui/Modal';
 import { useChangePassword } from '@/hooks/use-auth';
 import { getErrorMessage } from '@/lib/errors';
 import type { Translator } from '@/lib/i18n/translate';
@@ -21,12 +20,7 @@ const passwordSchema = (t: Translator) =>
 
 type PasswordValues = z.infer<ReturnType<typeof passwordSchema>>;
 
-interface ChangePasswordModalProps {
-  open: boolean;
-  onClose: () => void;
-}
-
-export default function ChangePasswordModal({ open, onClose }: ChangePasswordModalProps) {
+export default function PasswordForm() {
   const { t } = useDisplay();
   const changePassword = useChangePassword();
   const schema = useMemo(() => passwordSchema(t), [t]);
@@ -38,24 +32,19 @@ export default function ChangePasswordModal({ open, onClose }: ChangePasswordMod
     formState: { errors },
   } = useForm<PasswordValues>({ resolver: zodResolver(schema) });
 
-  const handleClose = () => {
-    reset();
-    onClose();
-  };
-
   const onSubmit = handleSubmit(async (values) => {
     try {
       await changePassword.mutateAsync(values);
       toast.success(t('password.saved'));
-      handleClose();
+      reset();
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
   });
 
   return (
-    <Modal open={open} onClose={handleClose} title={t('password.title')} maxWidth="max-w-md">
-      <form onSubmit={onSubmit} noValidate className="space-y-5 text-sm text-slate-700">
+    <form onSubmit={onSubmit} noValidate className="space-y-5 text-sm text-slate-700">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field
           label={t('password.current')}
           htmlFor="currentPassword"
@@ -80,20 +69,17 @@ export default function ChangePasswordModal({ open, onClose }: ChangePasswordMod
             {...register('newPassword')}
           />
         </Field>
-        <div className="flex gap-3 pt-2">
-          <button type="button" onClick={handleClose} className="btn-secondary flex-1">
-            {t('password.cancel')}
-          </button>
-          <button
-            type="submit"
-            disabled={changePassword.isPending}
-            className="btn-primary flex flex-1 items-center justify-center gap-2 disabled:opacity-50"
-          >
-            {changePassword.isPending && <Loader2Icon className="size-4 animate-spin" />}
-            {t('password.submit')}
-          </button>
-        </div>
-      </form>
-    </Modal>
+      </div>
+      <div className="flex justify-end">
+        <button
+          type="submit"
+          disabled={changePassword.isPending}
+          className="btn-primary flex w-full items-center justify-center gap-2 disabled:opacity-50 sm:w-auto"
+        >
+          {changePassword.isPending && <Loader2Icon className="size-4 animate-spin" />}
+          {t('password.submit')}
+        </button>
+      </div>
+    </form>
   );
 }

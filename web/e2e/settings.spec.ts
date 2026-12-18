@@ -43,6 +43,7 @@ test.afterAll(async () => {
 test("the owner edits the company settings and they stick", async () => {
   const { page } = admin;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Company details" }).click();
 
   const section = page.getByRole("region", { name: "Company settings" });
   await expect(section).toBeVisible();
@@ -58,6 +59,8 @@ test("the owner edits the company settings and they stick", async () => {
   await expect(page.getByText("Company settings saved")).toBeVisible();
 
   await page.reload();
+  // A reload lands on the first section, so open the company one again.
+  await page.getByRole("button", { name: "Company details" }).click();
   const reloaded = page.getByRole("region", { name: "Company settings" });
   await expect(reloaded.getByLabel("Company name")).toHaveValue(
     "Northwind Trading",
@@ -68,6 +71,7 @@ test("the owner edits the company settings and they stick", async () => {
 test("refuses a workday that ends before it starts", async () => {
   const { page } = admin;
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Company details" }).click();
 
   const section = page.getByRole("region", { name: "Company settings" });
   await section.getByLabel("Workday starts").fill("18:00");
@@ -82,6 +86,7 @@ test("adds a public holiday, keeps it and removes it", async () => {
   const { page } = admin;
   page.on("dialog", (dialog) => void dialog.accept());
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Public holidays" }).click();
 
   const section = page.getByRole("region", { name: "Public holidays" });
   await expect(section).toBeVisible();
@@ -101,6 +106,7 @@ test("adds a public holiday, keeps it and removes it", async () => {
   await expect(page.getByText("Holiday added").first()).toBeVisible();
 
   await page.reload();
+  await page.getByRole("button", { name: "Public holidays" }).click();
   const reloaded = page.getByRole("region", { name: "Public holidays" });
   await expect(reloaded.getByText("E2E Founders Day")).toBeVisible();
 
@@ -113,6 +119,7 @@ test("adds a public holiday, keeps it and removes it", async () => {
   ).toBeVisible();
 
   await page.goto("/settings");
+  await page.getByRole("button", { name: "Public holidays" }).click();
   await page.getByRole("button", { name: "Remove E2E Founders Day" }).click();
   await expect(page.getByText("Holiday removed")).toBeVisible();
   await expect(

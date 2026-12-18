@@ -155,7 +155,7 @@ export default function AdminAccessSection() {
   return (
     <section
       aria-labelledby="team-access-title"
-      className="card mb-6 max-w-3xl p-4 sm:p-6"
+      className="card p-4 sm:p-6"
     >
       <div className="mb-5 border-b border-slate-100 pb-4">
         <h2 id="team-access-title" className="text-base font-medium text-slate-900">

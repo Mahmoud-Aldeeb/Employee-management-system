@@ -937,6 +937,15 @@ export const ar: Record<MessageKey, string> = {
   'correctionsAdmin.loadFailed': 'تعذر تحميل التصحيحات',
 
   // ── الإعدادات ─────────────────────────────────────────────────────────
+  'settings.nav.aria': 'أقسام الإعدادات',
+  'settings.group.mine': 'إعداداتي',
+  'settings.group.company': 'الشركة',
+  'settings.section.profile': 'الملف الشخصي',
+  'settings.section.security': 'كلمة المرور',
+  'settings.section.company': 'بيانات الشركة',
+  'settings.section.holidays': 'العطلات الرسمية',
+  'settings.section.locations': 'مواقع العمل',
+  'settings.section.access': 'صلاحيات الفريق',
   'settings.title': 'الإعدادات',
   'settings.subtitle': 'إدارة حسابك وتفضيلاتك',
   'settings.loadFailed': 'تعذر تحميل الملف الشخصي',
@@ -984,6 +993,10 @@ export const ar: Record<MessageKey, string> = {
   'company.weekend': 'أيام العطلة الأسبوعية',
   'company.weekendHint':
     'لا يُتوقع من أحد العمل في هذه الأيام، ولا تُحسب في الإجازة.',
+  'company.group.company': 'بيانات الشركة',
+  'company.group.workday': 'يوم العمل',
+  'company.group.weekend': 'العطلة الأسبوعية',
+  'company.group.payroll': 'المرتبات',
   'company.payroll': 'المرتبات',
   'company.payrollDays': 'أيام العمل في الشهر للمرتب',
   'company.payrollDaysHint':
