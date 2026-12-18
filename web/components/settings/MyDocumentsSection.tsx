@@ -2,6 +2,7 @@
 
 import { FileTextIcon } from 'lucide-react';
 import EmployeeDocuments from '@/components/employees/EmployeeDocuments';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useSession } from '@/hooks/use-auth';
 
 /**
@@ -9,6 +10,7 @@ import { useSession } from '@/hooks/use-auth';
  * employee page, read only. Accounts without an employee record have none.
  */
 export default function MyDocumentsSection() {
+  const { t } = useDisplay();
   const { data: session } = useSession();
 
   if (session?.role !== 'EMPLOYEE') return null;
@@ -21,11 +23,9 @@ export default function MyDocumentsSection() {
         </div>
         <div>
           <h2 id="my-documents-title" className="font-medium text-slate-900">
-            My documents
+            {t('myDocuments.title')}
           </h2>
-          <p className="text-sm text-slate-500">
-            Contracts and certificates your HR team keeps on file
-          </p>
+          <p className="text-sm text-slate-500">{t('myDocuments.subtitle')}</p>
         </div>
       </div>
 

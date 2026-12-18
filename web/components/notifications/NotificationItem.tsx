@@ -1,3 +1,6 @@
+'use client';
+
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { NOTIFICATION_PRESENTATION } from '@/lib/notifications';
 import { formatTimestamp } from '@/lib/timestamps';
 import type { NotificationEntry } from '@/types';
@@ -8,8 +11,9 @@ interface NotificationItemProps {
 }
 
 export default function NotificationItem({ entry, onSelect }: NotificationItemProps) {
+  const { locale, t } = useDisplay();
   const { icon: Icon, tone } = NOTIFICATION_PRESENTATION[entry.type];
-  const { date, time } = formatTimestamp(entry.createdAt);
+  const { date, time } = formatTimestamp(entry.createdAt, locale);
   const unread = entry.readAt === null;
 
   return (
@@ -17,7 +21,7 @@ export default function NotificationItem({ entry, onSelect }: NotificationItemPr
       <button
         type="button"
         onClick={() => onSelect(entry)}
-        className={`flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50 ${unread ? 'bg-indigo-50/40' : ''}`}
+        className={`flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-slate-50 ${unread ? 'bg-indigo-50/40' : ''}`}
       >
         <span className={`mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg ${tone}`}>
           <Icon className="size-4" />
@@ -28,7 +32,7 @@ export default function NotificationItem({ entry, onSelect }: NotificationItemPr
             {unread && (
               <>
                 <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-indigo-500" />
-                <span className="sr-only">Unread</span>
+                <span className="sr-only">{t('notifications.unread')}</span>
               </>
             )}
           </span>

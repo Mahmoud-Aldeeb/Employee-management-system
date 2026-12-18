@@ -1,4 +1,5 @@
-import { AUDIT_FIELD_LABELS } from "@/lib/constants";
+import { auditFieldLabel } from "@/lib/constants";
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
 import type { AuditChange } from "@/types";
 
 export function formatAuditValue(value: unknown) {
@@ -16,10 +17,17 @@ export function formatAuditValue(value: unknown) {
   return JSON.stringify(value);
 }
 
-export function formatAuditChange({ field, from, to }: AuditChange) {
-  const label = AUDIT_FIELD_LABELS[field] ?? field;
+export function formatAuditChange(
+  { field, from, to }: AuditChange,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const label = auditFieldLabel(field, display);
   if (from === null || from === undefined) {
-    return `${label}: ${formatAuditValue(to)}`;
+    return display.t("auditLog.change.set", { label, value: formatAuditValue(to) });
   }
-  return `${label}: ${formatAuditValue(from)} → ${formatAuditValue(to)}`;
+  return display.t("auditLog.change.fromTo", {
+    label,
+    from: formatAuditValue(from),
+    to: formatAuditValue(to),
+  });
 }

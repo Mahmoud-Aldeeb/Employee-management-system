@@ -75,16 +75,39 @@ export function formatMonth(locale: Locale, date: Date) {
     : format(date, 'MMMM yyyy');
 }
 
+/** A weekday with its day: "Sunday, Nov 22" or "الأحد، 22 نوفمبر". */
+export function formatWeekdayDay(locale: Locale, date: Date) {
+  return locale === 'ar'
+    ? intl(locale, { weekday: 'long', day: 'numeric', month: 'short' }).format(date)
+    : format(date, 'EEEE, MMM dd');
+}
+
+/** A weekday with a full date: "Sun, 22 Nov 2026" or "الأحد، 22 نوفمبر 2026". */
+export function formatWeekdayDate(locale: Locale, date: Date) {
+  return locale === 'ar'
+    ? intl(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(date)
+    : format(date, 'EEE, d MMM yyyy');
+}
+
 /** Just the day of the month, for a calendar cell. */
 export function formatDayNumber(locale: Locale, date: Date) {
   return locale === 'ar' ? intl(locale, { day: 'numeric' }).format(date) : format(date, 'd');
 }
 
 /** A weekday heading, long or one letter, for a calendar row. */
-export function formatWeekday(locale: Locale, date: Date, style: 'short' | 'narrow') {
-  return locale === 'ar'
-    ? intl(locale, { weekday: style }).format(date)
-    : format(date, style === 'short' ? 'EEE' : 'EEEEE');
+export function formatWeekday(
+  locale: Locale,
+  date: Date,
+  style: 'short' | 'long' | 'narrow',
+) {
+  if (locale === 'ar') return intl(locale, { weekday: style }).format(date);
+  if (style === 'long') return format(date, 'EEEE');
+  return format(date, style === 'short' ? 'EEE' : 'EEEEE');
 }
 
 /** Hours and minutes out of a total, with the digits of the language. */

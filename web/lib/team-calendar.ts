@@ -1,23 +1,36 @@
-import { format } from "date-fns";
-import { LEAVE_TYPE_LABELS } from "@/lib/constants";
+import { leaveTypeLabel } from "@/lib/constants";
 import { dayFromKey } from "@/lib/dates";
+import { ENGLISH_DISPLAY, type Display } from "@/lib/i18n/display";
+import { formatMonth, formatWeekdayDay } from "@/lib/i18n/format";
 import type { TeamCalendarEntry } from "@/types";
 
-export function monthTitle(month: string) {
-  return format(dayFromKey(`${month}-01`), "MMMM yyyy");
+export function monthTitle(month: string, display: Display = ENGLISH_DISPLAY) {
+  return formatMonth(display.locale, dayFromKey(`${month}-01`));
 }
 
-export function dayTitle(date: string) {
-  return format(dayFromKey(date), "EEEE, MMM dd");
+export function dayTitle(date: string, display: Display = ENGLISH_DISPLAY) {
+  return formatWeekdayDay(display.locale, dayFromKey(date));
 }
 
-export function entryKind(entry: TeamCalendarEntry) {
-  const kind = entry.type ? LEAVE_TYPE_LABELS[entry.type] : "On leave";
+export function entryKind(
+  entry: TeamCalendarEntry,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const kind = entry.type
+    ? leaveTypeLabel(entry.type, display)
+    : display.t("teamCalendar.onLeave");
 
-  if (entry.cancellationPending) return `${kind} (cancellation asked)`;
-  return entry.status === "PENDING" ? `${kind} (pending)` : kind;
+  if (entry.cancellationPending) {
+    return display.t("teamCalendar.kind.cancellationAsked", { kind });
+  }
+  return entry.status === "PENDING"
+    ? display.t("teamCalendar.kind.pending", { kind })
+    : kind;
 }
 
-export function describeEntry(entry: TeamCalendarEntry) {
-  return `${entry.employeeName} · ${entryKind(entry)}`;
+export function describeEntry(
+  entry: TeamCalendarEntry,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  return `${entry.employeeName} · ${entryKind(entry, display)}`;
 }

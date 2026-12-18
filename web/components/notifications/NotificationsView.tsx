@@ -4,6 +4,7 @@ import { CheckCheckIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
   NOTIFICATIONS_PAGE_SIZE,
@@ -12,14 +13,16 @@ import {
 } from '@/hooks/use-notifications';
 import { useOpenNotification } from '@/hooks/use-open-notification';
 import { getErrorMessage } from '@/lib/errors';
+import type { MessageKey } from '@/lib/i18n/messages';
 import NotificationItem from './NotificationItem';
 
-const TABS = [
-  { label: 'All', unreadOnly: false },
-  { label: 'Unread', unreadOnly: true },
-] as const;
+const TABS: { key: MessageKey; unreadOnly: boolean }[] = [
+  { key: 'notifications.tab.all', unreadOnly: false },
+  { key: 'notifications.tab.unread', unreadOnly: true },
+];
 
 export default function NotificationsView() {
+  const { t } = useDisplay();
   const [unreadOnly, setUnreadOnly] = useState(false);
 
   const list = useNotifications({
@@ -32,8 +35,8 @@ export default function NotificationsView() {
   const open = useOpenNotification();
 
   useEffect(() => {
-    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load notifications'));
-  }, [failed, list.error]);
+    if (failed) toast.error(getErrorMessage(list.error, t('notifications.loadFailed')));
+  }, [failed, list.error, t]);
 
   const handleMarkAll = () =>
     markAllRead.mutate(undefined, {
@@ -43,18 +46,20 @@ export default function NotificationsView() {
   const renderBody = () => {
     if (list.isPending) return <Loading fullScreen={false} />;
     if (!list.data) {
-      return <p className="py-12 text-center text-slate-500">Failed to load notifications</p>;
+      return (
+        <p className="py-12 text-center text-slate-500">{t('notifications.loadFailed')}</p>
+      );
     }
     if (list.items.length === 0) {
       return (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-slate-400">
-          {unreadOnly ? 'You are all caught up' : 'No notifications yet'}
+          {unreadOnly ? t('notifications.caughtUp') : t('notifications.empty')}
         </p>
       );
     }
     return (
       <section
-        aria-label="Notification list"
+        aria-label={t('notifications.listAria')}
         aria-busy={list.isPlaceholderData}
         className={`card overflow-hidden transition-opacity ${list.isPlaceholderData ? 'opacity-60' : ''}`}
       >
@@ -71,8 +76,8 @@ export default function NotificationsView() {
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Notifications</h1>
-          <p className="page-subtitle">Requests, decisions, payslips and reminders</p>
+          <h1 className="page-title">{t('notifications.title')}</h1>
+          <p className="page-subtitle">{t('notifications.subtitle')}</p>
         </div>
         <button
           type="button"
@@ -80,14 +85,14 @@ export default function NotificationsView() {
           disabled={(list.firstPage?.unreadCount ?? 0) === 0 || markAllRead.isPending}
           className="btn-secondary flex items-center justify-center gap-2 disabled:opacity-50"
         >
-          <CheckCheckIcon className="size-4" /> Mark all as read
+          <CheckCheckIcon className="size-4" /> {t('notifications.markAll')}
         </button>
       </div>
 
       <div className="mb-4 flex gap-2">
         {TABS.map((tab) => (
           <button
-            key={tab.label}
+            key={tab.key}
             type="button"
             aria-pressed={unreadOnly === tab.unreadOnly}
             onClick={() => setUnreadOnly(tab.unreadOnly)}
@@ -96,7 +101,7 @@ export default function NotificationsView() {
                 : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
               }`}
           >
-            {tab.label}
+            {t(tab.key)}
           </button>
         ))}
       </div>
@@ -107,7 +112,9 @@ export default function NotificationsView() {
         <>
           {total !== undefined && total > 0 && (
             <p className="mt-3 text-sm text-slate-500">
-              {`${total} ${total === 1 ? 'notification' : 'notifications'}`}
+              {t(total === 1 ? 'notifications.count.one' : 'notifications.count.other', {
+                count: total,
+              })}
             </p>
           )}
           <InfiniteScrollFooter
