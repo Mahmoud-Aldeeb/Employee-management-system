@@ -20,5 +20,6 @@ import {
   ],
   controllers: [DocumentsController],
   providers: [DocumentsService, DocumentStorageService],
+  exports: [DocumentStorageService],
 })
 export class DocumentsModule {}

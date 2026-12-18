@@ -20,6 +20,11 @@ const SOLO = person('solo', 'Solo', 'Worker');
 
 const HOUR_MS = 3_600_000;
 
+const PNG_BYTES = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  0x49, 0x48, 0x44, 0x52,
+]);
+
 function workdayBack(count: number) {
   const cursor = new Date(cairoDay());
   let found = 0;
@@ -79,22 +84,41 @@ describe('Attendance corrections', () => {
   const seedAutoClosed = async (employeeId: string, key: string) => {
     const date = new Date(`${key}T00:00:00.000Z`);
     const checkIn = cairoInstant(date, '08:50');
-    await attendance.create({
-      employeeId,
-      date,
-      checkIn,
-      checkOut: new Date(checkIn.getTime() + 4 * HOUR_MS),
-      status: 'LATE',
-      workingHours: 4,
-      dayType: 'Half Day',
-      autoClosed: true,
-    });
+    await attendance.findOneAndUpdate(
+      { employeeId, date },
+      {
+        employeeId,
+        date,
+        checkIn,
+        checkOut: new Date(checkIn.getTime() + 4 * HOUR_MS),
+        status: 'LATE',
+        workingHours: 4,
+        dayType: 'Half Day',
+        autoClosed: true,
+      },
+      { upsert: true },
+    );
   };
 
   const ask = (
     agent: typeof low,
     body: Record<string, unknown>,
   ) => agent.post('/api/attendance/corrections').send(body);
+
+  const askWithFile = (
+    agent: typeof low,
+    body: Record<string, unknown>,
+    file: { name: string; mime: string; bytes: Buffer },
+  ) => {
+    const request = agent.post('/api/attendance/corrections');
+    for (const [key, value] of Object.entries(body)) {
+      request.field(key, String(value));
+    }
+    return request.attach('file', file.bytes, {
+      filename: file.name,
+      contentType: file.mime,
+    });
+  };
 
   const missingCheckOut = (date: string, extra: Record<string, unknown> = {}) => ({
     type: 'MISSING_CHECK_OUT',
@@ -395,5 +419,44 @@ describe('Attendance corrections', () => {
   it('keeps the correction endpoints away from other roles', async () => {
     expect((await admin.post('/api/attendance/corrections').send(missingCheckOut(workdayBack(1)))).status).toBe(403);
     expect((await admin.get('/api/attendance/corrections')).status).toBe(403);
+  });
+
+  it('keeps the file an employee attaches and shows it to the approver', async () => {
+    let created: { status: number; body: any } | null = null;
+    for (const days of [7, 8, 9, 10, 11]) {
+      const day = workdayBack(days);
+      await seedAutoClosed(lowId, day);
+      const attempt = await askWithFile(low, missingCheckOut(day), {
+        name: 'screen.png',
+        mime: 'image/png',
+        bytes: PNG_BYTES,
+      });
+      if (attempt.status === 201) {
+        created = attempt;
+        break;
+      }
+    }
+    expect(created, 'no free day to ask about').not.toBeNull();
+
+    const view = created!.body.data;
+    expect(view.evidence).toMatchObject({
+      name: 'screen.png',
+      mimeType: 'image/png',
+      sizeBytes: PNG_BYTES.length,
+    });
+    expect(view.evidence.downloadUrl).toBe(
+      `/attendance/corrections/${view.id}/evidence`,
+    );
+
+    const mine = await low.get(`/api${view.evidence.downloadUrl}`);
+    expect(mine.status).toBe(200);
+    expect(Buffer.from(mine.body).equals(PNG_BYTES)).toBe(true);
+
+    const approver = await mid.get(`/api${view.evidence.downloadUrl}`);
+    expect(approver.status).toBe(200);
+    expect(approver.headers['content-disposition']).toContain('attachment');
+
+    const stranger = await solo.get(`/api${view.evidence.downloadUrl}`);
+    expect(stranger.status).toBe(403);
   });
 });

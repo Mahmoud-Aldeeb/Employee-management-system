@@ -2,13 +2,24 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Param,
   Patch,
   Post,
   Query,
+  StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCookieAuth,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
@@ -17,10 +28,19 @@ import type { JwtPayload } from '../../auth/strategies/jwt.strategy.js';
 import { Role } from '../../common/enums/role.enum.js';
 import { PageQueryDto } from '../../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../../common/pipes/parse-object-id.pipe.js';
+import {
+  attachmentHeader,
+  MAX_DOCUMENT_BYTES,
+  type UploadedDocument,
+} from '../../documents/document-rules.js';
 import { AttendanceCorrectionsService } from './attendance-corrections.service.js';
 import { CreateCorrectionDto } from './dto/create-correction.dto.js';
 import { DecideCorrectionDto } from './dto/decide-correction.dto.js';
 import { ListCorrectionsQueryDto } from './dto/list-corrections-query.dto.js';
+
+const EVIDENCE_LIMITS = {
+  limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 },
+};
 
 @ApiTags('Attendance corrections')
 @ApiCookieAuth()
@@ -31,12 +51,51 @@ export class AttendanceCorrectionsController {
 
   @Post()
   @Roles(Role.EMPLOYEE)
+  @UseInterceptors(FileInterceptor('file', EVIDENCE_LIMITS))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        type: { type: 'string' },
+        date: { type: 'string' },
+        checkIn: { type: 'string' },
+        checkOut: { type: 'string' },
+        reason: { type: 'string' },
+        evidenceUrl: { type: 'string' },
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['type', 'date', 'reason'],
+    },
+  })
   @ApiOperation({
     summary:
-      'Ask to correct a day of attendance; the direct manager decides (employee)',
+      'Ask to correct a day of attendance, with an optional PDF or picture to back it up; the direct manager decides (employee)',
   })
-  create(@CurrentUser() user: JwtPayload, @Body() dto: CreateCorrectionDto) {
-    return this.corrections.create(user.id, dto);
+  create(
+    @CurrentUser() user: JwtPayload,
+    @Body() dto: CreateCorrectionDto,
+    @UploadedFile() file: UploadedDocument | undefined,
+  ) {
+    return this.corrections.create(user.id, dto, file);
+  }
+
+  @Get(':correctionId/evidence')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    summary:
+      'The file attached to a correction request, for the employee, their approver or an admin',
+  })
+  async evidence(
+    @Param('correctionId', ParseObjectIdPipe) correctionId: string,
+    @CurrentUser() user: JwtPayload,
+  ) {
+    const file = await this.corrections.evidenceFor(correctionId, user);
+    return new StreamableFile(file.stream, {
+      type: file.mimeType,
+      disposition: attachmentHeader(file.name),
+      length: file.sizeBytes,
+    });
   }
 
   @Get()

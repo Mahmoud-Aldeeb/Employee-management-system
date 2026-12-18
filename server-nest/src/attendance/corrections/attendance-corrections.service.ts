@@ -31,6 +31,14 @@ import { withTransaction } from '../../common/utils/with-transaction.js';
 import { fullName } from '../../employees/employee-name.js';
 import { EmployeesService } from '../../employees/employees.service.js';
 import {
+  documentProblem,
+  safeOriginalName,
+  sniffDocumentType,
+  storedNameFor,
+  type UploadedDocument,
+} from '../../documents/document-rules.js';
+import { DocumentStorageService } from '../../documents/document-storage.service.js';
+import {
   currentStepOf,
   decideApproval,
   forceApproval,
@@ -99,6 +107,14 @@ function toView(
     date: correction.date,
     reason: correction.reason,
     evidenceUrl: correction.evidenceUrl,
+    evidence: correction.evidenceFile
+      ? {
+          name: correction.evidenceFile.originalName,
+          mimeType: correction.evidenceFile.mimeType,
+          sizeBytes: correction.evidenceFile.sizeBytes,
+          downloadUrl: `/attendance/corrections/${String(correction._id)}/evidence`,
+        }
+      : null,
     proposedCheckIn: correction.proposedCheckIn,
     proposedCheckOut: correction.proposedCheckOut,
     status: correction.status,
@@ -133,9 +149,14 @@ export class AttendanceCorrectionsService {
     private readonly settings: CompanySettingsService,
     private readonly holidays: HolidaysService,
     private readonly audit: AuditService,
+    private readonly storage: DocumentStorageService,
   ) {}
 
-  async create(userId: string, dto: CreateCorrectionDto) {
+  async create(
+    userId: string,
+    dto: CreateCorrectionDto,
+    evidence?: UploadedDocument,
+  ) {
     const employee = await this.employees.findByUserId(userId);
     if (!employee) throw new NotFoundException('Employee not found');
     if (employee.isDeleted) {
@@ -168,6 +189,20 @@ export class AttendanceCorrectionsService {
     }
     const flow = openApprovals(approvers);
 
+    const problem = evidence ? documentProblem(evidence) : null;
+    if (problem) throw new BadRequestException(problem);
+    const savedEvidence = evidence
+      ? {
+          storedName: storedNameFor(sniffDocumentType(evidence.buffer)!),
+          originalName: safeOriginalName(evidence.originalname),
+          mimeType: sniffDocumentType(evidence.buffer)!,
+          sizeBytes: evidence.size,
+        }
+      : null;
+    if (savedEvidence) {
+      await this.storage.save(savedEvidence.storedName, evidence!.buffer);
+    }
+
     try {
       const correction = await withTransaction(
         this.connection,
@@ -180,6 +215,7 @@ export class AttendanceCorrectionsService {
                 type: dto.type,
                 reason: dto.reason,
                 evidenceUrl: dto.evidenceUrl ?? null,
+                evidenceFile: savedEvidence,
                 proposedCheckIn: input.checkIn,
                 proposedCheckOut: input.checkOut,
                 status: flow.status,
@@ -213,6 +249,9 @@ export class AttendanceCorrectionsService {
 
       return { success: true, data: toView(correction) };
     } catch (error) {
+      if (savedEvidence) {
+        await this.storage.remove(savedEvidence.storedName).catch(() => undefined);
+      }
       if (isDuplicateKeyError(error)) {
         throw new ConflictException(
           'There is already a pending correction for this day',
@@ -220,6 +259,44 @@ export class AttendanceCorrectionsService {
       }
       throw error;
     }
+  }
+
+  /**
+   * The file an employee attached, for the employee, their approver or an
+   * admin. Nothing is served from a public URL: every byte passes these checks.
+   */
+  async evidenceFor(correctionId: string, actor: JwtPayload) {
+    const correction = await this.correctionModel
+      .findById(correctionId)
+      .lean()
+      .exec();
+    if (!correction) throw new NotFoundException('Correction not found');
+    if (!correction.evidenceFile) {
+      throw new NotFoundException('This request has no attached file');
+    }
+
+    const employee = await this.employees.findByUserId(actor.id);
+    const employeeId = employee ? String(employee._id) : null;
+    const isOwner =
+      employeeId !== null && employeeId === String(correction.employeeId);
+    // An approval step names the approver's employee record, not their account.
+    const isApprover =
+      employeeId !== null &&
+      correction.approvals.some(
+        (step) => step.approverId && String(step.approverId) === employeeId,
+      );
+    if (!isOwner && !isApprover && actor.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        'You can only open the file of a request you are part of',
+      );
+    }
+
+    return {
+      stream: this.storage.open(correction.evidenceFile.storedName),
+      name: correction.evidenceFile.originalName,
+      mimeType: correction.evidenceFile.mimeType,
+      sizeBytes: correction.evidenceFile.sizeBytes,
+    };
   }
 
   /**
