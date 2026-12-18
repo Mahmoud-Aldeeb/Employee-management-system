@@ -3,6 +3,8 @@ import { DEFAULT_COMPANY_SETTINGS } from '../src/company-settings/company-settin
 import { AttendanceStatus } from '../src/common/enums/attendance-status.enum.js';
 import { EmploymentStatus } from '../src/common/enums/employment-status.enum.js';
 import { LatenessPolicy } from '../src/common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../src/common/enums/payroll-month-basis.enum.js';
+import { NO_HOLIDAYS } from '../src/holidays/holidays.rules.js';
 import { SalaryComponentBasis } from '../src/common/enums/salary-component-basis.enum.js';
 import { SalaryComponentKind } from '../src/common/enums/salary-component-kind.enum.js';
 import {
@@ -13,14 +15,17 @@ import {
   periodLabel,
   periodName,
   roundMoney,
+  payrollDaysFor,
   rulesFromSettings,
   skipReasonFor,
   tallyAttendance,
   type PayrollRules,
 } from '../src/payroll/payroll-rules.js';
 
+const MONTH = { period: { month: 11, year: 2026 }, holidays: NO_HOLIDAYS };
+
 const rules = (overrides: Partial<PayrollRules> = {}): PayrollRules => ({
-  ...rulesFromSettings(DEFAULT_COMPANY_SETTINGS),
+  ...rulesFromSettings(DEFAULT_COMPANY_SETTINGS, MONTH),
   ...overrides,
 });
 
@@ -235,5 +240,65 @@ describe('payroll rules', () => {
     expect(formatMoney(5300, 'EGP')).toBe('EGP 5,300.00');
     expect(formatMoney(56.255, 'EGP')).toBe('EGP 56.26');
     expect(formatMoney(-25, 'USD')).toBe('-USD 25.00');
+  });
+});
+
+describe('the payroll month basis', () => {
+  const november = { month: 11, year: 2026 };
+
+  it('counts a month as the fixed number of days the company set', () => {
+    expect(payrollDaysFor(DEFAULT_COMPANY_SETTINGS, MONTH)).toBe(30);
+
+    const rules = rulesFromSettings(
+      { ...DEFAULT_COMPANY_SETTINGS, payrollDaysPerMonth: 26 },
+      MONTH,
+    );
+    expect(rules.payrollDaysPerMonth).toBe(26);
+  });
+
+  it('counts the days the company works when that is the basis', () => {
+    const settings = {
+      ...DEFAULT_COMPANY_SETTINGS,
+      payrollMonthBasis: PayrollMonthBasis.WORKING_DAYS,
+    };
+
+    // November 2026 has 30 days and four Fridays and Saturdays off.
+    expect(payrollDaysFor(settings, MONTH)).toBe(22);
+
+    const holiday = {
+      dates: new Set(['2026-11-02']),
+      yearly: new Set<string>(),
+    };
+    expect(
+      payrollDaysFor(settings, { period: november, holidays: holiday }),
+    ).toBe(21);
+  });
+
+  it('prices an absent day on the basis the company chose', () => {
+    const salary = 6600;
+    const tally = { absentDays: 1, lateDays: 0, lateMinutes: 0 };
+    const pay = (basis: PayrollMonthBasis) =>
+      calculatePay(
+        { basicSalary: salary, components: [], tally },
+        rulesFromSettings(
+          {
+            ...DEFAULT_COMPANY_SETTINGS,
+            absencePayDays: 1,
+            payrollMonthBasis: basis,
+          },
+          MONTH,
+        ),
+      );
+
+    expect(pay(PayrollMonthBasis.FIXED_DAYS)).toMatchObject({
+      dailyRate: 220,
+      absenceDeduction: 220,
+      netSalary: 6380,
+    });
+    expect(pay(PayrollMonthBasis.WORKING_DAYS)).toMatchObject({
+      dailyRate: 300,
+      absenceDeduction: 300,
+      netSalary: 6300,
+    });
   });
 });

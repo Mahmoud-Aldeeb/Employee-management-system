@@ -1,5 +1,6 @@
 import type { AuditChange } from '../audit/audit.types.js';
 import { LATENESS_POLICIES } from '../common/enums/lateness-policy.enum.js';
+import { PAYROLL_MONTH_BASES } from '../common/enums/payroll-month-basis.enum.js';
 import {
   DEFAULT_COMPANY_SETTINGS,
   SETTINGS_FIELDS,
@@ -102,6 +103,7 @@ export function normalizeSettings(
     absencePayDays: roundDays(input.absencePayDays),
     latenessPolicy: input.latenessPolicy,
     latenessPayDays: roundDays(input.latenessPayDays),
+    payrollMonthBasis: input.payrollMonthBasis,
     payrollDaysPerMonth: input.payrollDaysPerMonth,
     leaveAnnualFirstYear: input.leaveAnnualFirstYear,
     leaveAnnualStandard: input.leaveAnnualStandard,
@@ -178,6 +180,9 @@ export function settingsProblem(input: CompanySettingsValues): string | null {
   }
   if (!isPayDays(input.latenessPayDays)) {
     return `The lateness cost must be a number of days between 0 and ${MAX_PAY_DAYS}`;
+  }
+  if (!PAYROLL_MONTH_BASES.includes(input.payrollMonthBasis)) {
+    return 'Choose how a payroll month is counted';
   }
   if (
     !Number.isInteger(input.payrollDaysPerMonth) ||
@@ -274,6 +279,9 @@ export function withDefaults(
       values?.latenessPolicy ?? DEFAULT_COMPANY_SETTINGS.latenessPolicy,
     latenessPayDays:
       values?.latenessPayDays ?? DEFAULT_COMPANY_SETTINGS.latenessPayDays,
+    payrollMonthBasis:
+      values?.payrollMonthBasis ??
+      DEFAULT_COMPANY_SETTINGS.payrollMonthBasis,
     payrollDaysPerMonth:
       values?.payrollDaysPerMonth ??
       DEFAULT_COMPANY_SETTINGS.payrollDaysPerMonth,

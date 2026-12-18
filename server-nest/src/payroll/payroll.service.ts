@@ -7,6 +7,7 @@ import { AuditAction } from '../audit/audit.types.js';
 import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { CompanySettingsService } from '../company-settings/company-settings.service.js';
 import { Employee } from '../employees/schemas/employee.schema.js';
+import { HolidaysService } from '../holidays/holidays.service.js';
 import { payslipIssuedContent } from '../notifications/notification-content.js';
 import { NotificationPublisher } from '../notifications/notification-publisher.service.js';
 import { Payslip } from '../payslips/schemas/payslip.schema.js';
@@ -96,6 +97,7 @@ export class PayrollService {
     @InjectModel(Payslip.name) private readonly payslipModel: Model<Payslip>,
     private readonly salaries: SalariesService,
     private readonly settings: CompanySettingsService,
+    private readonly holidays: HolidaysService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationPublisher,
   ) {}
@@ -174,8 +176,11 @@ export class PayrollService {
 
   /** Everything the preview, the run and the export share. */
   async plan(period: MonthPeriod): Promise<PayrollPlan> {
-    const settings = await this.settings.get();
-    const rules = rulesFromSettings(settings);
+    const [settings, holidays] = await Promise.all([
+      this.settings.get(),
+      this.holidays.calendar(),
+    ]);
+    const rules = rulesFromSettings(settings, { period, holidays });
     const { start, end } = monthRange(period);
 
     const [employees, attendance] = await Promise.all([

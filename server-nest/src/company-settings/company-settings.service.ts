@@ -67,6 +67,8 @@ export class CompanySettingsService {
       absencePayDays: dto.absencePayDays ?? current.absencePayDays,
       latenessPolicy: dto.latenessPolicy ?? current.latenessPolicy,
       latenessPayDays: dto.latenessPayDays ?? current.latenessPayDays,
+      payrollMonthBasis:
+        dto.payrollMonthBasis ?? current.payrollMonthBasis,
       payrollDaysPerMonth:
         dto.payrollDaysPerMonth ?? current.payrollDaysPerMonth,
       leaveAnnualFirstYear:

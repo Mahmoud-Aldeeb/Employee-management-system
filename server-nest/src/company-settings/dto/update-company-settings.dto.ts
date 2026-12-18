@@ -13,6 +13,7 @@ import {
   Min,
 } from 'class-validator';
 import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../../common/enums/payroll-month-basis.enum.js';
 import {
   CURRENCY_PATTERN,
   MAX_LEAVE_DAYS,
@@ -124,10 +125,21 @@ export class UpdateCompanySettingsDto {
   latenessPayDays?: number;
 
   @ApiPropertyOptional({
+    enum: PayrollMonthBasis,
+    example: PayrollMonthBasis.FIXED_DAYS,
+    description:
+      'How a payroll run counts the days of a month: a fixed count or the days the company works',
+  })
+  @IsOptional()
+  @IsEnum(PayrollMonthBasis)
+  payrollMonthBasis?: PayrollMonthBasis;
+
+  @ApiPropertyOptional({
     example: 30,
     minimum: 1,
     maximum: MAX_PAYROLL_DAYS_PER_MONTH,
-    description: 'The days a monthly salary is divided by for the daily rate',
+    description:
+      'The days a monthly salary is divided by, when a month is a fixed count',
   })
   @IsOptional()
   @Type(() => Number)

@@ -1,5 +1,6 @@
 import { DEPARTMENTS } from '../common/constants/departments.js';
 import { LatenessPolicy } from '../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../common/enums/payroll-month-basis.enum.js';
 
 /** The company-wide configuration the owner admin edits from the dashboard. */
 export interface CompanySettingsValues {
@@ -21,7 +22,9 @@ export interface CompanySettingsValues {
   latenessPolicy: LatenessPolicy;
   /** Days of pay one late day costs, for the per late day policy. */
   latenessPayDays: number;
-  /** The days a monthly salary is divided by to get the daily rate. */
+  /** How a payroll run counts the days of a month. */
+  payrollMonthBasis: PayrollMonthBasis;
+  /** The days a monthly salary is divided by, when a month is a fixed count. */
   payrollDaysPerMonth: number;
   /** Annual leave days in the employee's first year of service. */
   leaveAnnualFirstYear: number;
@@ -50,6 +53,7 @@ export const SETTINGS_FIELDS = [
   'absencePayDays',
   'latenessPolicy',
   'latenessPayDays',
+  'payrollMonthBasis',
   'payrollDaysPerMonth',
   'leaveAnnualFirstYear',
   'leaveAnnualStandard',
@@ -86,6 +90,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   absencePayDays: 0,
   latenessPolicy: LatenessPolicy.NONE,
   latenessPayDays: 0,
+  payrollMonthBasis: PayrollMonthBasis.FIXED_DAYS,
   payrollDaysPerMonth: 30,
   leaveAnnualFirstYear: 15,
   leaveAnnualStandard: 21,

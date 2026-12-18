@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import type { HydratedDocument } from 'mongoose';
 import { LatenessPolicy } from '../../common/enums/lateness-policy.enum.js';
+import { PayrollMonthBasis } from '../../common/enums/payroll-month-basis.enum.js';
 import {
   MAX_LEAVE_DAYS,
   MAX_LEAVE_WAITING_MONTHS,
@@ -65,6 +66,14 @@ export class CompanySettings {
 
   @Prop({ type: Number, required: true, min: 0, max: 31, default: 0 })
   latenessPayDays!: number;
+
+  @Prop({
+    type: String,
+    enum: Object.values(PayrollMonthBasis),
+    required: true,
+    default: DEFAULT_COMPANY_SETTINGS.payrollMonthBasis,
+  })
+  payrollMonthBasis!: PayrollMonthBasis;
 
   @Prop({ type: Number, required: true, min: 1, max: 31, default: 30 })
   payrollDaysPerMonth!: number;

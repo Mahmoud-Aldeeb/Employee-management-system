@@ -70,6 +70,26 @@ describe('Leave policy', () => {
     expect(res.body.annualAvailable).toBe(true);
   });
 
+  it('follows the leave rules the company sets in the settings', async () => {
+    const stored = (await admin.get('/api/company-settings')).body;
+
+    const changed = await admin
+      .put('/api/company-settings')
+      .send({ ...stored, leaveCasualPerYear: 10, leaveCasualMaxPerRequest: 3 });
+    expect(changed.status).toBe(200);
+
+    const balance = await sara.get('/api/leave/balance');
+    expect(balance.body.casual.limit).toBe(10);
+
+    const restored = await admin
+      .put('/api/company-settings')
+      .send({ ...stored, leaveCasualPerYear: 7, leaveCasualMaxPerRequest: 2 });
+    expect(restored.status).toBe(200);
+
+    const back = await sara.get('/api/leave/balance');
+    expect(back.body.casual.limit).toBe(7);
+  });
+
   it('has no balance for an account without an employee record', async () => {
     const res = await admin.get('/api/leave/balance');
 
