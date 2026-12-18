@@ -56,7 +56,13 @@ test.describe("Arabic", () => {
     await expect(page.getByRole("heading", { name: "Welcome, Salma!" })).toBeVisible();
 
     await page.getByRole("button", { name: "Open menu" }).click();
+    // The language lives in the address now, so switching is a move to the
+    // Arabic address: the page comes back in Arabic with the drawer closed.
     await page.getByRole("button", { name: "Switch to العربية" }).click();
+    await page.waitForURL(/\/ar\//);
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+
+    await page.getByRole("button", { name: "فتح القائمة" }).click();
     await expect(page.getByRole("link", { name: "الحضور", exact: true })).toBeVisible();
 
     const drawer = page.locator("aside").last();

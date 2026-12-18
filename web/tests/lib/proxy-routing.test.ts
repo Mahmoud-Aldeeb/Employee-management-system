@@ -57,4 +57,27 @@ describe('the proxy puts the language in the address', () => {
 
     expect(response.headers.get('location')).toBeNull();
   });
+
+  it('keeps the language of the link, not the browser, when it sends someone to sign in', () => {
+    const response = visit('/ar/payslips', { language: 'en-US,en;q=0.9' });
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3100/ar/login');
+  });
+
+  it('sends an English link to the English sign-in page even in an Arabic browser', () => {
+    const response = visit('/en/settings', { language: 'ar-EG,ar;q=0.9' });
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('http://localhost:3100/en/login');
+  });
+
+  it('keeps the language of the link when a remembered choice disagrees', () => {
+    const response = visit('/ar/leave', {
+      language: 'en',
+      cookies: { 'ems.locale': 'en' },
+    });
+
+    expect(response.headers.get('location')).toBe('http://localhost:3100/ar/login');
+  });
 });

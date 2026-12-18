@@ -29,7 +29,9 @@ export function proxy(request: NextRequest) {
     request.cookies.get(LOCALE_COOKIE)?.value ?? null,
   );
 
-  if (!localeFromPath(pathname)) {
+  const inPath = localeFromPath(pathname);
+
+  if (!inPath) {
     const url = request.nextUrl.clone();
     url.pathname = pathname === "/" ? `/${locale}` : `/${locale}${pathname}`;
     return NextResponse.redirect(url);
@@ -38,7 +40,10 @@ export function proxy(request: NextRequest) {
   const hasSession = request.cookies.has(SESSION_COOKIE);
   if (!hasSession && !isPublicRoute(stripLocale(pathname))) {
     const url = request.nextUrl.clone();
-    url.pathname = `/${locale}/login`;
+    // The language in the address wins over the browser's preference: someone
+    // opening a shared /ar/... link must not be dropped into English at the
+    // sign-in page.
+    url.pathname = `/${inPath}/login`;
     return NextResponse.redirect(url);
   }
 
