@@ -37,11 +37,15 @@ test.describe("Arabic", () => {
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("heading", { name: "الحضور" })).toBeVisible();
 
-    // The shell follows the language; a screen nobody translated stays English.
+    // The shell follows the language, and the dashboard is Arabic too now: its
+    // own heading, the stat cards, and no English left on the screen.
     await page.goto("/dashboard");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(page.getByRole("link", { name: "الرئيسية", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Welcome, Salma!" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "الرئيسية", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "أهلًا، Salma!" })).toBeVisible();
+    await expect(page.getByText("أيام الحضور")).toBeVisible();
+    await expect(page.getByText("عرض كشوف المرتب")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Welcome, Salma!" })).toHaveCount(0);
 
     await page.goto("/attendance");
     await page.getByRole("button", { name: "التبديل إلى English" }).click();
