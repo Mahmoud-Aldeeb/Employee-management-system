@@ -71,6 +71,51 @@ describe('CompanySettingsSection', () => {
     expect(await screen.findByText('Company settings saved')).toBeInTheDocument();
   });
 
+  it('saves the leave rules', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.use(
+      companySettings(),
+      http.put('/api/company-settings', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ success: true, data: sent });
+      }),
+    );
+    renderSection();
+
+    const casual = await screen.findByLabelText('Casual leave a year (days)');
+    await user.clear(casual);
+    await user.type(casual, '10');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        leaveAnnualFirstYear: 15,
+        leaveAnnualStandard: 21,
+        leaveAnnualSenior: 30,
+        leaveSeniorAfterYears: 10,
+        leaveAnnualWaitingMonths: 6,
+        leaveCasualPerYear: 10,
+        leaveCasualMaxPerRequest: 2,
+      }),
+    );
+  });
+
+  it('refuses leave numbers that make no sense', async () => {
+    const user = userEvent.setup();
+    server.use(companySettings());
+    renderSection();
+
+    const first = await screen.findByLabelText('First-year annual leave (days)');
+    await user.clear(first);
+    await user.type(first, '25');
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent('The annual leave cannot shrink as service grows');
+  });
+
   it('saves the payroll rules', async () => {
     const user = userEvent.setup();
     let sent: unknown = null;
@@ -107,6 +152,36 @@ describe('CompanySettingsSection', () => {
         latenessPolicy: 'PER_LATE_DAY',
         latenessPayDays: 0.5,
         payrollDaysPerMonth: 26,
+      }),
+    );
+  });
+
+  it('saves a month counted by the days the company works', async () => {
+    const user = userEvent.setup();
+    let sent: unknown = null;
+    server.use(
+      companySettings(),
+      http.put('/api/company-settings', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json({ success: true, data: sent });
+      }),
+    );
+    renderSection();
+
+    await user.selectOptions(
+      await screen.findByLabelText('How a payroll month is counted'),
+      'WORKING_DAYS',
+    );
+    expect(
+      screen.queryByLabelText('Payroll days a month'),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(sent).toMatchObject({
+        payrollMonthBasis: 'WORKING_DAYS',
+        payrollDaysPerMonth: 30,
       }),
     );
   });

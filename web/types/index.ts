@@ -29,6 +29,9 @@ export interface SessionUser {
 
 export type LatenessPolicy = "NONE" | "PER_LATE_DAY" | "PRORATED";
 
+/** How a payroll run counts the days of a month. */
+export type PayrollMonthBasis = "FIXED_DAYS" | "WORKING_DAYS";
+
 export interface CompanySettings {
   companyName: string;
   /** The ISO 4217 code every amount is written in. */
@@ -43,8 +46,24 @@ export interface CompanySettings {
   latenessPolicy: LatenessPolicy;
   /** Days of pay one late day costs, for the per late day policy. */
   latenessPayDays: number;
-  /** The days a monthly salary is divided by for the daily rate. */
+  /** How a payroll run counts the days of a month. */
+  payrollMonthBasis: PayrollMonthBasis;
+  /** The days a monthly salary is divided by, when a month is a fixed count. */
   payrollDaysPerMonth: number;
+  /** Annual leave days in the employee's first year of service. */
+  leaveAnnualFirstYear: number;
+  /** Annual leave days a year once the first year is done. */
+  leaveAnnualStandard: number;
+  /** Annual leave days a year once the long-service threshold is reached. */
+  leaveAnnualSenior: number;
+  /** Years of service after which the long-service entitlement applies. */
+  leaveSeniorAfterYears: number;
+  /** Months of service before annual leave may be taken at all. */
+  leaveAnnualWaitingMonths: number;
+  /** Casual leave days an employee may take in a year. */
+  leaveCasualPerYear: number;
+  /** Casual leave days one request may cover. */
+  leaveCasualMaxPerRequest: number;
 }
 
 export type CompanySettingsInput = CompanySettings;
