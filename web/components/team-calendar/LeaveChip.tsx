@@ -1,3 +1,6 @@
+'use client';
+
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { shortName } from '@/lib/format';
 import { describeEntry } from '@/lib/team-calendar';
 import type { LeaveStatus, TeamCalendarEntry } from '@/types';
@@ -10,14 +13,19 @@ const STATUS_STYLES: Record<LeaveStatus, string> = {
 };
 
 export default function LeaveChip({ entry }: { entry: TeamCalendarEntry }) {
+  const display = useDisplay();
+  const { t } = display;
+
   return (
     <span
-      title={describeEntry(entry)}
+      title={describeEntry(entry, display)}
       className={`block truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS_STYLES[entry.status]} ${entry.isMine ? 'outline-2 outline-indigo-400' : ''}`}
     >
       {shortName(entry.employeeName)}
       {entry.cancellationPending && (
-        <span className="ml-1 font-normal text-amber-700">(cancelling)</span>
+        <span className="ms-1 font-normal text-amber-700">
+          {t('teamCalendar.cancelling')}
+        </span>
       )}
     </span>
   );

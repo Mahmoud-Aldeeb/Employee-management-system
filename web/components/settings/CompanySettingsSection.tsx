@@ -2,67 +2,75 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { BuildingIcon, Loader2Icon, PlusIcon, Trash2Icon } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import {
   useCompanySettings,
   useUpdateCompanySettings,
 } from '@/hooks/use-company-settings';
-import { CURRENCIES, DAY_NAMES } from '@/lib/constants';
+import { CURRENCIES } from '@/lib/constants';
 import { getErrorMessage } from '@/lib/errors';
+import { formatWeekday } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
+import type { Translator } from '@/lib/i18n/translate';
 import type { CompanySettings } from '@/types';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-const schema = z.object({
-  companyName: z
-    .string()
-    .trim()
-    .min(1, 'Enter the company name')
-    .max(120, 'Keep the name under 120 characters'),
-  currency: z
-    .string()
-    .trim()
-    .toUpperCase()
-    .regex(/^[A-Z]{3}$/, 'Use a three-letter code like EGP'),
-  workdayStart: z.string().regex(TIME, 'Choose a start time'),
-  workdayEnd: z.string().regex(TIME, 'Choose an end time'),
-  lateGraceMinutes: z
-    .number({ error: 'Enter the grace in minutes' })
-    .int('Use whole minutes')
-    .min(0, 'The grace cannot be negative')
-    .max(120, 'Keep the grace at 120 minutes or less'),
-  weekendDays: z.array(z.number().int().min(0).max(6)),
-  absencePayDays: z
-    .number({ error: 'Enter the days of pay an absence costs' })
-    .min(0, 'It cannot be negative')
-    .max(31, 'Keep it at 31 days or less'),
-  latenessPolicy: z.enum(['NONE', 'PER_LATE_DAY', 'PRORATED']),
-  latenessPayDays: z
-    .number({ error: 'Enter the days of pay a late day costs' })
-    .min(0, 'It cannot be negative')
-    .max(31, 'Keep it at 31 days or less'),
-  payrollDaysPerMonth: z
-    .number({ error: 'Enter the days a month is divided by' })
-    .int('Use whole days')
-    .min(1, 'A month has at least one day')
-    .max(31, 'Keep it at 31 days or less'),
-  departments: z.array(
-    z.object({
-      name: z
-        .string()
-        .trim()
-        .min(1, 'Name the department')
-        .max(60, 'Keep the name under 60 characters'),
-    }),
-  ),
-});
+/** One week of days, so the checkboxes carry the language's own day names. */
+const WEEK = Array.from({ length: 7 }, (_, index) => new Date(2024, 0, 7 + index));
 
-type FormValues = z.infer<typeof schema>;
+const schemaFor = (t: Translator) =>
+  z.object({
+    companyName: z
+      .string()
+      .trim()
+      .min(1, t('company.error.name'))
+      .max(120, t('company.error.nameLong')),
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/, t('company.error.currency')),
+    workdayStart: z.string().regex(TIME, t('company.error.start')),
+    workdayEnd: z.string().regex(TIME, t('company.error.end')),
+    lateGraceMinutes: z
+      .number({ error: t('company.error.grace') })
+      .int(t('company.error.wholeMinutes'))
+      .min(0, t('company.error.negative'))
+      .max(120, t('company.error.graceMax')),
+    weekendDays: z.array(z.number().int().min(0).max(6)),
+    absencePayDays: z
+      .number({ error: t('company.error.absenceDays') })
+      .min(0, t('company.error.notNegative'))
+      .max(31, t('company.error.max31')),
+    latenessPolicy: z.enum(['NONE', 'PER_LATE_DAY', 'PRORATED']),
+    latenessPayDays: z
+      .number({ error: t('company.error.lateDays') })
+      .min(0, t('company.error.notNegative'))
+      .max(31, t('company.error.max31')),
+    payrollDaysPerMonth: z
+      .number({ error: t('company.error.payrollDays') })
+      .int(t('company.error.wholeDays'))
+      .min(1, t('company.error.monthAtLeastOne'))
+      .max(31, t('company.error.max31')),
+    departments: z.array(
+      z.object({
+        name: z
+          .string()
+          .trim()
+          .min(1, t('company.error.departmentName'))
+          .max(60, t('company.error.departmentLong')),
+      }),
+    ),
+  });
+
+type FormValues = z.infer<ReturnType<typeof schemaFor>>;
 
 function toValues(settings: CompanySettings): FormValues {
   return {
@@ -81,28 +89,23 @@ function toValues(settings: CompanySettings): FormValues {
 }
 
 /** The checks that span more than one field of the form. */
-function crossProblem(values: FormValues) {
-  if (values.workdayStart >= values.workdayEnd) {
-    return 'The workday must start before it ends';
-  }
-  if (values.weekendDays.length > 6) {
-    return 'Keep at least one working day in the week';
-  }
-  if (values.departments.length === 0) return 'Add at least one department';
+function crossProblem(values: FormValues): MessageKey | null {
+  if (values.workdayStart >= values.workdayEnd) return 'company.problem.order';
+  if (values.weekendDays.length > 6) return 'company.problem.weekend';
+  if (values.departments.length === 0) return 'company.problem.noDepartments';
 
   const names = values.departments.map((department) =>
     department.name.trim().toLowerCase(),
   );
-  if (new Set(names).size !== names.length) {
-    return 'A department is listed twice';
-  }
-  return null;
+  return new Set(names).size !== names.length ? 'company.problem.duplicate' : null;
 }
 
 export default function CompanySettingsSection() {
+  const { locale, t } = useDisplay();
   const { data, isPending, isError, error } = useCompanySettings();
   const updateSettings = useUpdateCompanySettings();
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<MessageKey | null>(null);
+  const schema = useMemo(() => schemaFor(t), [t]);
 
   const {
     register,
@@ -140,9 +143,9 @@ export default function CompanySettingsSection() {
 
   useEffect(() => {
     if (isError) {
-      toast.error(getErrorMessage(error, 'Failed to load the company settings'));
+      toast.error(getErrorMessage(error, t('company.loadFailed')));
     }
-  }, [isError, error]);
+  }, [isError, error, t]);
 
   const toggleDay = (day: number, checked: boolean) => {
     setValue(
@@ -179,7 +182,7 @@ export default function CompanySettingsSection() {
         latenessPayDays: values.latenessPayDays,
         payrollDaysPerMonth: values.payrollDaysPerMonth,
       });
-      toast.success('Company settings saved');
+      toast.success(t('company.saved'));
     } catch (submitError) {
       toast.error(getErrorMessage(submitError));
     }
@@ -195,13 +198,9 @@ export default function CompanySettingsSection() {
           id="company-settings-title"
           className="flex items-center gap-2 text-base font-medium text-slate-900"
         >
-          <BuildingIcon className="size-5 text-slate-400" /> Company settings
+          <BuildingIcon className="size-5 text-slate-400" /> {t('company.title')}
         </h2>
-        <p className="mt-1 max-w-xl text-sm text-slate-500">
-          The workday, weekend days, departments and currency the rest of the app
-          follows: late and absence checks, leave day counting, every amount and
-          the employee form.
-        </p>
+        <p className="mt-1 max-w-xl text-sm text-slate-500">{t('company.subtitle')}</p>
       </div>
 
       {isPending ? (
@@ -210,7 +209,7 @@ export default function CompanySettingsSection() {
         <form onSubmit={onSubmit} noValidate className="space-y-5">
           <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
             <Field
-              label="Company name"
+              label={t('company.name')}
               htmlFor="companyName"
               error={errors.companyName?.message}
               className="sm:col-span-2"
@@ -218,7 +217,7 @@ export default function CompanySettingsSection() {
               <input id="companyName" type="text" {...register('companyName')} />
             </Field>
             <Field
-              label="Currency"
+              label={t('company.currency')}
               htmlFor="currency"
               error={errors.currency?.message}
             >
@@ -236,26 +235,23 @@ export default function CompanySettingsSection() {
                 ))}
               </datalist>
             </Field>
-            <p className="self-end text-xs text-slate-500">
-              Every amount on screen and on a payslip is written in this
-              currency, with two decimals.
-            </p>
+            <p className="self-end text-xs text-slate-500">{t('company.currencyHint')}</p>
             <Field
-              label="Workday starts"
+              label={t('company.workdayStart')}
               htmlFor="workdayStart"
               error={errors.workdayStart?.message}
             >
               <input id="workdayStart" type="time" {...register('workdayStart')} />
             </Field>
             <Field
-              label="Workday ends"
+              label={t('company.workdayEnd')}
               htmlFor="workdayEnd"
               error={errors.workdayEnd?.message}
             >
               <input id="workdayEnd" type="time" {...register('workdayEnd')} />
             </Field>
             <Field
-              label="Late grace (minutes)"
+              label={t('company.lateGrace')}
               htmlFor="lateGraceMinutes"
               error={errors.lateGraceMinutes?.message}
             >
@@ -269,42 +265,39 @@ export default function CompanySettingsSection() {
                 {...register('lateGraceMinutes', { valueAsNumber: true })}
               />
             </Field>
-            <p className="self-end text-xs text-slate-500">
-              A check-in is late after the workday start plus this grace.
-            </p>
+            <p className="self-end text-xs text-slate-500">{t('company.lateGraceHint')}</p>
           </div>
 
           <fieldset>
             <legend className="mb-2 block text-sm text-slate-700">
-              Weekend days
+              {t('company.weekend')}
             </legend>
             <div className="flex flex-wrap gap-2">
-              {DAY_NAMES.map((name, day) => (
+              {WEEK.map((date) => (
                 <label
-                  key={name}
+                  key={date.getDay()}
                   className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm"
                 >
                   <input
                     type="checkbox"
                     className="size-4 p-0"
-                    checked={weekendDays.includes(day)}
-                    onChange={(event) => toggleDay(day, event.target.checked)}
+                    checked={weekendDays.includes(date.getDay())}
+                    onChange={(event) => toggleDay(date.getDay(), event.target.checked)}
                   />
-                  {name}
+                  {formatWeekday(locale, date, 'long')}
                 </label>
               ))}
             </div>
-            <p className="mt-1.5 text-xs text-slate-500">
-              Nobody is expected to work on these days, and leave does not count
-              them.
-            </p>
+            <p className="mt-1.5 text-xs text-slate-500">{t('company.weekendHint')}</p>
           </fieldset>
 
           <fieldset className="border-t border-slate-100 pt-5">
-            <legend className="mb-2 block text-sm text-slate-700">Payroll</legend>
+            <legend className="mb-2 block text-sm text-slate-700">
+              {t('company.payroll')}
+            </legend>
             <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
               <Field
-                label="Payroll days a month"
+                label={t('company.payrollDays')}
                 htmlFor="payrollDaysPerMonth"
                 error={errors.payrollDaysPerMonth?.message}
               >
@@ -318,11 +311,9 @@ export default function CompanySettingsSection() {
                   {...register('payrollDaysPerMonth', { valueAsNumber: true })}
                 />
               </Field>
-              <p className="self-end text-xs text-slate-500">
-                A monthly salary is divided by this to get a day of pay.
-              </p>
+              <p className="self-end text-xs text-slate-500">{t('company.payrollDaysHint')}</p>
               <Field
-                label="Days of pay an absence costs"
+                label={t('company.absencePayDays')}
                 htmlFor="absencePayDays"
                 error={errors.absencePayDays?.message}
               >
@@ -337,23 +328,22 @@ export default function CompanySettingsSection() {
                 />
               </Field>
               <p className="self-end text-xs text-slate-500">
-                One means an absent day costs a full day of pay. Zero charges
-                nothing.
+                {t('company.absencePayDaysHint')}
               </p>
               <Field
-                label="Lateness"
+                label={t('company.lateness')}
                 htmlFor="latenessPolicy"
                 error={errors.latenessPolicy?.message}
               >
                 <select id="latenessPolicy" {...register('latenessPolicy')}>
-                  <option value="NONE">Not charged</option>
-                  <option value="PER_LATE_DAY">A share of a day per late day</option>
-                  <option value="PRORATED">The minutes late, pro rata</option>
+                  <option value="NONE">{t('company.lateness.none')}</option>
+                  <option value="PER_LATE_DAY">{t('company.lateness.perDay')}</option>
+                  <option value="PRORATED">{t('company.lateness.prorated')}</option>
                 </select>
               </Field>
               {latenessPolicy === 'PER_LATE_DAY' ? (
                 <Field
-                  label="Days of pay a late day costs"
+                  label={t('company.latenessPayDays')}
                   htmlFor="latenessPayDays"
                   error={errors.latenessPayDays?.message}
                 >
@@ -369,8 +359,7 @@ export default function CompanySettingsSection() {
                 </Field>
               ) : (
                 <p className="self-end text-xs text-slate-500">
-                  Pro rata charges the minutes someone was late against the length
-                  of the workday.
+                  {t('company.latenessHint')}
                 </p>
               )}
             </div>
@@ -378,19 +367,19 @@ export default function CompanySettingsSection() {
 
           <fieldset>
             <legend className="mb-2 block text-sm text-slate-700">
-              Departments
+              {t('company.departments')}
             </legend>
             <ul className="space-y-2">
               {fields.map((field, index) => (
                 <li key={field.id} className="flex items-center gap-2">
                   <input
-                    aria-label={`Department ${index + 1}`}
+                    aria-label={t('company.department', { index: index + 1 })}
                     {...register(`departments.${index}.name`)}
                   />
                   <button
                     type="button"
                     onClick={() => remove(index)}
-                    aria-label={`Remove department ${index + 1}`}
+                    aria-label={t('company.removeDepartment', { index: index + 1 })}
                     className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
                   >
                     <Trash2Icon className="size-4" />
@@ -408,13 +397,13 @@ export default function CompanySettingsSection() {
               onClick={() => append({ name: '' })}
               className="btn-secondary mt-3 flex items-center gap-2 text-sm"
             >
-              <PlusIcon className="size-4" /> Add department
+              <PlusIcon className="size-4" /> {t('company.addDepartment')}
             </button>
           </fieldset>
 
           {problem && (
             <p role="alert" className="text-sm text-rose-600">
-              {problem}
+              {t(problem)}
             </p>
           )}
 
@@ -424,8 +413,8 @@ export default function CompanySettingsSection() {
               disabled={isSubmitting}
               className="btn-primary flex items-center justify-center disabled:opacity-50"
             >
-              {isSubmitting && <Loader2Icon className="mr-2 size-4 animate-spin" />}
-              Save settings
+              {isSubmitting && <Loader2Icon className="me-2 size-4 animate-spin" />}
+              {t('company.save')}
             </button>
           </div>
         </form>

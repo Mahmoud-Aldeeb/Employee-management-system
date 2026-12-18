@@ -1,6 +1,7 @@
 'use client';
 
-import { format, parseISO } from 'date-fns';
+import { parseISO } from 'date-fns';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import {
   Area,
   AreaChart,
@@ -16,7 +17,14 @@ import {
   YAxis,
 } from 'recharts';
 import { COLORS, LEAVE_STATUS_COLORS, LEAVE_TYPE_COLORS } from '@/lib/chart-colors';
-import type { AnalyticsData } from '@/types';
+import { leaveTypeLabel } from '@/lib/constants';
+import { formatDayMonth } from '@/lib/i18n/format';
+import type { AnalyticsData, LeaveType } from '@/types';
+
+const LEAVE_TYPES: LeaveType[] = ['SICK', 'CASUAL', 'ANNUAL'];
+
+const isLeaveType = (value: string): value is LeaveType =>
+  LEAVE_TYPES.some((type) => type === value);
 
 const tick = { fontSize: 11, fill: '#94a3b8' };
 const legendStyle = { fontSize: 12, color: '#64748b' };
@@ -31,9 +39,10 @@ const tooltipStyle = {
 };
 
 export function AttendanceChart({ data }: { data: AnalyticsData['monthlyAttendance'] }) {
+  const { locale, t } = useDisplay();
   const chartData = data.map((row) => ({
     ...row,
-    displayDate: format(parseISO(row.date), 'MMM d'),
+    displayDate: formatDayMonth(locale, parseISO(row.date)),
   }));
 
   return (
@@ -64,7 +73,7 @@ export function AttendanceChart({ data }: { data: AnalyticsData['monthlyAttendan
         <Area
           type="monotone"
           dataKey="count"
-          name="Present"
+          name={t('analytics.series.present')}
           stroke={COLORS.indigo}
           strokeWidth={2}
           fill="url(#attendanceGradient)"
@@ -74,7 +83,7 @@ export function AttendanceChart({ data }: { data: AnalyticsData['monthlyAttendan
         <Area
           type="monotone"
           dataKey="lateCount"
-          name="Late Arrivals"
+          name={t('analytics.series.late')}
           stroke={COLORS.amber}
           strokeWidth={2}
           fill="url(#lateGradient)"
@@ -87,11 +96,12 @@ export function AttendanceChart({ data }: { data: AnalyticsData['monthlyAttendan
 }
 
 export function LeaveStatusChart({ stats }: { stats: AnalyticsData['leaveStats'] }) {
+  const { t } = useDisplay();
   const data = [
-    { name: 'Approved', value: stats.APPROVED, fill: LEAVE_STATUS_COLORS.APPROVED },
-    { name: 'Rejected', value: stats.REJECTED, fill: LEAVE_STATUS_COLORS.REJECTED },
-    { name: 'Pending', value: stats.PENDING, fill: LEAVE_STATUS_COLORS.PENDING },
-    { name: 'Cancelled', value: stats.CANCELLED, fill: LEAVE_STATUS_COLORS.CANCELLED },
+    { name: t('analytics.status.approved'), value: stats.APPROVED, fill: LEAVE_STATUS_COLORS.APPROVED },
+    { name: t('analytics.status.rejected'), value: stats.REJECTED, fill: LEAVE_STATUS_COLORS.REJECTED },
+    { name: t('analytics.status.pending'), value: stats.PENDING, fill: LEAVE_STATUS_COLORS.PENDING },
+    { name: t('analytics.status.cancelled'), value: stats.CANCELLED, fill: LEAVE_STATUS_COLORS.CANCELLED },
   ].filter((entry) => entry.value > 0);
 
   return (
@@ -115,22 +125,36 @@ export function LeaveStatusChart({ stats }: { stats: AnalyticsData['leaveStats']
 }
 
 export function WeeklyHoursChart({ data }: { data: AnalyticsData['weeklyHours'] }) {
+  const { t } = useDisplay();
+  const chartData = data.map((row) => ({
+    ...row,
+    label: t('analytics.week', { week: row.week.replace(/^Wk\s*/, '') }),
+  }));
+
   return (
     <ResponsiveContainer width="100%" height={240}>
-      <BarChart data={data} barSize={32} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+      <BarChart data={chartData} barSize={32} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-        <XAxis dataKey="week" tick={tick} axisLine={false} tickLine={false} />
+        <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
         <YAxis tick={tick} axisLine={false} tickLine={false} width={32} domain={[0, 'auto']} />
         <Tooltip {...tooltipStyle} cursor={{ fill: '#f8fafc' }} />
-        <Bar dataKey="avgHours" name="Avg Hours" fill={COLORS.violet} radius={[6, 6, 0, 0]} />
+        <Bar
+          dataKey="avgHours"
+          name={t('analytics.series.hours')}
+          fill={COLORS.violet}
+          radius={[6, 6, 0, 0]}
+        />
       </BarChart>
     </ResponsiveContainer>
   );
 }
 
 export function LeaveTypeChart({ data }: { data: AnalyticsData['leaveTypeBreakdown'] }) {
+  const display = useDisplay();
+  const { t } = display;
   const chartData = data.map((entry) => ({
     ...entry,
+    label: isLeaveType(entry.type) ? leaveTypeLabel(entry.type, display) : entry.type,
     fill: LEAVE_TYPE_COLORS[entry.type] ?? COLORS.indigo,
   }));
 
@@ -138,10 +162,14 @@ export function LeaveTypeChart({ data }: { data: AnalyticsData['leaveTypeBreakdo
     <ResponsiveContainer width="100%" height={220}>
       <BarChart data={chartData} barSize={48} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
-        <XAxis dataKey="type" tick={tick} axisLine={false} tickLine={false} />
+        <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
         <YAxis tick={tick} axisLine={false} tickLine={false} width={32} allowDecimals={false} />
         <Tooltip {...tooltipStyle} cursor={{ fill: '#f8fafc' }} />
-        <Bar dataKey="count" name="Applications" radius={[8, 8, 0, 0]} />
+        <Bar
+          dataKey="count"
+          name={t('analytics.series.applications')}
+          radius={[8, 8, 0, 0]}
+        />
       </BarChart>
     </ResponsiveContainer>
   );

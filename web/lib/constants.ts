@@ -15,16 +15,6 @@ export const DEPARTMENTS = [
   "Design",
 ] as const;
 
-export const DAY_NAMES = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-] as const;
-
 /** Codes the settings form offers, the Egyptian pound first. */
 export const CURRENCIES = [
   "EGP",
@@ -72,40 +62,48 @@ export function leaveTypeCode(type: LeaveType, display: Display = ENGLISH_DISPLA
 
 export type AuditTone = "success" | "warning" | "danger" | "info" | "neutral";
 
-export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
-  EMPLOYEE_CREATED: "Employee created",
-  EMPLOYEE_UPDATED: "Employee updated",
-  EMPLOYEE_DEACTIVATED: "Employee deactivated",
-  EMPLOYEE_PASSWORD_RESET: "Password reset",
-  SALARY_UPDATED: "Salary updated",
-  LEAVE_APPROVED: "Leave approved",
-  LEAVE_REJECTED: "Leave rejected",
-  LEAVE_REOPENED: "Leave reopened",
-  LEAVE_CANCELLED: "Leave cancelled",
-  LEAVE_CANCELLATION_REQUESTED: "Leave cancellation asked",
-  LEAVE_CANCELLATION_DECIDED: "Leave cancellation decided",
-  CORRECTION_APPROVED: "Correction approved",
-  CORRECTION_REJECTED: "Correction rejected",
-  DOCUMENT_UPLOADED: "Document uploaded",
-  DOCUMENT_DELETED: "Document deleted",
-  PAYSLIP_CREATED: "Payslip created",
-  PAYROLL_RUN: "Payroll run",
-  ADMIN_LOGIN: "Admin sign-in",
-  PASSWORD_CHANGED: "Password changed",
-  EMPLOYEE_INVITED: "Invitation sent",
-  EMPLOYEES_IMPORTED: "Employees imported",
-  WORKPLACE_CREATED: "Work location added",
-  WORKPLACE_UPDATED: "Work location updated",
-  WORKPLACE_DELETED: "Work location removed",
-  COMPANY_SETTINGS_UPDATED: "Company settings updated",
-  ADMIN_ACCESS_GRANTED: "Admin access given",
-  ADMIN_ACCESS_REVOKED: "Admin access removed",
-  ADMIN_PERMISSIONS_CHANGED: "Admin permissions changed",
-  ADMIN_EMPLOYEE_LINK_CHANGED: "Admin employee link changed",
-  HOLIDAY_CREATED: "Holiday added",
-  HOLIDAY_UPDATED: "Holiday updated",
-  HOLIDAY_DELETED: "Holiday removed",
+const AUDIT_ACTION_KEYS: Record<AuditAction, MessageKey> = {
+  ADMIN_ACCESS_GRANTED: 'audit.action.ADMIN_ACCESS_GRANTED',
+  ADMIN_ACCESS_REVOKED: 'audit.action.ADMIN_ACCESS_REVOKED',
+  ADMIN_EMPLOYEE_LINK_CHANGED: 'audit.action.ADMIN_EMPLOYEE_LINK_CHANGED',
+  ADMIN_LOGIN: 'audit.action.ADMIN_LOGIN',
+  ADMIN_PERMISSIONS_CHANGED: 'audit.action.ADMIN_PERMISSIONS_CHANGED',
+  COMPANY_SETTINGS_UPDATED: 'audit.action.COMPANY_SETTINGS_UPDATED',
+  CORRECTION_APPROVED: 'audit.action.CORRECTION_APPROVED',
+  CORRECTION_REJECTED: 'audit.action.CORRECTION_REJECTED',
+  DOCUMENT_DELETED: 'audit.action.DOCUMENT_DELETED',
+  DOCUMENT_UPLOADED: 'audit.action.DOCUMENT_UPLOADED',
+  EMPLOYEES_IMPORTED: 'audit.action.EMPLOYEES_IMPORTED',
+  EMPLOYEE_CREATED: 'audit.action.EMPLOYEE_CREATED',
+  EMPLOYEE_DEACTIVATED: 'audit.action.EMPLOYEE_DEACTIVATED',
+  EMPLOYEE_INVITED: 'audit.action.EMPLOYEE_INVITED',
+  EMPLOYEE_PASSWORD_RESET: 'audit.action.EMPLOYEE_PASSWORD_RESET',
+  EMPLOYEE_UPDATED: 'audit.action.EMPLOYEE_UPDATED',
+  HOLIDAY_CREATED: 'audit.action.HOLIDAY_CREATED',
+  HOLIDAY_DELETED: 'audit.action.HOLIDAY_DELETED',
+  HOLIDAY_UPDATED: 'audit.action.HOLIDAY_UPDATED',
+  LEAVE_APPROVED: 'audit.action.LEAVE_APPROVED',
+  LEAVE_CANCELLATION_DECIDED: 'audit.action.LEAVE_CANCELLATION_DECIDED',
+  LEAVE_CANCELLATION_REQUESTED: 'audit.action.LEAVE_CANCELLATION_REQUESTED',
+  LEAVE_CANCELLED: 'audit.action.LEAVE_CANCELLED',
+  LEAVE_REJECTED: 'audit.action.LEAVE_REJECTED',
+  LEAVE_REOPENED: 'audit.action.LEAVE_REOPENED',
+  PASSWORD_CHANGED: 'audit.action.PASSWORD_CHANGED',
+  PAYROLL_RUN: 'audit.action.PAYROLL_RUN',
+  PAYSLIP_CREATED: 'audit.action.PAYSLIP_CREATED',
+  SALARY_UPDATED: 'audit.action.SALARY_UPDATED',
+  WORKPLACE_CREATED: 'audit.action.WORKPLACE_CREATED',
+  WORKPLACE_DELETED: 'audit.action.WORKPLACE_DELETED',
+  WORKPLACE_UPDATED: 'audit.action.WORKPLACE_UPDATED',
 };
+
+/** The action in the language of the screen. */
+export function auditActionLabel(
+  action: AuditAction,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  return display.t(AUDIT_ACTION_KEYS[action]);
+}
 
 export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   EMPLOYEE_CREATED: "success",
@@ -142,42 +140,50 @@ export const AUDIT_ACTION_TONES: Record<AuditAction, AuditTone> = {
   HOLIDAY_DELETED: "danger",
 };
 
-export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_LABELS) as AuditAction[];
+export const AUDIT_ACTIONS = Object.keys(AUDIT_ACTION_KEYS) as AuditAction[];
 
-export const AUDIT_FIELD_LABELS: Record<string, string> = {
-  firstName: "First name",
-  lastName: "Last name",
-  email: "Email",
-  phone: "Phone",
-  position: "Position",
-  department: "Department",
-  joinDate: "Join date",
-  employmentStatus: "Employment status",
-  role: "Role",
-  permissions: "Permissions",
-  account: "Account",
-  basicSalary: "Basic salary",
-  allowances: "Allowances",
-  deductions: "Deductions",
-  netSalary: "Net salary",
-  month: "Month",
-  year: "Year",
-  status: "Status",
-  name: "Name",
-  latitude: "Latitude",
-  longitude: "Longitude",
-  radiusMeters: "Radius (m)",
-  isActive: "Active",
-  canCheckInAnywhere: "Can check in anywhere",
-  manager: "Manager",
-  companyName: "Company name",
-  currency: "Currency",
-  workdayStart: "Workday starts",
-  workdayEnd: "Workday ends",
-  lateGraceMinutes: "Late grace (minutes)",
-  weekendDays: "Weekend days",
-  departments: "Departments",
-  date: "Date",
-  repeatsYearly: "Repeats every year",
+const AUDIT_FIELD_KEYS: Record<string, MessageKey> = {
+  firstName: 'audit.field.firstName',
+  lastName: 'audit.field.lastName',
+  email: 'audit.field.email',
+  phone: 'audit.field.phone',
+  position: 'audit.field.position',
+  department: 'audit.field.department',
+  joinDate: 'audit.field.joinDate',
+  employmentStatus: 'audit.field.employmentStatus',
+  role: 'audit.field.role',
+  permissions: 'audit.field.permissions',
+  account: 'audit.field.account',
+  basicSalary: 'audit.field.basicSalary',
+  allowances: 'audit.field.allowances',
+  deductions: 'audit.field.deductions',
+  netSalary: 'audit.field.netSalary',
+  month: 'audit.field.month',
+  year: 'audit.field.year',
+  status: 'audit.field.status',
+  name: 'audit.field.name',
+  latitude: 'audit.field.latitude',
+  longitude: 'audit.field.longitude',
+  radiusMeters: 'audit.field.radiusMeters',
+  isActive: 'audit.field.isActive',
+  canCheckInAnywhere: 'audit.field.canCheckInAnywhere',
+  manager: 'audit.field.manager',
+  companyName: 'audit.field.companyName',
+  currency: 'audit.field.currency',
+  workdayStart: 'audit.field.workdayStart',
+  workdayEnd: 'audit.field.workdayEnd',
+  lateGraceMinutes: 'audit.field.lateGraceMinutes',
+  weekendDays: 'audit.field.weekendDays',
+  departments: 'audit.field.departments',
+  date: 'audit.field.date',
+  repeatsYearly: 'audit.field.repeatsYearly',
 };
 
+/** A changed field as the screen names it, or its raw name when it has no name. */
+export function auditFieldLabel(
+  field: string,
+  display: Display = ENGLISH_DISPLAY,
+) {
+  const key = AUDIT_FIELD_KEYS[field];
+  return key ? display.t(key) : field;
+}

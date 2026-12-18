@@ -1,10 +1,10 @@
 'use client';
 
-import { format } from 'date-fns';
 import { CheckIcon, Loader2Icon, SearchIcon, XIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import RejectReasonModal from '@/components/leave/RejectReasonModal';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
@@ -16,10 +16,30 @@ import { LEAVE_STATUS_BADGE, statusDetail } from '@/lib/approvals';
 import { correctionTypeLabel, describeProposal } from '@/lib/corrections';
 import { dayFromKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
+import { formatDayLabel } from '@/lib/i18n/format';
+import type { MessageKey } from '@/lib/i18n/messages';
+import type { TranslateVars } from '@/lib/i18n/translate';
 import type { CorrectionOverview, LeaveStatus } from '@/types';
 import CorrectionTrackingModal, { type TrackedCorrection } from './CorrectionTrackingModal';
 
+const STATUS_KEY: Record<LeaveStatus, MessageKey> = {
+  APPROVED: 'status.badge.APPROVED',
+  REJECTED: 'status.badge.REJECTED',
+  PENDING: 'status.badge.PENDING',
+  CANCELLED: 'status.badge.CANCELLED',
+};
+
+const WAITING_OPTIONS: { days: number; key: MessageKey; vars?: TranslateVars }[] = [
+  { days: 0, key: 'correctionsAdmin.waiting.any' },
+  { days: 2, key: 'correctionsAdmin.waiting.days', vars: { count: 2 } },
+  { days: 3, key: 'correctionsAdmin.waiting.days', vars: { count: 3 } },
+  { days: 7, key: 'correctionsAdmin.waiting.week' },
+  { days: 14, key: 'correctionsAdmin.waiting.twoWeeks' },
+];
+
 export default function CorrectionsAdminView() {
+  const display = useDisplay();
+  const { locale, t } = display;
   const [status, setStatus] = useState<LeaveStatus | ''>('');
   const [search, setSearch] = useState('');
   const [waitingDays, setWaitingDays] = useState(0);
@@ -38,7 +58,7 @@ export default function CorrectionsAdminView() {
   const approve = async (correction: CorrectionOverview) => {
     try {
       await decide.mutateAsync({ id: correction.id, status: 'APPROVED' });
-      toast.success('Correction approved');
+      toast.success(t('correctionsAdmin.approved'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -53,7 +73,7 @@ export default function CorrectionsAdminView() {
         status: 'REJECTED',
         note,
       });
-      toast.success('Correction rejected');
+      toast.success(t('correctionsAdmin.rejected'));
       return true;
     } catch (error) {
       toast.error(getErrorMessage(error));
@@ -62,61 +82,61 @@ export default function CorrectionsAdminView() {
   };
 
   useEffect(() => {
-    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load corrections'));
-  }, [failed, list.error]);
+    if (failed) toast.error(getErrorMessage(list.error, t('correctionsAdmin.loadFailed')));
+  }, [failed, list.error, t]);
 
   return (
     <div className="animate-fade-in">
       <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="page-title">Attendance Corrections</h1>
-          <p className="page-subtitle">
-            Every correction request and where it stands. Managers decide; you can step in when one is away.
-          </p>
+          <h1 className="page-title">{t('correctionsAdmin.title')}</h1>
+          <p className="page-subtitle">{t('correctionsAdmin.subtitle')}</p>
         </div>
       </div>
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <SearchIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          <SearchIcon className="absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
-            aria-label="Search corrections"
-            placeholder="Search by employee name..."
-            className="pl-10"
+            aria-label={t('correctionsAdmin.search')}
+            placeholder={t('correctionsAdmin.searchPlaceholder')}
+            className="ps-10"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
         <select
-          aria-label="Filter by status"
+          aria-label={t('correctionsAdmin.filterStatus')}
           value={status}
           onChange={(event) => setStatus(event.target.value as LeaveStatus | '')}
           className="sm:w-48"
         >
-          <option value="">All statuses</option>
-          <option value="PENDING">Pending</option>
-          <option value="APPROVED">Approved</option>
-          <option value="REJECTED">Rejected</option>
+          <option value="">{t('correctionsAdmin.allStatuses')}</option>
+          <option value="PENDING">{t('correctionsAdmin.statusPending')}</option>
+          <option value="APPROVED">{t('correctionsAdmin.statusApproved')}</option>
+          <option value="REJECTED">{t('correctionsAdmin.statusRejected')}</option>
         </select>
         <select
-          aria-label="Filter by how long a request has waited"
+          aria-label={t('correctionsAdmin.filterWaiting')}
           value={waitingDays}
           onChange={(event) => setWaitingDays(Number(event.target.value))}
           className="sm:w-56"
         >
-          <option value={0}>Any waiting time</option>
-          <option value={2}>Waiting more than 2 days</option>
-          <option value={3}>Waiting more than 3 days</option>
-          <option value={7}>Waiting more than a week</option>
-          <option value={14}>Waiting more than 2 weeks</option>
+          {WAITING_OPTIONS.map((option) => (
+            <option key={option.days} value={option.days}>
+              {t(option.key, option.vars)}
+            </option>
+          ))}
         </select>
       </div>
 
       {list.isPending ? (
         <Loading fullScreen={false} />
       ) : failed ? (
-        <p className="py-12 text-center text-slate-500">Failed to load corrections</p>
+        <p className="py-12 text-center text-slate-500">
+          {t('correctionsAdmin.loadFailed')}
+        </p>
       ) : (
         <div
           aria-busy={list.isPlaceholderData}
@@ -126,13 +146,13 @@ export default function CorrectionsAdminView() {
             <table className="table-modern">
               <thead>
                 <tr>
-                  <th>Employee</th>
-                  <th>Day</th>
-                  <th className="hidden md:table-cell">What happened</th>
-                  <th className="hidden md:table-cell">Requested</th>
-                  <th>Status</th>
-                  <th className="text-right">
-                    <span className="sr-only">Actions</span>
+                  <th>{t('correctionsAdmin.employee')}</th>
+                  <th>{t('correctionsAdmin.day')}</th>
+                  <th className="hidden md:table-cell">{t('correctionsAdmin.whatHappened')}</th>
+                  <th className="hidden md:table-cell">{t('correctionsAdmin.requested')}</th>
+                  <th>{t('correctionsAdmin.status')}</th>
+                  <th className="text-end">
+                    <span className="sr-only">{t('correctionsAdmin.actions')}</span>
                   </th>
                 </tr>
               </thead>
@@ -140,13 +160,13 @@ export default function CorrectionsAdminView() {
                 {list.items.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-12 text-center text-slate-400">
-                      No correction requests found
+                      {t('correctionsAdmin.empty')}
                     </td>
                   </tr>
                 ) : (
                   list.items.map((correction) => {
-                    const name = correction.employee?.name ?? 'Unknown employee';
-                    const detail = statusDetail(correction);
+                    const name = correction.employee?.name ?? t('correctionsAdmin.unknownEmployee');
+                    const detail = statusDetail(correction, display);
 
                     return (
                       <tr key={correction.id}>
@@ -157,17 +177,17 @@ export default function CorrectionsAdminView() {
                           )}
                         </td>
                         <td className="whitespace-nowrap text-xs text-slate-500">
-                          {format(dayFromKey(correction.date), 'MMM dd, yyyy')}
+                          {formatDayLabel(locale, dayFromKey(correction.date))}
                         </td>
                         <td className="hidden text-slate-600 md:table-cell">
-                          {correctionTypeLabel(correction.type)}
+                          {correctionTypeLabel(correction.type, display)}
                         </td>
                         <td className="hidden whitespace-nowrap text-xs text-slate-500 md:table-cell">
-                          {describeProposal(correction)}
+                          {describeProposal(correction, display)}
                         </td>
                         <td>
                           <span className={`badge ${LEAVE_STATUS_BADGE[correction.status]}`}>
-                            {correction.status}
+                            {t(STATUS_KEY[correction.status])}
                           </span>
                           {detail && <p className="mt-1 text-xs text-slate-500">{detail}</p>}
                         </td>
@@ -177,7 +197,7 @@ export default function CorrectionsAdminView() {
                               <>
                                 <button
                                   type="button"
-                                  aria-label={`Approve correction for ${name}`}
+                                  aria-label={t('correctionsAdmin.approveFor', { name })}
                                   disabled={processingId !== undefined}
                                   onClick={() => approve(correction)}
                                   className="flex size-9 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
@@ -190,7 +210,7 @@ export default function CorrectionsAdminView() {
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Reject correction for ${name}`}
+                                  aria-label={t('correctionsAdmin.rejectFor', { name })}
                                   disabled={processingId !== undefined}
                                   onClick={() => setRejecting(correction)}
                                   className="flex size-9 items-center justify-center rounded-md bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50"
@@ -204,7 +224,7 @@ export default function CorrectionsAdminView() {
                               onClick={() => setTracking({ correction, employeeName: name })}
                               className="rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
                             >
-                              Track
+                              {t('correctionsAdmin.track')}
                             </button>
                           </div>
                         </td>
@@ -234,7 +254,7 @@ export default function CorrectionsAdminView() {
         open={rejecting !== null}
         subtitle={
           rejecting
-            ? `${rejecting.employee?.name ?? 'Employee'} · ${correctionTypeLabel(rejecting.type)} · ${format(dayFromKey(rejecting.date), 'MMM dd, yyyy')}`
+            ? `${rejecting.employee?.name ?? t('correctionsAdmin.unknownEmployee')} · ${correctionTypeLabel(rejecting.type, display)} · ${formatDayLabel(locale, dayFromKey(rejecting.date))}`
             : undefined
         }
         pending={decide.isPending}

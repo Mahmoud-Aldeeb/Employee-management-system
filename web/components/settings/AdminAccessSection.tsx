@@ -4,6 +4,7 @@ import { Loader2Icon, ShieldOffIcon, UserPlusIcon } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Modal from '@/components/ui/Modal';
 import {
   useAdminAccounts,
@@ -16,24 +17,26 @@ import { useEmployeeDirectory } from '@/hooks/use-employees';
 import { getErrorMessage } from '@/lib/errors';
 import {
   ALL_ADMIN_PERMISSIONS,
-  PERMISSION_HINTS,
-  PERMISSION_LABELS,
+  permissionHint,
+  permissionLabel,
 } from '@/lib/permissions';
+import type { Display } from '@/lib/i18n/display';
 import type { AdminAccount, AdminPermission } from '@/types';
 
 interface PermissionBoxesProps {
   value: AdminPermission[];
   disabled?: boolean;
+  display: Display;
   onToggle: (permission: AdminPermission, checked: boolean) => void;
 }
 
-function PermissionBoxes({ value, disabled, onToggle }: PermissionBoxesProps) {
+function PermissionBoxes({ value, disabled, display, onToggle }: PermissionBoxesProps) {
   return (
     <div className="flex flex-wrap gap-x-5 gap-y-2">
       {ALL_ADMIN_PERMISSIONS.map((permission) => (
         <label
           key={permission}
-          title={PERMISSION_HINTS[permission]}
+          title={permissionHint(permission, display)}
           className={`flex items-center gap-2 text-sm ${disabled ? 'text-slate-400' : 'text-slate-700'}`}
         >
           <input
@@ -43,7 +46,7 @@ function PermissionBoxes({ value, disabled, onToggle }: PermissionBoxesProps) {
             disabled={disabled}
             onChange={(event) => onToggle(permission, event.target.checked)}
           />
-          {PERMISSION_LABELS[permission]}
+          {permissionLabel(permission, display)}
         </label>
       ))}
     </div>
@@ -60,6 +63,8 @@ function nextPermissions(
 }
 
 export default function AdminAccessSection() {
+  const display = useDisplay();
+  const { t } = display;
   const { data: accounts, isPending, isError, error } = useAdminAccounts();
   const { data: directory } = useEmployeeDirectory();
   const setPermissions = useSetAdminPermissions();
@@ -71,8 +76,8 @@ export default function AdminAccessSection() {
   const [grantPermissions, setGrantPermissions] = useState<AdminPermission[]>([]);
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load admin accounts'));
-  }, [isError, error]);
+    if (isError) toast.error(getErrorMessage(error, t('adminAccess.loadFailed')));
+  }, [isError, error, t]);
 
   const employees = useMemo(
     () => (directory ?? []).filter((entry) => !entry.isDeleted),
@@ -93,7 +98,7 @@ export default function AdminAccessSection() {
         id: account.id,
         permissions: nextPermissions(account.permissions, permission, checked),
       });
-      toast.success(`Permissions updated for ${account.email}`);
+      toast.success(t('adminAccess.permissionsUpdated', { email: account.email }));
     } catch (changeError) {
       toast.error(getErrorMessage(changeError));
     }
@@ -103,9 +108,7 @@ export default function AdminAccessSection() {
     try {
       await linkEmployee.mutateAsync({ id: account.id, employeeId: employeeId || null });
       toast.success(
-        employeeId
-          ? 'Admin account linked to the employee record'
-          : 'Employee link removed',
+        t(employeeId ? 'adminAccess.linked' : 'adminAccess.unlinked'),
       );
     } catch (linkError) {
       toast.error(getErrorMessage(linkError));
@@ -117,7 +120,7 @@ export default function AdminAccessSection() {
 
     try {
       await revoke.mutateAsync({ id: removing.id });
-      toast.success(`${removing.email} is now a normal employee account`);
+      toast.success(t('adminAccess.revoked', { email: removing.email }));
       setRemoving(null);
     } catch (revokeError) {
       toast.error(getErrorMessage(revokeError));
@@ -126,7 +129,7 @@ export default function AdminAccessSection() {
 
   const grantAccess = async () => {
     if (!grantEmployeeId) {
-      toast.error('Choose the employee who should become an admin');
+      toast.error(t('adminAccess.chooseEmployee'));
       return;
     }
 
@@ -137,11 +140,17 @@ export default function AdminAccessSection() {
       });
       setGrantEmployeeId('');
       setGrantPermissions([]);
-      toast.success('Admin access granted');
+      toast.success(t('adminAccess.granted'));
     } catch (grantError) {
       toast.error(getErrorMessage(grantError));
     }
   };
+
+  const employeeLabel = (employee: { firstName: string; lastName: string; position: string }) =>
+    t('adminAccess.employeeOption', {
+      name: `${employee.firstName} ${employee.lastName}`,
+      position: employee.position,
+    });
 
   return (
     <section
@@ -150,18 +159,15 @@ export default function AdminAccessSection() {
     >
       <div className="mb-5 border-b border-slate-100 pb-4">
         <h2 id="team-access-title" className="text-base font-medium text-slate-900">
-          Team access
+          {t('adminAccess.title')}
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
-          Admin accounts and what each one may do. The owner admin always keeps all
-          three permissions.
-        </p>
+        <p className="mt-1 text-sm text-slate-500">{t('adminAccess.subtitle')}</p>
       </div>
 
       {isPending ? (
         <Loading fullScreen={false} />
       ) : !accounts || accounts.length === 0 ? (
-        <p className="py-4 text-sm text-slate-500">No admin accounts yet</p>
+        <p className="py-4 text-sm text-slate-500">{t('adminAccess.empty')}</p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {accounts.map((account) => (
@@ -170,16 +176,16 @@ export default function AdminAccessSection() {
                 <span className="font-medium text-slate-900">{account.email}</span>
                 {account.isOwnerAdmin && (
                   <span className="rounded bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
-                    Owner
+                    {t('adminAccess.owner')}
                   </span>
                 )}
                 {account.employee ? (
                   <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
-                    Also an employee
+                    {t('adminAccess.alsoEmployee')}
                   </span>
                 ) : (
                   <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-500">
-                    Admin only
+                    {t('adminAccess.adminOnly')}
                   </span>
                 )}
               </div>
@@ -187,6 +193,7 @@ export default function AdminAccessSection() {
               <PermissionBoxes
                 value={account.permissions}
                 disabled={account.isOwnerAdmin || setPermissions.isPending}
+                display={display}
                 onToggle={(permission, checked) =>
                   void changePermissions(account, permission, checked)
                 }
@@ -197,7 +204,7 @@ export default function AdminAccessSection() {
                   htmlFor={`employee-${account.id}`}
                   className="text-sm text-slate-600 sm:w-52"
                 >
-                  Linked employee record
+                  {t('adminAccess.linkedRecord')}
                 </label>
                 <select
                   id={`employee-${account.id}`}
@@ -208,37 +215,30 @@ export default function AdminAccessSection() {
                     void changeEmployee(account, event.target.value)
                   }
                 >
-                  <option value="">Not linked</option>
+                  <option value="">{t('adminAccess.notLinked')}</option>
                   {employees.map((employee) => (
                     <option key={employee.id} value={employee.id}>
-                      {`${employee.firstName} ${employee.lastName} - ${employee.position}`}
+                      {employeeLabel(employee)}
                     </option>
                   ))}
                 </select>
               </div>
               {account.employee && (
-                <p className="mt-1 text-xs text-slate-500">
-                  This account can also clock in, request leave and see the payslips
-                  of that employee record.
-                </p>
+                <p className="mt-1 text-xs text-slate-500">{t('adminAccess.linkedHint')}</p>
               )}
 
               {!account.isOwnerAdmin && (
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                  <p className="text-xs text-slate-500">
-                    Removing admin access keeps the account: it becomes a normal
-                    employee account with the same password, employee record and
-                    data.
-                  </p>
+                  <p className="text-xs text-slate-500">{t('adminAccess.revokeNote')}</p>
                   <button
                     type="button"
-                    aria-label={`Remove admin access for ${account.email}`}
+                    aria-label={t('adminAccess.revokeFor', { email: account.email })}
                     className="btn-secondary flex items-center gap-2 text-sm text-rose-600 disabled:opacity-50"
                     disabled={revoke.isPending}
                     onClick={() => setRemoving(account)}
                   >
                     <ShieldOffIcon className="size-4" />
-                    Remove admin access
+                    {t('adminAccess.revoke')}
                   </button>
                 </div>
               )}
@@ -248,24 +248,19 @@ export default function AdminAccessSection() {
       )}
 
       <div className="mt-6 border-t border-slate-100 pt-5">
-        <h3 className="text-sm font-medium text-slate-900">
-          Give an employee admin access
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
-          The employee keeps their attendance and leave and gains the admin area with
-          the permissions you tick.
-        </p>
+        <h3 className="text-sm font-medium text-slate-900">{t('adminAccess.grantTitle')}</h3>
+        <p className="mt-1 text-xs text-slate-500">{t('adminAccess.grantHint')}</p>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
           <select
-            aria-label="Employee who becomes an admin"
+            aria-label={t('adminAccess.grantPick')}
             className="sm:max-w-sm"
             value={grantEmployeeId}
             onChange={(event) => setGrantEmployeeId(event.target.value)}
           >
-            <option value="">Choose an employee</option>
+            <option value="">{t('adminAccess.grantChoose')}</option>
             {promotable.map((employee) => (
               <option key={employee.id} value={employee.id}>
-                {`${employee.firstName} ${employee.lastName} - ${employee.position}`}
+                {employeeLabel(employee)}
               </option>
             ))}
           </select>
@@ -280,12 +275,13 @@ export default function AdminAccessSection() {
             ) : (
               <UserPlusIcon className="size-4" />
             )}
-            Give admin access
+            {t('adminAccess.grant')}
           </button>
         </div>
         <div className="mt-3">
           <PermissionBoxes
             value={grantPermissions}
+            display={display}
             onToggle={(permission, checked) =>
               setGrantPermissions((current) =>
                 nextPermissions(current, permission, checked),
@@ -298,14 +294,13 @@ export default function AdminAccessSection() {
       <Modal
         open={removing !== null}
         onClose={() => setRemoving(null)}
-        title="Remove admin access?"
+        title={t('adminAccess.revokeTitle')}
         maxWidth="max-w-lg"
       >
         <p className="text-sm text-slate-600">
-          {`${removing?.email ?? 'This account'} becomes a normal employee account.`}{' '}
-          The account is kept: the same password, the same employee record and all
-          its data stay. Only the admin access, its permissions and the owner flag
-          are cleared, so it can no longer open the admin area.
+          {t('adminAccess.revokeBody', {
+            email: removing?.email ?? t('adminAccess.revokeFallbackName'),
+          })}
         </p>
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
@@ -314,7 +309,7 @@ export default function AdminAccessSection() {
             onClick={() => setRemoving(null)}
             disabled={revoke.isPending}
           >
-            Keep admin access
+            {t('adminAccess.keep')}
           </button>
           <button
             type="button"
@@ -323,7 +318,7 @@ export default function AdminAccessSection() {
             disabled={revoke.isPending}
           >
             {revoke.isPending && <Loader2Icon className="size-4 animate-spin" />}
-            Remove admin access
+            {t('adminAccess.revoke')}
           </button>
         </div>
       </Modal>

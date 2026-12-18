@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import InfiniteScrollFooter from '@/components/ui/InfiniteScrollFooter';
 import {
   EMPTY_AUDIT_FILTERS,
@@ -15,6 +16,7 @@ import AuditLogFilters from './AuditLogFilters';
 import AuditLogList from './AuditLogList';
 
 export default function AuditLogView() {
+  const { t } = useDisplay();
   const [filters, setFilters] = useState<AuditFilterValues>(EMPTY_AUDIT_FILTERS);
   const search = useDebounce(filters.search);
   const list = useAuditLogs({ ...filters, search });
@@ -22,14 +24,14 @@ export default function AuditLogView() {
   const total = list.firstPage?.total;
 
   useEffect(() => {
-    if (failed) toast.error(getErrorMessage(list.error, 'Failed to load the audit log'));
-  }, [failed, list.error]);
+    if (failed) toast.error(getErrorMessage(list.error, t('auditLog.loadFailed')));
+  }, [failed, list.error, t]);
 
   return (
     <div className="animate-fade-in">
       <div className="page-header">
-        <h1 className="page-title">Audit Log</h1>
-        <p className="page-subtitle">Every administrative action, with the values before and after</p>
+        <h1 className="page-title">{t('auditLog.title')}</h1>
+        <p className="page-subtitle">{t('auditLog.subtitle')}</p>
       </div>
 
       <AuditLogFilters values={filters} onChange={setFilters} />
@@ -37,12 +39,12 @@ export default function AuditLogView() {
       {list.isPending ? (
         <Loading fullScreen={false} />
       ) : !list.data ? (
-        <p className="py-12 text-center text-slate-500">Failed to load the audit log</p>
+        <p className="py-12 text-center text-slate-500">{t('auditLog.loadFailed')}</p>
       ) : (
         <>
           {total !== undefined && total > 0 && (
             <p className="mb-3 text-sm text-slate-500">
-              {`${total} ${total === 1 ? 'event' : 'events'}`}
+              {t(total === 1 ? 'auditLog.count.one' : 'auditLog.count.other', { count: total })}
             </p>
           )}
           <AuditLogList entries={list.items} dimmed={list.isPlaceholderData} />

@@ -77,4 +77,53 @@ test.describe("Arabic", () => {
     await expect(page.getByRole("heading", { name: "الحضور" })).toBeVisible();
     await expect(page.getByRole("button", { name: "تسجيل الحضور" })).toBeVisible();
   });
+  test("the admin screens read in Arabic, right to left", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("button", { name: "Explore as Admin" }).click();
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
+
+    await page.getByRole("button", { name: "Switch to العربية" }).click();
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+
+    await page.goto("/ar/team-calendar");
+    await expect(page.getByRole("heading", { name: "تقويم الفريق" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "عرض الشهر" })).toBeVisible();
+    await expect(page.getByText("في إجازة اليوم")).toBeVisible();
+    await expect(page.getByRole("button", { name: "الشهر السابق" })).toBeVisible();
+
+    await page.goto("/ar/analytics");
+    await expect(page.getByRole("heading", { name: "التحليلات" })).toBeVisible();
+    await expect(page.getByText("الموظفون النشطون")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "توزيع أنواع الإجازة" })).toBeVisible();
+
+    await page.goto("/ar/audit-log");
+    await expect(page.getByRole("heading", { name: "سجل النشاط" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "قيود سجل النشاط" })).toBeVisible();
+    await expect(page.getByLabel("نوع الحدث")).toBeVisible();
+    await expect(page.getByRole("option", { name: "دخول مدير" })).toHaveCount(1);
+
+    await page.goto("/ar/notifications");
+    await expect(page.getByRole("heading", { name: "الإشعارات" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "تحديد الكل كمقروء" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "الكل", exact: true })).toBeVisible();
+
+    await page.goto("/ar/corrections");
+    await expect(page.getByRole("heading", { name: "تصحيحات الحضور" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "الموظف" })).toBeVisible();
+    await expect(page.getByLabel("تصفية حسب الحالة")).toBeVisible();
+
+    await page.goto("/ar/settings");
+    await expect(page.getByRole("heading", { name: "الإعدادات" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "الملف العام" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "إعدادات الشركة" })).toBeVisible();
+    await expect(page.getByLabel("اسم الشركة")).toBeVisible();
+    await expect(page.getByRole("region", { name: "العطلات الرسمية" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "مواقع العمل" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "صلاحيات الفريق" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "حفظ الإعدادات" })).toBeVisible();
+
+    // Nothing on those screens is left in English.
+    const body = (await page.locator("main").innerText()).replace(/EGP|USD|[\d.,%-]/g, " ");
+    expect(body).not.toMatch(/Company settings|Workday|Weekend days|Save settings/);
+  });
 });

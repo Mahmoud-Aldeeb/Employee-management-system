@@ -1,7 +1,6 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { format } from 'date-fns';
 import {
   CalendarDaysIcon,
   Loader2Icon,
@@ -10,11 +9,12 @@ import {
   Trash2Icon,
   XIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
 import Loading from '@/components/Loading';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import {
   useCreateHoliday,
@@ -24,21 +24,24 @@ import {
 } from '@/hooks/use-holidays';
 import { dayFromKey } from '@/lib/dates';
 import { getErrorMessage } from '@/lib/errors';
+import { formatWeekdayDate } from '@/lib/i18n/format';
+import type { Translator } from '@/lib/i18n/translate';
 import type { Holiday, HolidayInput } from '@/types';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Enter the holiday name')
-    .max(120, 'Keep the name under 120 characters'),
-  date: z.string().regex(DAY, 'Choose the holiday date'),
-  repeatsYearly: z.boolean(),
-});
+const schemaFor = (t: Translator) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, t('holidays.error.name'))
+      .max(120, t('holidays.error.nameLong')),
+    date: z.string().regex(DAY, t('holidays.error.date')),
+    repeatsYearly: z.boolean(),
+  });
 
-type FormValues = z.infer<typeof schema>;
+type FormValues = z.infer<ReturnType<typeof schemaFor>>;
 
 const EMPTY: FormValues = { name: '', date: '', repeatsYearly: false };
 
@@ -51,11 +54,13 @@ function toValues(holiday: Holiday): FormValues {
 }
 
 export default function HolidaysSection() {
+  const { locale, t } = useDisplay();
   const { data, isPending, isError, error } = useHolidays();
   const createHoliday = useCreateHoliday();
   const updateHoliday = useUpdateHoliday();
   const deleteHoliday = useDeleteHoliday();
   const [editing, setEditing] = useState<Holiday | null>(null);
+  const schema = useMemo(() => schemaFor(t), [t]);
 
   const {
     register,
@@ -69,9 +74,9 @@ export default function HolidaysSection() {
 
   useEffect(() => {
     if (isError) {
-      toast.error(getErrorMessage(error, 'Failed to load the public holidays'));
+      toast.error(getErrorMessage(error, t('holidays.loadFailed')));
     }
-  }, [isError, error]);
+  }, [isError, error, t]);
 
   useEffect(() => {
     reset(editing ? toValues(editing) : EMPTY);
@@ -87,10 +92,10 @@ export default function HolidaysSection() {
     try {
       if (editing) {
         await updateHoliday.mutateAsync({ id: editing.id, input });
-        toast.success('Holiday saved');
+        toast.success(t('holidays.saved'));
       } else {
         await createHoliday.mutateAsync(input);
-        toast.success('Holiday added');
+        toast.success(t('holidays.added'));
       }
       setEditing(null);
       reset(EMPTY);
@@ -100,12 +105,12 @@ export default function HolidaysSection() {
   });
 
   const remove = async (holiday: Holiday) => {
-    if (!window.confirm(`Delete ${holiday.name}?`)) return;
+    if (!window.confirm(t('holidays.deleteConfirm', { name: holiday.name }))) return;
 
     try {
       await deleteHoliday.mutateAsync(holiday.id);
       if (editing?.id === holiday.id) setEditing(null);
-      toast.success('Holiday removed');
+      toast.success(t('holidays.removed'));
     } catch (deleteError) {
       toast.error(getErrorMessage(deleteError));
     }
@@ -123,12 +128,9 @@ export default function HolidaysSection() {
           id="holidays-title"
           className="flex items-center gap-2 text-base font-medium text-slate-900"
         >
-          <CalendarDaysIcon className="size-5 text-slate-400" /> Public holidays
+          <CalendarDaysIcon className="size-5 text-slate-400" /> {t('holidays.title')}
         </h2>
-        <p className="mt-1 max-w-xl text-sm text-slate-500">
-          The days the company is closed. Nobody is marked absent on them, and
-          leave does not count them.
-        </p>
+        <p className="mt-1 max-w-xl text-sm text-slate-500">{t('holidays.subtitle')}</p>
       </div>
 
       {isPending ? (
@@ -137,7 +139,7 @@ export default function HolidaysSection() {
         <>
           {holidays.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500">
-              No public holidays yet.
+              {t('holidays.empty')}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -149,10 +151,10 @@ export default function HolidaysSection() {
                   <div>
                     <p className="font-medium text-slate-900">{holiday.name}</p>
                     <p className="text-sm text-slate-500">
-                      {format(dayFromKey(holiday.date), 'EEE, d MMM yyyy')}
+                      {formatWeekdayDate(locale, dayFromKey(holiday.date))}
                       {holiday.repeatsYearly && (
-                        <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                          Every year
+                        <span className="ms-2 rounded bg-indigo-50 px-1.5 py-0.5 text-[11px] font-medium text-indigo-700">
+                          {t('holidays.everyYear')}
                         </span>
                       )}
                     </p>
@@ -161,7 +163,7 @@ export default function HolidaysSection() {
                     <button
                       type="button"
                       onClick={() => setEditing(holiday)}
-                      aria-label={`Edit ${holiday.name}`}
+                      aria-label={t('holidays.editFor', { name: holiday.name })}
                       className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
                     >
                       <PencilIcon className="size-4" />
@@ -169,7 +171,7 @@ export default function HolidaysSection() {
                     <button
                       type="button"
                       onClick={() => void remove(holiday)}
-                      aria-label={`Remove ${holiday.name}`}
+                      aria-label={t('holidays.removeFor', { name: holiday.name })}
                       className="flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-rose-200 hover:text-rose-600"
                     >
                       <Trash2Icon className="size-4" />
@@ -182,24 +184,26 @@ export default function HolidaysSection() {
 
           <form onSubmit={onSubmit} noValidate className="mt-5 space-y-4">
             <p className="text-sm font-medium text-slate-700">
-              {editing ? `Editing ${editing.name}` : 'Add a holiday'}
+              {editing
+                ? t('holidays.editing', { name: editing.name })
+                : t('holidays.add')}
             </p>
 
             <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2 sm:gap-5">
               <Field
-                label="Holiday name"
+                label={t('holidays.name')}
                 htmlFor="holidayName"
                 error={errors.name?.message}
               >
                 <input
                   id="holidayName"
                   type="text"
-                  placeholder="Coptic Christmas"
+                  placeholder={t('holidays.namePlaceholder')}
                   {...register('name')}
                 />
               </Field>
               <Field
-                label="Date"
+                label={t('holidays.date')}
                 htmlFor="holidayDate"
                 error={errors.date?.message}
               >
@@ -213,7 +217,7 @@ export default function HolidaysSection() {
                 className="size-4 p-0"
                 {...register('repeatsYearly')}
               />
-              Repeats every year
+              {t('holidays.repeats')}
             </label>
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -223,7 +227,7 @@ export default function HolidaysSection() {
                   onClick={() => setEditing(null)}
                   className="btn-secondary flex items-center gap-2 text-sm"
                 >
-                  <XIcon className="size-4" /> Cancel
+                  <XIcon className="size-4" /> {t('holidays.cancel')}
                 </button>
               )}
               <button
@@ -232,11 +236,11 @@ export default function HolidaysSection() {
                 className="btn-primary flex items-center justify-center disabled:opacity-50"
               >
                 {isSubmitting ? (
-                  <Loader2Icon className="mr-2 size-4 animate-spin" />
+                  <Loader2Icon className="me-2 size-4 animate-spin" />
                 ) : (
-                  <PlusIcon className="mr-2 size-4" />
+                  <PlusIcon className="me-2 size-4" />
                 )}
-                {editing ? 'Save holiday' : 'Add holiday'}
+                {editing ? t('holidays.save') : t('holidays.addButton')}
               </button>
             </div>
           </form>

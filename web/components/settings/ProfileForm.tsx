@@ -2,40 +2,47 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon, SaveIcon, UserIcon } from 'lucide-react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'react-hot-toast';
 import { z } from 'zod';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import Field from '@/components/ui/Field';
 import { useUpdateProfile } from '@/hooks/use-profile';
 import { getErrorMessage } from '@/lib/errors';
+import type { Translator } from '@/lib/i18n/translate';
 import type { Profile } from '@/types';
 
-const profileSchema = z.object({
-  bio: z.string().max(500, 'Bio must be 500 characters or fewer'),
-});
+const profileSchema = (t: Translator) =>
+  z.object({
+    bio: z.string().max(500, t('profile.bioTooLong')),
+  });
 
-type ProfileValues = z.infer<typeof profileSchema>;
+type ProfileValues = z.infer<ReturnType<typeof profileSchema>>;
 
 const readOnlyInput = 'cursor-not-allowed bg-slate-50 text-slate-400';
 
 export default function ProfileForm({ profile }: { profile: Profile }) {
+  const { t } = useDisplay();
   const updateProfile = useUpdateProfile();
   const hasEmployeeRecord = Boolean(profile._id);
   const canEdit = hasEmployeeRecord && !profile.isDeleted;
+
+  const schema = useMemo(() => profileSchema(t), [t]);
 
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm<ProfileValues>({
-    resolver: zodResolver(profileSchema),
+    resolver: zodResolver(schema),
     defaultValues: { bio: profile.bio ?? '' },
   });
 
   const onSubmit = handleSubmit(async ({ bio }) => {
     try {
       await updateProfile.mutateAsync(bio);
-      toast.success('Profile updated successfully');
+      toast.success(t('profile.saved'));
     } catch (error) {
       toast.error(getErrorMessage(error));
     }
@@ -44,12 +51,12 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
   return (
     <form onSubmit={onSubmit} noValidate className="card mb-6 p-4 sm:p-6">
       <h2 className="mb-5 flex items-center gap-2 border-b border-slate-100 pb-4 text-base font-medium text-slate-900 sm:mb-6">
-        <UserIcon className="size-5 text-slate-400" /> Public Profile
+        <UserIcon className="size-5 text-slate-400" /> {t('profile.title')}
       </h2>
 
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-4 text-sm text-slate-700 sm:grid-cols-2">
-          <Field label="Name" htmlFor="name">
+          <Field label={t('profile.name')} htmlFor="name">
             <input
               id="name"
               type="text"
@@ -58,7 +65,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               className={readOnlyInput}
             />
           </Field>
-          <Field label="Email" htmlFor="email">
+          <Field label={t('profile.email')} htmlFor="email">
             <input
               id="email"
               type="email"
@@ -67,7 +74,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               className={readOnlyInput}
             />
           </Field>
-          <Field label="Position" htmlFor="position" className="sm:col-span-2">
+          <Field label={t('profile.position')} htmlFor="position" className="sm:col-span-2">
             <input
               id="position"
               type="text"
@@ -78,28 +85,30 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
           </Field>
         </div>
 
-        <Field label="Bio" htmlFor="bio" error={errors.bio?.message}>
+        <Field label={t('profile.bio')} htmlFor="bio" error={errors.bio?.message}>
           <textarea
             id="bio"
             rows={4}
             disabled={!canEdit}
-            placeholder="Write a brief bio..."
+            placeholder={t('profile.bioPlaceholder')}
             className={`resize-none ${canEdit ? '' : readOnlyInput}`}
             {...register('bio')}
           />
-          <p className="mt-1.5 text-xs text-slate-400">This will be displayed on your profile.</p>
+          <p className="mt-1.5 text-xs text-slate-400">{t('profile.bioHint')}</p>
         </Field>
 
         {profile.isDeleted && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-center">
-            <p className="font-medium tracking-tight text-rose-600">Account Deactivated</p>
-            <p className="mt-0.5 text-sm text-rose-500">You can no longer update your profile.</p>
+            <p className="font-medium tracking-tight text-rose-600">
+              {t('profile.deactivated')}
+            </p>
+            <p className="mt-0.5 text-sm text-rose-500">{t('profile.deactivatedBody')}</p>
           </div>
         )}
 
         {!hasEmployeeRecord && (
           <p className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-center text-sm text-slate-500">
-            Administrator accounts do not have an employee profile to edit.
+            {t('profile.noRecord')}
           </p>
         )}
 
@@ -115,7 +124,7 @@ export default function ProfileForm({ profile }: { profile: Profile }) {
               ) : (
                 <SaveIcon className="size-4" />
               )}
-              Save Changes
+              {t('profile.save')}
             </button>
           </div>
         )}

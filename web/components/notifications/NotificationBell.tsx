@@ -2,6 +2,7 @@
 
 import { BellIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useUnreadCount } from '@/hooks/use-notifications';
 import { formatBadgeCount } from '@/lib/notifications';
 import NotificationPanel from './NotificationPanel';
@@ -14,11 +15,12 @@ const BUTTON_STYLES: Record<Placement, string> = {
 };
 
 const PANEL_STYLES: Record<Placement, string> = {
-  sidebar: 'left-0',
-  header: 'right-0',
+  sidebar: 'start-0',
+  header: 'end-0',
 };
 
 export default function NotificationBell({ placement }: { placement: Placement }) {
+  const { t } = useDisplay();
   const [open, setOpen] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const { data: unread = 0 } = useUnreadCount();
@@ -43,7 +45,10 @@ export default function NotificationBell({ placement }: { placement: Placement }
     };
   }, [open]);
 
-  const label = unread > 0 ? `Notifications, ${unread} unread` : 'Notifications';
+  const label =
+    unread > 0
+      ? t('notifications.bellUnread', { count: unread })
+      : t('notifications.bell');
 
   return (
     <div ref={container} className="relative">
@@ -57,7 +62,7 @@ export default function NotificationBell({ placement }: { placement: Placement }
       >
         <BellIcon className="size-5" />
         {unread > 0 && (
-          <span className="absolute right-0.5 top-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-4.5 text-white">
+          <span className="absolute end-0.5 top-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold leading-4.5 text-white">
             {formatBadgeCount(unread)}
           </span>
         )}
@@ -65,7 +70,7 @@ export default function NotificationBell({ placement }: { placement: Placement }
       {open && (
         <div
           role="dialog"
-          aria-label="Notifications panel"
+          aria-label={t('notifications.panelAria')}
           className={`absolute top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] ${PANEL_STYLES[placement]}`}
         >
           <NotificationPanel onClose={() => setOpen(false)} />

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import Loading from '@/components/Loading';
 import PermissionNotice from '@/components/PermissionNotice';
+import { useDisplay } from '@/components/i18n/LocaleProvider';
 import { useSession } from '@/hooks/use-auth';
 import { useProfile } from '@/hooks/use-profile';
 import { getErrorMessage } from '@/lib/errors';
@@ -18,6 +19,7 @@ import ProfileForm from './ProfileForm';
 import WorkplacesSection from './workplaces/WorkplacesSection';
 
 export default function SettingsView() {
+  const { t } = useDisplay();
   const [passwordOpen, setPasswordOpen] = useState(false);
   const { data: session } = useSession();
   const { data: profile, isPending, isError, error } = useProfile();
@@ -26,16 +28,16 @@ export default function SettingsView() {
   const isOwnerAdmin = session?.isOwnerAdmin === true;
 
   useEffect(() => {
-    if (isError) toast.error(getErrorMessage(error, 'Failed to load profile'));
-  }, [isError, error]);
+    if (isError) toast.error(getErrorMessage(error, t('settings.loadFailed')));
+  }, [isError, error, t]);
 
   if (isPending) return <Loading fullScreen={false} />;
 
   return (
     <div className="animate-fade-in">
       <div className="page-header">
-        <h1 className="page-title">Settings</h1>
-        <p className="page-subtitle">Manage your account and preferences</p>
+        <h1 className="page-title">{t('settings.title')}</h1>
+        <p className="page-subtitle">{t('settings.subtitle')}</p>
       </div>
 
       {profile && <ProfileForm profile={profile} />}
@@ -49,9 +51,8 @@ export default function SettingsView() {
       {isAdmin && canEditSettings && <WorkplacesSection />}
 
       {isAdmin && !canEditSettings && (
-        <PermissionNotice title="Company settings are locked">
-          This admin account cannot change the company settings. Ask the owner admin
-          for the edit company settings permission.
+        <PermissionNotice title={t('settings.locked.title')}>
+          {t('settings.locked.body')}
         </PermissionNotice>
       )}
 
@@ -63,12 +64,12 @@ export default function SettingsView() {
             <LockIcon className="size-5 text-slate-600" />
           </div>
           <div>
-            <p className="font-medium text-slate-900">Password</p>
-            <p className="text-sm text-slate-500">Update your account password</p>
+            <p className="font-medium text-slate-900">{t('settings.password.title')}</p>
+            <p className="text-sm text-slate-500">{t('settings.password.subtitle')}</p>
           </div>
         </div>
         <button type="button" onClick={() => setPasswordOpen(true)} className="btn-secondary text-sm">
-          Change
+          {t('settings.password.change')}
         </button>
       </div>
 
