@@ -29,11 +29,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-me-012345678}
       CLIENT_URL: http://localhost:3000
       DEMO_MODE: "true"
-      DOCUMENTS_DIR: /app/var/documents
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@ems.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-ChangeMe#12345}
-    volumes:
-      - documents-data:/app/var/documents
     ports:
       - "4000:4000"
     healthcheck:
@@ -60,4 +57,3 @@ services:
 
 volumes:
   mongo-data:
-  documents-data:
