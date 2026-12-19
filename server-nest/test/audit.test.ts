@@ -1,5 +1,5 @@
 import { getModelToken } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import { Types, type Model } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AuditLog } from '../src/audit/schemas/audit-log.schema.js';
@@ -266,18 +266,25 @@ describe('Audit log', () => {
     expect((await admin.get('/api/audit-logs?page=2')).status).toBe(400);
   });
 
-  it('expires entries after 180 days', async () => {
+  it('keeps an entry older than 180 days', async () => {
     const auditModel = ctx.app.get<Model<AuditLog>>(
       getModelToken(AuditLog.name),
-      {
-        strict: false,
-      },
     );
-    const indexes = await auditModel.collection.indexes();
+    await auditModel.collection.insertOne({
+      action: 'EMPLOYEE_UPDATED',
+      actorId: new Types.ObjectId(),
+      actorEmail: 'owner@test.local',
+      targetLabel: 'A record from last year',
+      changes: [],
+      createdAt: new Date(Date.now() - 200 * 24 * 60 * 60 * 1000),
+    });
 
+    const res = await admin.get('/api/audit-logs?limit=50');
+
+    expect(res.status).toBe(200);
     expect(
-      indexes.some((index) => index.expireAfterSeconds === 180 * 24 * 60 * 60),
-    ).toBe(true);
+      (res.body.data as AuditRow[]).map((row) => row.targetLabel),
+    ).toContain('A record from last year');
   });
 
   it('stays with the owner, even for an admin granted every permission', async () => {
