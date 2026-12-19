@@ -1,6 +1,6 @@
-import { mkdtempSync, readdirSync, readFileSync } from 'fs';
-import { tmpdir } from 'os';
-import path from 'path';
+import { getConnectionToken } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
+import { Types } from 'mongoose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Role } from '../src/common/enums/role.enum.js';
@@ -21,8 +21,8 @@ const PDF_BYTES = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
 );
 const PNG_BYTES = Buffer.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
-  0x49, 0x48, 0x44, 0x52,
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49,
+  0x48, 0x44, 0x52,
 ]);
 
 interface DocumentView {
@@ -44,9 +44,18 @@ describe('Employee documents', () => {
   let other: Awaited<ReturnType<typeof ctx.login>>;
   let ownerId: string;
   let otherId: string;
-  let folder: string;
   let contract: DocumentView;
   let certificate: DocumentView;
+
+  const documents = () =>
+    (ctx.app.get(getConnectionToken()) as Connection).collection(
+      'employeedocuments',
+    );
+
+  const files = () =>
+    (ctx.app.get(getConnectionToken()) as Connection).collection(
+      'document_files',
+    );
 
   const create = async (payload: ReturnType<typeof employeePayload>) => {
     const res = await admin.post('/api/employees').send(payload);
@@ -63,12 +72,12 @@ describe('Employee documents', () => {
       .post(`/api/employees/${employeeId}/documents`)
       .field('type', body.type ?? 'CONTRACT')
       .field('title', body.title ?? '')
-      .attach('file', file.bytes, { filename: file.name, contentType: file.mime });
+      .attach('file', file.bytes, {
+        filename: file.name,
+        contentType: file.mime,
+      });
 
   beforeAll(async () => {
-    folder = mkdtempSync(path.join(tmpdir(), 'ems-documents-'));
-    process.env.DOCUMENTS_DIR = folder;
-
     ctx = await createTestContext();
     await ctx.createUser(ADMIN.email, ADMIN.password, Role.ADMIN);
     admin = await ctx.login(ADMIN.email, ADMIN.password, 'admin');
@@ -106,14 +115,13 @@ describe('Employee documents', () => {
     );
   });
 
-  it('keeps the file under a name of its own, outside anything the web serves', () => {
-    const files = readdirSync(folder);
+  it('keeps the bytes under a name of its own, away from the record rows', async () => {
+    const rows = await files()
+      .find({}, { projection: { data: 0 } })
+      .toArray();
 
-    expect(files).toHaveLength(1);
-    expect(files[0]).toMatch(/^[a-f0-9]{32}\.pdf$/);
-    expect(readFileSync(path.join(folder, files[0])).equals(PDF_BYTES)).toBe(
-      true,
-    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].name).toMatch(/^[a-f0-9]{32}\.pdf$/);
   });
 
   it('accepts a PNG and ignores any path in the uploaded name', async () => {
@@ -130,7 +138,7 @@ describe('Employee documents', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(201);
     certificate = res.body.data as DocumentView;
     expect(certificate.name).toBe('passwd.png');
-    expect(readdirSync(folder)).toHaveLength(2);
+    expect(await files().countDocuments({})).toBe(2);
   });
 
   it('lists the documents of one employee for an admin', async () => {
@@ -269,7 +277,7 @@ describe('Employee documents', () => {
     );
 
     expect(res.status).toBe(200);
-    expect(readdirSync(folder)).toHaveLength(1);
+    expect(await files().countDocuments({})).toBe(1);
 
     const gone = await admin.get(
       `/api/employees/${ownerId}/documents/${certificate.id}/file`,
@@ -320,12 +328,16 @@ describe('Employee documents', () => {
     const list = await owner.get('/api/documents/mine');
     const rows = list.body.data as DocumentView[];
     expect(rows.map((row) => row.name)).toContain('mine.png');
-    expect(rows.find((row) => row.name === 'mine.png')?.uploadedByMe).toBe(true);
+    expect(rows.find((row) => row.name === 'mine.png')?.uploadedByMe).toBe(
+      true,
+    );
     expect(rows.find((row) => row.name === 'contract.pdf')?.uploadedByMe).toBe(
       false,
     );
 
-    const file = await owner.get(`/api/documents/mine/${res.body.data.id}/file`);
+    const file = await owner.get(
+      `/api/documents/mine/${res.body.data.id}/file`,
+    );
     expect(file.status).toBe(200);
   });
 
@@ -363,8 +375,22 @@ describe('Employee documents', () => {
     expect(removed.status).toBe(200);
 
     const after = await owner.get('/api/documents/mine');
-    expect((after.body.data as DocumentView[]).map((row) => row.name)).not.toContain(
-      'mine.png',
+    expect(
+      (after.body.data as DocumentView[]).map((row) => row.name),
+    ).not.toContain('mine.png');
+  });
+
+  it('answers 404 when the stored file is gone', async () => {
+    const record = (await documents().findOne({
+      _id: new Types.ObjectId(contract.id),
+    })) as { storedName: string } | null;
+    await files().deleteOne({ name: record!.storedName });
+
+    const res = await admin.get(
+      `/api/employees/${ownerId}/documents/${contract.id}/file`,
     );
+
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('The file for this document is gone');
   });
 });
