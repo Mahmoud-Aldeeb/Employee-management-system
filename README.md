@@ -162,7 +162,7 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 Admins open `/audit-log` to see who did what, to whom and when (Cairo time), with the old and new values of every changed field. Filters (event type, search, date range) and pagination run on the server through `GET /api/audit-logs`.
 
 - Only administrative actions are recorded; passwords and secrets are never stored, because only an allow-list of fields is compared.
-- Entries expire after 180 days (MongoDB TTL index).
+- Entries are kept. Only the demo, which visitors fill with activity, lets records older than 180 days go (MongoDB TTL index).
 - The nightly rebuild clears what the `demo.example.com` accounts did and writes a realistic history back; what the owner's own admin account did stays.
 
 ## Leave policy (Egyptian Labor Law No. 14 of 2025)
@@ -208,5 +208,4 @@ See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/R
 - Employee self-service document upload
 - Arabic UI with RTL
 - Finer roles (HR, department manager, accountant)
-- Permanent audit log instead of the 180-day TTL
 - Admin two-factor authentication
