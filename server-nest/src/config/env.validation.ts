@@ -17,5 +17,4 @@ export const envValidation = Joi.object({
   SMTP_PASS: Joi.string(),
   SENDER_EMAIL: Joi.string(),
   DEMO_MODE: Joi.boolean().default(false),
-  DOCUMENTS_DIR: Joi.string().default('var/documents'),
 });

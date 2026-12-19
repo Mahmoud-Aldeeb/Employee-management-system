@@ -156,7 +156,6 @@ Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-no
 | server-nest | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Background jobs                                                                                                                                   |
 | web         | `API_URL`                                                          | NestJS API origin used by the `/api` rewrite                                                                                                      |
 | server-nest | `DEMO_MODE`                                                        | Enables the two "Explore as" buttons, the sample data they land in and the nightly rebuild of it, and turns off reminder emails; account emails (invitations, password resets) are still sent |
-| server-nest | `DOCUMENTS_DIR`                                                    | Where employee documents are stored on disk; defaults to `var/documents`                                                                          |
 
 ## Audit log
 

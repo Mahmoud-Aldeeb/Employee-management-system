@@ -6,6 +6,10 @@ import { DocumentStorageService } from './document-storage.service.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
 import {
+  DocumentFile,
+  DocumentFileSchema,
+} from './schemas/document-file.schema.js';
+import {
   EmployeeDocument,
   EmployeeDocumentSchema,
 } from './schemas/employee-document.schema.js';
@@ -14,6 +18,7 @@ import {
   imports: [
     MongooseModule.forFeature([
       { name: EmployeeDocument.name, schema: EmployeeDocumentSchema },
+      { name: DocumentFile.name, schema: DocumentFileSchema },
     ]),
     EmployeesModule,
     AuditModule,

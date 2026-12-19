@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import type { ReadStream } from 'fs';
+import type { Readable } from 'stream';
 import { AuditService } from '../audit/audit.service.js';
 import { describeValues } from '../audit/audit-diff.js';
 import { AuditAction } from '../audit/audit.types.js';
@@ -47,7 +47,7 @@ export interface DocumentView {
 }
 
 export interface DocumentFile {
-  stream: ReadStream;
+  stream: Readable;
   name: string;
   mimeType: string;
   sizeBytes: number;
@@ -369,7 +369,7 @@ export class DocumentsService {
     if (!document) throw new NotFoundException('Document not found');
 
     return {
-      stream: this.storage.open(document.storedName),
+      stream: await this.storage.open(document.storedName),
       name: document.originalName,
       mimeType: document.mimeType,
       sizeBytes: document.sizeBytes,

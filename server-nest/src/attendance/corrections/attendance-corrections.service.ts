@@ -292,7 +292,7 @@ export class AttendanceCorrectionsService {
     }
 
     return {
-      stream: this.storage.open(correction.evidenceFile.storedName),
+      stream: await this.storage.open(correction.evidenceFile.storedName),
       name: correction.evidenceFile.originalName,
       mimeType: correction.evidenceFile.mimeType,
       sizeBytes: correction.evidenceFile.sizeBytes,
