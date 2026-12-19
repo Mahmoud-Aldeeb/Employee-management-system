@@ -1,10 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectConnection } from '@nestjs/mongoose';
+import { randomBytes } from 'crypto';
 import { readFile } from 'fs/promises';
 import type { Connection } from 'mongoose';
-import { randomBytes } from 'crypto';
-import { unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { DocumentStorageService } from '../documents/document-storage.service.js';
 import { HealthService } from '../health/health.service.js';
@@ -26,13 +25,7 @@ import {
  * in its own language instead of showing English inside an Arabic page.
  */
 export type StatusCode =
-  | 'unconfigured'
-  | 'never'
-  | 'failed'
-  | 'late'
-  | 'ok'
-  | 'up'
-  | 'down';
+  'unconfigured' | 'never' | 'failed' | 'late' | 'ok' | 'up' | 'down';
 
 export interface StatusRow {
   key: string;
@@ -55,11 +48,6 @@ export interface SystemStatusReport {
     uptimeSeconds: number;
   };
   checkedAt: string;
-}
-
-/** `documents` for `/srv/app/var/documents`, without the rest of the path. */
-function folderName(folder: string) {
-  return path.basename(folder) || folder;
 }
 
 @Injectable()
@@ -86,7 +74,13 @@ export class SystemStatusService {
     return {
       email: this.emailRow(beats.get('mail'), now),
       jobs: SCHEDULES.map((schedule) =>
-        this.jobRow(schedule.key, schedule.everyHours, schedule.at, beats.get(schedule.key), now),
+        this.jobRow(
+          schedule.key,
+          schedule.everyHours,
+          schedule.at,
+          beats.get(schedule.key),
+          now,
+        ),
       ),
       database,
       storage,
@@ -123,7 +117,10 @@ export class SystemStatusService {
       });
       return { sent: true, error: null };
     } catch (error) {
-      return { sent: false, error: error instanceof Error ? error.message : String(error) };
+      return {
+        sent: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
@@ -192,7 +189,13 @@ export class SystemStatusService {
     const base = { key, level };
 
     if (!heartbeat) {
-      return { ...base, level: 'unknown', code: 'never', values: { at }, ranAt: null };
+      return {
+        ...base,
+        level: 'unknown',
+        code: 'never',
+        values: { at },
+        ranAt: null,
+      };
     }
 
     const hours = hoursSince(heartbeat, now);
@@ -227,27 +230,26 @@ export class SystemStatusService {
   }
 
   private async storageRow(): Promise<StatusRow> {
-    const folder = this.storage.folder;
-    const probe = `.probe-${randomBytes(4).toString('hex')}`;
+    const probe = `${randomBytes(16).toString('hex')}.png`;
     const started = Date.now();
 
     try {
-      await writeFile(path.join(folder, probe), 'ok', { flag: 'wx' });
-      await unlink(path.join(folder, probe));
+      await this.storage.save(probe, Buffer.from('ok'));
+      await this.storage.remove(probe);
       return {
         key: 'storage',
         level: 'ok',
         code: 'up',
-        values: { folder: folderName(folder), ms: Date.now() - started },
+        values: { ms: Date.now() - started },
         ranAt: new Date().toISOString(),
       };
     } catch (error) {
-      this.logger.warn(`Document storage is not writable: ${String(error)}`);
+      this.logger.warn(`Document storage is not working: ${String(error)}`);
       return {
         key: 'storage',
         level: 'problem',
         code: 'down',
-        values: { folder: folderName(folder) },
+        values: {},
         ranAt: new Date().toISOString(),
       };
     }

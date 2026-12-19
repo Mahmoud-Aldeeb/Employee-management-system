@@ -1,49 +1,50 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { createReadStream, type ReadStream } from 'fs';
-import { mkdir, rm, writeFile } from 'fs/promises';
-import path from 'path';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { Readable } from 'stream';
+import type { Model } from 'mongoose';
 import { isStoredName } from './document-rules.js';
+import { DocumentFile } from './schemas/document-file.schema.js';
 
 /**
- * Employee documents live on disk, outside anything the web app serves, under
+ * Employee documents are kept in MongoDB, in a collection of their own, under
  * names this service generates. Nothing about the uploaded name or path is
- * trusted, and the folder is created on first use.
+ * trusted, and the bytes never sit on the employee document rows, so listing
+ * documents stays cheap.
  */
 @Injectable()
 export class DocumentStorageService {
-  private readonly root: string;
-
-  constructor(config: ConfigService) {
-    this.root = path.resolve(
-      config.get<string>('DOCUMENTS_DIR') ?? 'var/documents',
-    );
-  }
-
-  get folder() {
-    return this.root;
-  }
+  constructor(
+    @InjectModel(DocumentFile.name)
+    private readonly files: Model<DocumentFile>,
+  ) {}
 
   async save(storedName: string, buffer: Buffer) {
-    await mkdir(this.root, { recursive: true });
-    await writeFile(this.pathOf(storedName), buffer, {
-      mode: 0o600,
-      flag: 'wx',
-    });
+    await this.files.create({ name: this.nameOf(storedName), data: buffer });
   }
 
-  open(storedName: string): ReadStream {
-    return createReadStream(this.pathOf(storedName));
+  async open(storedName: string): Promise<Readable> {
+    const file = await this.files
+      .findOne({ name: this.nameOf(storedName) })
+      .select('data')
+      .exec();
+
+    if (!file) {
+      throw new NotFoundException('The file for this document is gone');
+    }
+
+    return Readable.from([file.data]);
   }
 
   async remove(storedName: string) {
-    await rm(this.pathOf(storedName), { force: true });
+    await this.files.deleteOne({ name: this.nameOf(storedName) }).exec();
   }
 
-  private pathOf(storedName: string) {
+  private nameOf(storedName: string) {
     if (!isStoredName(storedName)) {
-      throw new Error(`Refusing to touch an unexpected file name: ${storedName}`);
+      throw new Error(
+        `Refusing to touch an unexpected file name: ${storedName}`,
+      );
     }
-    return path.join(this.root, storedName);
+    return storedName;
   }
 }
