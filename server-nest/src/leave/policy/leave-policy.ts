@@ -17,6 +17,8 @@ export interface LeavePolicy {
   annualWaitingMonths: number;
   casualPerYear: number;
   casualMaxPerRequest: number;
+  /** Whether unused days move into the next year, and the most that may. */
+  carryOver: { enabled: boolean; maxDays: number };
   weekendDays: readonly number[];
   /** The public holidays of the company, which are never working days. */
   holidays: HolidayCalendar;
@@ -33,6 +35,8 @@ export type LeaveRules = Pick<
   | 'leaveAnnualWaitingMonths'
   | 'leaveCasualPerYear'
   | 'leaveCasualMaxPerRequest'
+  | 'leaveCarryOverEnabled'
+  | 'leaveCarryOverMaxDays'
 >;
 
 /** The company's leave rules, with its weekend days and holidays. */
@@ -48,6 +52,10 @@ export function leavePolicyFrom(
     annualWaitingMonths: company.leaveAnnualWaitingMonths,
     casualPerYear: company.leaveCasualPerYear,
     casualMaxPerRequest: company.leaveCasualMaxPerRequest,
+    carryOver: {
+      enabled: company.leaveCarryOverEnabled,
+      maxDays: company.leaveCarryOverMaxDays,
+    },
     weekendDays: [...company.weekendDays],
     holidays,
   };
