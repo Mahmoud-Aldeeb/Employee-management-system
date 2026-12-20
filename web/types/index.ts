@@ -62,6 +62,8 @@ export interface CompanySettings {
   leaveAnnualWaitingMonths: number;
   /** Casual leave days an employee may take in a year. */
   leaveCasualPerYear: number;
+  leaveCarryOverEnabled: boolean;
+  leaveCarryOverMaxDays: number;
   /** Casual leave days one request may cover. */
   leaveCasualMaxPerRequest: number;
 }
@@ -568,9 +570,16 @@ export interface LeaveBalance {
   year: number;
   tier: LeaveTier | null;
   entitlement: number;
+  carriedIn: number;
   taken: number;
   pending: number;
   remaining: number;
+  allowance: {
+    days: number;
+    reason: string;
+    setBy: string;
+    setAt: string;
+  } | null;
   casual: { limit: number; taken: number; pending: number; remaining: number };
   sickTaken: number;
   annualAvailableFrom: string;
@@ -618,6 +627,8 @@ export type AuditAction =
   | "LEAVE_CANCELLED"
   | "LEAVE_CANCELLATION_REQUESTED"
   | "LEAVE_CANCELLATION_DECIDED"
+  | "LEAVE_ALLOWANCE_SET"
+  | "LEAVE_ALLOWANCE_CLEARED"
   | "CORRECTION_APPROVED"
   | "CORRECTION_REJECTED"
   | "DOCUMENT_UPLOADED"
