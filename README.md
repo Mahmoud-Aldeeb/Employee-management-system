@@ -2,210 +2,259 @@
 
 [![Server CI](https://github.com/Mahmoud-Aldeeb/Employee-management-system/actions/workflows/server-ci.yml/badge.svg)](https://github.com/Mahmoud-Aldeeb/Employee-management-system/actions/workflows/server-ci.yml)
 [![Web CI](https://github.com/Mahmoud-Aldeeb/Employee-management-system/actions/workflows/web-ci.yml/badge.svg)](https://github.com/Mahmoud-Aldeeb/Employee-management-system/actions/workflows/web-ci.yml)
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Vercel-000000?style=flat&logo=vercel&logoColor=white)](https://employee-management-system-rust-seven.vercel.app/login)
 
-A full-stack HR portal with separate **Admin** and **Employee** experiences: employees, attendance, leave approvals, payslips and analytics.
+An HR portal for a single company. One sign-in page for everyone: the account's role decides whether the day starts on an admin dashboard or on the employee's own clock-in card. Admins keep the employee records, salaries, work locations, holidays and company settings, run the monthly payroll and read the audit log; managers decide the leave and attendance corrections of the people who report to them; employees clock in and out, request leave, upload their documents and download their payslips. The interface is in English and Arabic, with the Arabic pages laid out right to left.
 
-### Built With
+Live demo: **https://employee-management-system-rust-seven.vercel.app/login**. The "Explore as Admin" and "Explore as Employee" buttons open a session on sample data. The sample company is rebuilt every night at 03:00 Cairo time, so anything a visitor changes is gone by morning.
 
-[![Tech Stack](https://skillicons.dev/icons?i=nextjs,react,nestjs,ts,tailwind,mongodb,docker,vitest,githubactions,vercel)](https://skillicons.dev)
+## Screenshots
 
-![TanStack Query](https://img.shields.io/badge/TanStack_Query-FF4154?style=flat-square&logo=react-query&logoColor=white)
-![React Hook Form](https://img.shields.io/badge/React_Hook_Form-EC5990?style=flat-square&logo=reacthookform&logoColor=white)
-![Zod](https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white)
-![Mongoose](https://img.shields.io/badge/Mongoose-880000?style=flat-square&logo=mongoose&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT_Auth-000000?style=flat-square&logo=jsonwebtokens&logoColor=white)
-![Inngest](https://img.shields.io/badge/Inngest-111827?style=flat-square)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?style=flat-square&logo=playwright&logoColor=white)
-![Swagger](https://img.shields.io/badge/Swagger_Docs-85EA2D?style=flat-square&logo=swagger&logoColor=black)
+Taken from the live demo, signed in with the demo accounts.
 
-🔗 **[Open Live Demo](https://employee-management-system-rust-seven.vercel.app/login)**
-
-## Why this project
-
-This is a rebuild of an earlier JavaScript MERN app. The goal was to move it to a production-style architecture: typed end to end, secure session handling, validated APIs, automated tests and CI. The original version is preserved under the [`legacy-mern-js`](https://github.com/Mahmoud-Aldeeb/Employee-management-system/tree/legacy-mern-js) tag.
+| Page | English | العربية |
+| --- | --- | --- |
+| Dashboard | <img src="docs/screenshots/dashboard-en.png" width="440" alt="Admin dashboard in English"> | <img src="docs/screenshots/dashboard-ar.png" width="440" alt="Admin dashboard in Arabic"> |
+| Employees | <img src="docs/screenshots/employees-en.png" width="440" alt="Employee cards in English"> | <img src="docs/screenshots/employees-ar.png" width="440" alt="Employee cards in Arabic"> |
+| Employee leave panel | <img src="docs/screenshots/employee-leave-en.png" width="440" alt="Leave allowance panel for one employee in English"> | <img src="docs/screenshots/employee-leave-ar.png" width="440" alt="Leave allowance panel for one employee in Arabic"> |
+| Attendance | <img src="docs/screenshots/attendance-en.png" width="440" alt="Employee attendance page in English"> | <img src="docs/screenshots/attendance-ar.png" width="440" alt="Employee attendance page in Arabic"> |
+| Leave management | <img src="docs/screenshots/leave-en.png" width="440" alt="Leave management in English"> | <img src="docs/screenshots/leave-ar.png" width="440" alt="Leave management in Arabic"> |
+| Payslips | <img src="docs/screenshots/payslips-en.png" width="440" alt="Payslips in English"> | <img src="docs/screenshots/payslips-ar.png" width="440" alt="Payslips in Arabic"> |
+| Settings | <img src="docs/screenshots/settings-en.png" width="440" alt="Company settings in English"> | <img src="docs/screenshots/settings-ar.png" width="440" alt="Company settings in Arabic"> |
 
 ## Features
 
-- **Role-based access:** one sign-in page for everyone; the account's role decides whether the dashboard opens as an admin or an employee, and admin routes are enforced again by the API
-- **Employees:** create, edit and soft-delete with a linked login account, department filter, search, CSV export
-- **Excel import:** an admin uploads a sheet of new employees, sees every row with what is wrong with it before anything is written, then imports them all or none in one transaction. The sheet can name each person's manager, and the invitation emails go out only after the second click
-- **Attendance:** clock in/out with Africa/Cairo day boundaries, table and calendar views, working-hours stats
-- **Leave:** requests with validation, an approval chain that follows the reporting line where the current approver decides, history and balances per type
-- **Payslips:** generated per month with the net salary calculated on the server, printable view, readable by their owner or an admin
-- **Salary components:** a salary is a basic figure plus named lines, each either an amount or a percentage of the basic salary, so insurance, tax and a loan each have their own row on the payslip instead of one anonymous deductions figure. The app never works out a tax or insurance rate itself: the accountant's figures go in as lines. A salary stored as the three old figures is read as the two lines it stood for, and a background migration turns the stored records into components once, after the API is already answering
-- **Analytics:** attendance trend, leave breakdown, working hours and department activity
-- **Background jobs (Inngest):** automatic check-out, automatic absence marking, pending-leave reminders, daily attendance reminders by email
-- **Responsive:** tested on desktop and mobile viewports
-- **Team calendar:** a month view of who is out, with department filter for admins; employees see their own requests and the approved leave of their department without its type
+### Admin
 
-- **Dashboard:** one page that adapts to the role. Admins get KPIs, the pending leave requests across the company, who is out today, a 7-day attendance trend and a department breakdown; employees get clock in/out, their current salary, leave balance and latest payslip
-- **Audit log:** every administrative action (employee and salary changes, leave decisions, payslips, admin sign-ins, password changes) is recorded with the values before and after, saved in the same transaction as the change and never containing a password or secret; searchable, filterable and paginated, and kept for 180 days
-- **Demo mode:** one-click "Explore as Admin / Employee" into the company's own data, rebuilt every night with realistic history, so a visitor sees exactly what the admin sees
-- **Work locations:** admins define one or more places (name, position and radius, with a "use my current location" helper). Employees can clock in only when their device is inside an active place; field and remote staff can be exempted one by one. The check runs on the server (haversine distance, with a capped tolerance for the reported GPS accuracy and a freshness check on the reading), clocking out is never blocked but its location is recorded, and the position is kept rounded to about a kilometre, never as the raw reading. A browser location can be spoofed, so this is a strong deterrent and an audit trail rather than a guarantee
+- **Employees.** Create, edit and deactivate people, each with a login account, a staff number (`EMP-001`), a department, a position, a join date and a manager. Search, filter by department, export the list as CSV.
+- **Excel import.** Upload a sheet of new employees and see every row with what is wrong with it before anything is written, then import all rows or none in one transaction. The sheet can name each person's manager, and the invitation emails go out only after the second click.
+- **Salaries.** A salary is a basic figure plus named lines, each an amount or a percentage of the basic, each an earning or a deduction, so insurance, tax and a loan each get their own row on the payslip. The app never works out a tax or insurance rate itself; the accountant's figures go in as lines.
+- **Attendance oversight.** Work locations with a radius, per-employee exemptions for field and remote staff, the public holiday calendar, and the corrections queue with the evidence each request carries.
+- **Leave.** Every request with its approval chain and the approver it waits for, decisions taken by the admin when a manager is away, a per-employee yearly allowance that replaces the computed one with a reason, and cancellation requests.
+- **Payroll.** Preview a month before anything is written, run it to issue one payslip per employee, export the month as an Excel sheet (with CSV next to it), download or print a payslip as PDF.
+- **Documents.** Upload, list, download and delete an employee's documents (PDF, JPEG or PNG, 10 MB each, 20 per employee).
+- **Company settings.** Company name, currency, workday start and end, late grace, weekend days, departments, the payroll rules and the leave rules.
+- **Admin access.** Give an employee admin rights with a subset of the three permissions, link the admin account to an employee record, and remove access again. The owner account and the last admin cannot be removed.
+- **Dashboard and analytics.** Headcount, today's attendance, pending leave, the month's payroll, a seven-day attendance trend, who is out today, headcount by department, and an analytics page with the attendance trend, leave breakdown, working hours and department activity.
+- **Audit log.** Every administrative action with the values before and after, searchable and filterable, readable by the company owner.
 
-## Location checks and attendance flags
+### Manager
 
-The position behind a clock-in is self-reported: the browser sends the latitude, longitude, accuracy and the time it took the reading, and the server can only judge those numbers against the work location and the previous reading. The geofence around a work location stops honest mistakes, not someone who decides to send the office coordinates from home. So the unlikely readings are made visible instead: the position is stored rounded to about a kilometre, and every reading is compared with the one before it. A reading that would need faster-than-a-flight travel (over 900 km/h) or an accuracy no phone can produce (under one metre) is saved with a `locationFlag` reason and marked in the attendance history, so a manager reviews it instead of the system accepting it silently. A reading dated more than two minutes ahead is refused at check-in as stale and is only flagged on a clock-out, where it is recorded anyway. The flag never blocks anything: a clock-in is accepted exactly as before, and the record keeps both the reading and the reason.
+Any employee who has direct reports. There is no separate manager role: the reporting line decides.
 
-## Tech stack
+- Leave requests from their reports arrive in their queue, and the current approver decides; a request moves up the chain one step at a time.
+- Attendance correction requests from their reports, with the evidence the employee attached.
+- Notifications for each request, decision and reminder.
+- The team calendar: admins see every leave; everyone else sees their own requests and their department's approved leave, with the leave type hidden for colleagues.
 
-| Area         | Technology                                                                                                                        |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend     | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS v4, TanStack Query, React Hook Form + Zod, Recharts |
-| Backend      | NestJS 12, TypeScript, Mongoose / MongoDB, Passport JWT, class-validator, Helmet, express-rate-limit                              |
-| Auth         | httpOnly cookies: short-lived access token + rotating refresh token                                                               |
-| Jobs / email | Inngest, Nodemailer                                                                                                               |
-| Testing      | Vitest, Testing Library, MSW, Supertest, Playwright                                                                               |
-| CI/CD        | GitHub Actions, Vercel                                                                                                            |
+### Employee
+
+- **Attendance.** Clock in and out from the browser. When the company has work locations, a clock-in is accepted only inside one of them, judged on the server from the device's position, its accuracy and the age of the reading. History, calendar and working-hours stats, day types (full, three-quarter, half, short) and late or absent flags.
+- **Corrections.** Ask for a missing check-out, a missing check-in, a wrong time or a failed location check, with a note and an optional file; the direct manager decides.
+- **Leave.** Balance by type for the year, apply for annual, casual or sick leave, withdraw a pending request, ask to cancel an approved one, and follow the approval chain.
+- **Payslips.** Own payslips, newest first, with the earning and deduction lines behind the net figure, a PDF download and a print view.
+- **Documents.** Upload and manage their own documents.
+- **Profile, password, notifications, team calendar.**
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  Browser -->|pages and /api/*| Web["Next.js (web)"]
-  Web -->|"/api/* rewrite"| API["NestJS (server-nest)"]
-  API --> DB[("MongoDB")]
-  API --> Mail["SMTP"]
-  Inngest["Inngest"] -->|"scheduled jobs"| API
+  B[Browser] -->|pages and /api/*| W["Next.js web"]
+  W -->|"/api/* rewrite"| A["NestJS API"]
+  A --> DB[("MongoDB replica set")]
+  A --> SMTP["SMTP"]
+  I["Inngest"] -->|"scheduled and delayed jobs"| A
 ```
 
-The browser only talks to the Next.js origin. `/api/*` is proxied to the NestJS API, so cookies are first-party. The API also allows the origins listed in `CLIENT_URL` with credentials, for calls that do not go through the proxy.
+The browser only talks to the Next.js origin. `/api/*` is rewritten to the NestJS API, so the session cookies are first-party and the API never has to be reachable from the browser directly. The API also accepts the origins listed in `CLIENT_URL`, with credentials.
 
-### Authentication flow
+Sessions are httpOnly cookies: a 15-minute access token and a 7-day refresh token that is stored hashed, rotated on every use and revoked on logout and password change. A 401 from the API makes the web app refresh once and retry the request, with a single refresh in flight across tabs.
 
-```mermaid
-sequenceDiagram
-  participant B as Browser
-  participant A as API (via Next.js rewrite)
-  B->>A: POST /api/auth/login
-  A-->>B: Set-Cookie access_token (15 min), refresh_token (7 days, path /api/auth)
-  B->>A: GET /api/dashboard
-  A-->>B: 401 (access token expired)
-  B->>A: POST /api/auth/refresh
-  A-->>B: new rotated cookies
-  B->>A: retry GET /api/dashboard
-  A-->>B: 200
+Everything that decides money or access is decided by the API: net salary, payslip ownership, permissions, the leave balance and the attendance day. The web app hides what an account cannot do, and the API enforces it again.
+
+## Stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, TanStack Query 5, React Hook Form with Zod, Recharts |
+| Backend | NestJS 12, TypeScript, Mongoose 9, Passport JWT, class-validator, Helmet, express-rate-limit |
+| Database | MongoDB 7, transactions on a replica set |
+| Jobs and mail | Inngest (delayed and scheduled functions), Nodemailer over SMTP |
+| Tests | Vitest, Testing Library, MSW, Supertest, Playwright |
+| Runtime and CI | Node.js 24, GitHub Actions, Docker, Vercel |
+
+## Quick start
+
+### Docker
+
+The compose file starts MongoDB as a single-node replica set, the API and the web app, and waits for each to be healthy before the next.
+
+```bash
+git clone https://github.com/Mahmoud-Aldeeb/Employee-management-system.git
+cd Employee-management-system
+docker compose up --build
 ```
 
-## Engineering decisions
+Open http://localhost:3000 and use the demo buttons on the sign-in page. To create a real admin instead:
 
-- **No tokens in `localStorage`.** Sessions live in httpOnly cookies. Refresh tokens are stored hashed, rotated on every use and revoked on logout and password change.
-- **Server-side authority.** Net salary is calculated by the API, payslips are only readable by their owner or an admin, and request bodies are validated with DTOs that reject unknown fields.
-- **Transactions.** Creating or updating an employee changes the user, the employee record and the salary atomically, and every audited change (including leave decisions and payslips) is saved in the same transaction as its audit entry, so there is never a change without a record or a record without a change.
-- **Time zones.** Attendance days and "late" thresholds are computed in Africa/Cairo on the server, independent of the client clock.
-- **Server state with TanStack Query.** Every mutation invalidates the affected data, so pages stay consistent without manual refetching.
-- **Rate limiting.** Login attempts are limited per email. `@nestjs/throttler` was replaced with `express-rate-limit` because Nest 12 is ESM-only and the CommonJS throttler could not be loaded by the Vercel function runtime.
-- **Tests at every level.** Component tests with mocked network (MSW), API tests against an in-memory MongoDB replica set, and end-to-end tests against the real stack.
+```bash
+docker compose exec api node dist/seed.js
+```
 
-## Testing
+That creates the account named by `ADMIN_EMAIL` and `ADMIN_PASSWORD` in the compose environment (`admin@ems.local` / `ChangeMe#12345` unless you export your own before `docker compose up`).
 
-| Level              | Tooling                                                        | Run                                  |
-| ------------------ | -------------------------------------------------------------- | ------------------------------------ |
-| API integration    | Vitest, Supertest, in-memory MongoDB replica set               | `cd server-nest && npm run test:e2e` |
-| Unit and component | Vitest, Testing Library, MSW                                   | `cd web && npm test`                 |
-| End to end         | Playwright (desktop and mobile), full stack on throwaway ports | `cd web && npm run e2e`              |
+### Manual
 
-GitHub Actions runs lint, type-check, unit tests, build and the end-to-end suite on every pull request.
-
-## Getting started
-
-Requirements: Node.js 24 and a MongoDB database (transactions need a replica set; MongoDB Atlas works).
+Requirements: Node.js 24 and a MongoDB 7 database that supports transactions. A local `mongod --replSet rs0` works, and so does a MongoDB Atlas cluster.
 
 ```bash
 # API
 cd server-nest
-cp .env.example .env        # fill in the values
+cp .env.example .env        # set MONGODB_URL, the two JWT secrets and CLIENT_URL
 npm install
 npm run seed                # creates the admin from ADMIN_EMAIL / ADMIN_PASSWORD
-npm run start:dev           # listens on http://localhost:4000
+npm run start:dev           # http://localhost:4000
 
-# Web (second terminal)
+# Web, in a second terminal
 cd web
-cp .env.example .env.local  # API_URL=http://localhost:4000
+printf 'API_URL=http://localhost:4000\n' > .env.local
 npm install
-npm run dev
+npm run dev                 # http://localhost:3000
 ```
 
-Open http://localhost:3000. The API listens on **port 4000** (the `PORT` variable in `server-nest/.env`, defaulting to 4000 when it is not set); the web app runs on 3000 and proxies `/api/*` to the API, so the browser only talks to port 3000.
-
-## Live demo and API docs
-
-- **Try it without signing up:** the login page has "Explore as Admin" and "Explore as Employee" buttons (enabled with `DEMO_MODE=true`). They sign in to two accounts on the reserved `demo.example.com` domain that belong to the same company as the owner's admin account, so a visitor sees the same employees, dashboard, payslips and history the owner sees. The sample data is rebuilt every night at 03:00 Cairo time; the accounts that sign in with an email and password are never touched, so the owner keeps their login, and nothing is ever emailed to a `demo.example.com` address.
-- **API documentation (Swagger UI):** `/api/docs` on the API origin. Sign in from the page itself or use the demo login, and the browser session authorizes the "Try it out" requests.
-- **Health check:** `GET /api/health` returns the service and database status (HTTP 503 when the database is unreachable).
-
-## Run everything with Docker
-
-```bash
-docker compose up --build
-```
-
-Open http://localhost:3000 and use the demo buttons. MongoDB runs as a single-node replica set (required for transactions). To create a real admin: `docker compose exec api node dist/seed.js`.
+Open http://localhost:3000. The API listens on port 4000 (`PORT`), the web app on 3000 and proxies `/api/*` to the API. Swagger UI is at http://localhost:4000/api/docs, and `GET /api/health` reports the service and database state (HTTP 503 when the database is unreachable).
 
 ### Environment variables
 
-| App         | Variable                                                           | Purpose                                                                                                                                           |
-| ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| server-nest | `PORT`                                                             | Port the API listens on. Defaults to 4000, which is the port the web app and `docker-compose.yml` expect                                                           |
-| server-nest | `MONGODB_URL`                                                      | MongoDB connection string                                                                                                                         |
-| server-nest | `JWT_SECRET`, `JWT_REFRESH_SECRET`                                 | Token signing secrets (32+ characters)                                                                                                            |
-| server-nest | `CLIENT_URL`                                                       | Frontend origin                                                                                                                                   |
-| server-nest | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SENDER_EMAIL` | Email delivery                                                                                                                                    |
-| server-nest | `ADMIN_EMAIL`, `ADMIN_PASSWORD`                                    | Seed script that creates the first admin                                                                                                          |
-| server-nest | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY`                         | Background jobs                                                                                                                                   |
-| web         | `API_URL`                                                          | NestJS API origin used by the `/api` rewrite                                                                                                      |
-| server-nest | `DEMO_MODE`                                                        | Enables the two "Explore as" buttons, the sample data they land in and the nightly rebuild of it, and turns off reminder emails; account emails (invitations, password resets) are still sent |
+API (`server-nest/.env`):
 
-## Audit log
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `MONGODB_URL` | yes | MongoDB connection string. Transactions need a replica set, so `?replicaSet=...` or a single-node set. |
+| `JWT_SECRET` | yes | Signs the 15-minute access token. 32 characters or more. |
+| `JWT_REFRESH_SECRET` | yes | Signs the 7-day refresh token. A different value from `JWT_SECRET`. |
+| `CLIENT_URL` | yes | The web origin allowed by CORS. Comma-separated for more than one. |
+| `PORT` | no | API port, 4000 by default. |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | for the seed | The account `npm run seed` creates. Without them the seed exits with a message. |
+| `SMTP_HOST` | no | Mail relay, `smtp-relay.brevo.com` by default. |
+| `SMTP_PORT` | no | 587 by default. |
+| `SMTP_USER`, `SMTP_PASS`, `SENDER_EMAIL` | for mail | Credentials and the From address for invitations, password resets and reminders. |
+| `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | for jobs | Connect the app to Inngest so the delayed and scheduled functions run. |
+| `DEMO_MODE` | no | `true` turns on the demo accounts, the nightly rebuild and the upload limits; `false` by default. |
 
-Admins open `/audit-log` to see who did what, to whom and when (Cairo time), with the old and new values of every changed field. Filters (event type, search, date range) and pagination run on the server through `GET /api/audit-logs`.
+Web (`web/.env.local`):
 
-- Only administrative actions are recorded; passwords and secrets are never stored, because only an allow-list of fields is compared.
-- Entries are kept. Only the demo, which visitors fill with activity, lets records older than 180 days go (MongoDB TTL index).
-- The nightly rebuild clears what the `demo.example.com` accounts did and writes a realistic history back; what the owner's own admin account did stays.
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `API_URL` | yes | Origin of the NestJS API used by the `/api/*` rewrite. Required in a production build, `http://localhost:4000` in development. |
 
-## Leave policy (Egyptian Labor Law No. 14 of 2025)
+## Demo mode
 
-| Rule         | Implementation                                                                                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Annual leave | 15 days in the first year, 21 days afterwards, 30 days after 10 years of service; available after 6 months of service                                                       |
-| Casual leave | 7 days a year, at most 2 working days per request, deducted from the annual balance                                                                                         |
-| Sick leave   | Tracked and not capped (pay is governed by social insurance)                                                                                                                |
-| Working days | Sunday to Thursday; Friday and Saturday never consume leave                                                                                                                 |
-| Booking      | Requests are refused when they overlap another request, exceed the balance or break a rule above; pending requests reserve days; reopening a rejected request is re-checked |
+With `DEMO_MODE=true` the sign-in page shows "Explore as Admin" and "Explore as Employee". Both open a session on accounts under the reserved `demo.example.com` domain, in the same company as the owner's admin account, so a visitor sees the employees, attendance, leave history and payslips an admin sees.
 
-Balances are calculated per calendar year. Unused days can carry into the next year when a company turns that on (off by default, with a cap), and an admin can fix one employee's allowance for a year in place of the computed number. Simplifications: the age-50 and disability tiers are not modeled. The numbers and the carry-over cap are company settings; their defaults live in `server-nest/src/company-settings/company-settings.defaults.ts`.
+- The sample company is rebuilt from the dataset every night at 03:00 Cairo time. Accounts that sign in with an email and password are never touched, so the owner keeps their login.
+- Nothing is ever emailed to a `demo.example.com` address, and reminder emails are off in demo mode.
+- Visitors may upload documents, within smaller limits: 2 MB per file, 3 per employee, 20 MB across the demo, and anything older than a day is removed.
+- Audit entries older than 180 days expire in demo mode. In a real install the audit log keeps everything.
 
-## Repository structure
+## Testing and CI
+
+| Level | Tooling | Command |
+| --- | --- | --- |
+| API unit | Vitest | `cd server-nest && npm test` |
+| API integration | Vitest, Supertest, in-memory MongoDB replica set | `cd server-nest && npm run test:e2e` |
+| Web unit and component | Vitest, Testing Library, MSW | `cd web && npm test` |
+| End to end | Playwright, desktop and mobile projects, real API and database on throwaway ports | `cd web && npm run e2e` |
+
+`npm run check` in either app runs that app's lint, type-check, tests and build.
+
+Two GitHub Actions workflows run on every push to `master` and every pull request:
+
+- **Server CI**: install, lint (oxlint), type-check, build, then the API integration suite on Node.js 24, with the MongoDB binaries cached between runs.
+- **Web CI**: install, lint, type-check, unit tests and build, then the Playwright suite against a real API and an in-memory database; the run's report is uploaded as an artifact.
+
+## Deployment
+
+- **Web** runs on Vercel. The build needs `API_URL`.
+- **API** runs on Vercel as a single function that loads the Nest app; `server-nest/src/main.ts` is the entry point, and the same file also serves the Inngest endpoint at `/api/inngest`.
+- **Database** is a MongoDB Atlas cluster, which provides the replica set the transactions need.
+- **Jobs** run on Inngest: automatic check-out, pending-leave reminders, the 11:30 attendance reminder, the 00:10 absence marking and the 03:00 demo rebuild.
+- **Mail** goes out over SMTP; the default host is Brevo's relay.
+
+## Leave rules
+
+The defaults are the statutory numbers of the Egyptian Labour Law No. 14 of 2025, article 124 for annual leave and article 128 for casual leave. Each number is a company setting, so a company can raise or lower it without a code change; the shipped defaults are:
+
+| Rule | Default and behaviour |
+| --- | --- |
+| Annual leave | 15 working days in the first year of service, 21 from the second year, 30 after ten completed years |
+| First year | Pro-rated by the part of the year the employee was there for |
+| Availability | Annual leave cannot start before 6 months of service |
+| Casual leave | 7 working days a year, at most 2 working days per request, deducted from the annual balance |
+| Sick leave | Recorded and uncapped; pay is a matter for social insurance, not for this app |
+| Working days | Sunday to Thursday by default. Weekend days and public holidays never count as leave |
+| Booking | A request is refused when it overlaps another request, exceeds the balance or breaks a rule above. Pending requests reserve their days, and a rejected request that is reopened is checked again |
+| Balances | Calculated per calendar year, per leave type, with taken and pending days shown separately |
+| Carry-over | Off by default. When a company turns it on, unused days move into the next year up to a cap (5 by default) |
+| Allowance override | An admin can fix one employee's allowance for a year, with a reason; clearing it brings the computed number back |
+| Approval | A request opens on the employee's direct manager and moves up the reporting line one step at a time; the current approver decides. Someone with nobody above them waits for an administrator, so nobody approves their own leave |
+
+## Payroll rules
+
+| Rule | Behaviour |
+| --- | --- |
+| Salary | A basic figure plus named components. A component is an earning or a deduction, and an amount or a percentage of the basic |
+| Daily rate | The basic divided by the month's basis: a fixed number of days (30 by default) or the working days of that month, weekends and holidays excluded |
+| Joiners | Someone who joined during the month is paid from their join date, and the earning lines are pro-rated with the basic |
+| Absence | Each absent day costs `absencePayDays` days of pay (0 by default, so nothing is charged) |
+| Lateness | Nothing by default. A company can charge a fixed number of days of pay per late day, or the late minutes pro rata against the workday length |
+| Net pay | Paid basic plus earning lines, minus the deduction lines, the absence deduction and the lateness deduction |
+| One payslip per month | A payslip is unique per employee and month. Running the same month again leaves the existing payslips alone, because the payslip is the decided record |
+| Who is skipped | Deactivated employees, people who are not active, and people who joined after the month, each with the reason shown in the preview |
+| Output | A PDF and a print view per payslip, and an Excel sheet (with CSV next to it) for the whole month |
+| Currency | Every amount on screen, on a payslip and in an export is written in the company's currency, with two decimals |
+
+The month's attendance is read once and priced in memory, so a run is a handful of queries whatever the headcount. A preview shows the same figures without writing anything.
+
+## Repository layout
 
 ```text
-web/            Next.js frontend, component tests and Playwright tests
-server-nest/    NestJS API and integration tests
-.github/        CI workflows
+.
+├── server-nest/          NestJS API
+│   ├── src/
+│   │   ├── auth/         sign-in, sessions, guards, permissions
+│   │   ├── users/        accounts
+│   │   ├── employees/    employee records, staff numbers, reporting line, Excel import
+│   │   ├── salaries/     basic pay and components
+│   │   ├── attendance/   clock in and out, day types, locations, corrections, absences
+│   │   ├── leave/        policy, balances, approval chain, calendar
+│   │   ├── payroll/      the monthly run, preview and export
+│   │   ├── payslips/     payslip records, PDF and Excel
+│   │   ├── documents/    employee documents
+│   │   ├── workplaces/   work locations and their radius
+│   │   ├── holidays/     public holidays
+│   │   ├── company-settings/  the settings every other module reads
+│   │   ├── admin-access/ granting and removing admin rights
+│   │   ├── audit/        audit log
+│   │   ├── notifications/ in-app notifications
+│   │   ├── dashboard/    admin and employee dashboards
+│   │   ├── analytics/    charts data
+│   │   ├── demo/         demo accounts and the sample dataset
+│   │   ├── inngest/      background functions
+│   │   ├── mail/         email templates and delivery
+│   │   └── maintenance/  startup migrations and retention
+│   └── test/             unit and API integration suites
+├── web/                  Next.js app
+│   ├── app/[locale]/     pages, one tree per language
+│   ├── components/       UI grouped by feature
+│   ├── hooks/            TanStack Query hooks, one file per resource
+│   ├── lib/              API client, i18n, formatting, helpers
+│   ├── tests/            Vitest suites
+│   └── e2e/              Playwright specs
+├── docs/screenshots/     the images above
+└── docker-compose.yml    MongoDB, API and web together
 ```
 
-See [`web/README.md`](web/README.md) and [`server-nest/README.md`](server-nest/README.md) for details on each app.
+`server-nest/README.md` covers the API surface, the permission model, the data models and the test setup. `web/README.md` covers the app structure, routing, the i18n setup and the component conventions.
 
-## Roadmap
-
-### Done
-
-- Manager-chain leave approval: a request moves through the approvers in order and the current approver decides, not an admin for every request
-- Attendance correction requests with manager approval
-- Bulk monthly payroll run
-- Public holidays excluded from leave: a company holiday is never a working day and never consumes leave
-- Company settings: work start time, late grace, weekend days, departments and the currency every amount is written in
-- Employee document upload by admins
-- Payslip PDF download and print; a payslip with Arabic letters is printed from its browser page, and the downloaded PDF says so instead of printing question marks
-- Excel export for payroll and payslips
-- Admin permissions, and the link between an admin account and an employee record
-- Admin access removal, with guards for the owner and the last admin
-- Audit log
-
-### Next
-
-- Employee self-service document upload
-- Arabic UI with RTL
-- Finer roles (HR, department manager, accountant)
-- Admin two-factor authentication
+The original JavaScript version of this project is preserved under the `legacy-mern-js` tag.
