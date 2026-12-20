@@ -141,6 +141,22 @@ export class CompanySettings {
   })
   leaveCasualMaxPerRequest!: number;
 
+  @Prop({
+    type: Boolean,
+    required: true,
+    default: DEFAULT_COMPANY_SETTINGS.leaveCarryOverEnabled,
+  })
+  leaveCarryOverEnabled!: boolean;
+
+  @Prop({
+    type: Number,
+    required: true,
+    min: 0,
+    max: MAX_LEAVE_DAYS,
+    default: DEFAULT_COMPANY_SETTINGS.leaveCarryOverMaxDays,
+  })
+  leaveCarryOverMaxDays!: number;
+
   createdAt!: Date;
   updatedAt!: Date;
 }
