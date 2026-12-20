@@ -8,6 +8,8 @@ const balance: LeaveBalance = {
   year: 2026,
   tier: 'standard',
   entitlement: 21,
+  carriedIn: 0,
+  allowance: null,
   taken: 3,
   pending: 1,
   remaining: 17,
