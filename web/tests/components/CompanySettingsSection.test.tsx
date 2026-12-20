@@ -97,6 +97,8 @@ describe('CompanySettingsSection', () => {
         leaveAnnualWaitingMonths: 6,
         leaveCasualPerYear: 10,
         leaveCasualMaxPerRequest: 2,
+        leaveCarryOverEnabled: false,
+        leaveCarryOverMaxDays: 5,
       }),
     );
   });

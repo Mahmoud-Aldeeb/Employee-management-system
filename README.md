@@ -175,7 +175,7 @@ Admins open `/audit-log` to see who did what, to whom and when (Cairo time), wit
 | Working days | Sunday to Thursday; Friday and Saturday never consume leave                                                                                                                 |
 | Booking      | Requests are refused when they overlap another request, exceed the balance or break a rule above; pending requests reserve days; reopening a rejected request is re-checked |
 
-Simplifications: balances are calculated per calendar year without carry-over, and the age-50 and disability tiers are not modeled. All numbers live in `server-nest/src/leave/policy/leave-policy.ts`.
+Balances are calculated per calendar year. Unused days can carry into the next year when a company turns that on (off by default, with a cap), and an admin can fix one employee's allowance for a year in place of the computed number. Simplifications: the age-50 and disability tiers are not modeled. The numbers and the carry-over cap are company settings; their defaults live in `server-nest/src/company-settings/company-settings.defaults.ts`.
 
 ## Repository structure
 

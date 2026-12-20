@@ -14,6 +14,10 @@ import {
   LeaveApplication,
   LeaveApplicationSchema,
 } from './schemas/leave-application.schema.js';
+import {
+  LeaveAllowance,
+  LeaveAllowanceSchema,
+} from './schemas/leave-allowance.schema.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { CompanySettingsModule } from '../company-settings/company-settings.module.js';
 import { HolidaysModule } from '../holidays/holidays.module.js';
@@ -22,6 +26,7 @@ import { HolidaysModule } from '../holidays/holidays.module.js';
   imports: [
     MongooseModule.forFeature([
       { name: LeaveApplication.name, schema: LeaveApplicationSchema },
+      { name: LeaveAllowance.name, schema: LeaveAllowanceSchema },
     ]),
     EmployeesModule,
     InngestModule,

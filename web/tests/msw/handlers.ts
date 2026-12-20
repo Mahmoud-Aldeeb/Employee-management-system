@@ -78,6 +78,27 @@ export const companySettings = (overrides: Partial<CompanySettings> = {}) =>
       leaveAnnualWaitingMonths: 6,
       leaveCasualPerYear: 7,
       leaveCasualMaxPerRequest: 2,
+      leaveCarryOverEnabled: false,
+      leaveCarryOverMaxDays: 5,
+      ...overrides,
+    }),
+  );
+
+export const leaveAllowance = (overrides: Record<string, unknown> = {}) =>
+  http.get("/api/leave/allowances/:id", () =>
+    HttpResponse.json({
+      year: 2026,
+      tier: "standard",
+      entitlement: 21,
+      carriedIn: 0,
+      taken: 0,
+      pending: 0,
+      remaining: 21,
+      allowance: null,
+      casual: { limit: 7, taken: 0, pending: 0, remaining: 7 },
+      sickTaken: 0,
+      annualAvailableFrom: "2026-07-01T00:00:00.000Z",
+      annualAvailable: true,
       ...overrides,
     }),
   );

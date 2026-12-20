@@ -26,7 +26,7 @@ describe('company settings rules', () => {
     expect(DEFAULT_COMPANY_SETTINGS.departments).toContain('Engineering');
   });
 
-  it('ships the Egyptian leave rules the app was hardcoded to', () => {
+  it('ships the Egyptian leave rules, with nothing carried over', () => {
     expect(DEFAULT_COMPANY_SETTINGS).toMatchObject({
       leaveAnnualFirstYear: 15,
       leaveAnnualStandard: 21,
@@ -35,6 +35,8 @@ describe('company settings rules', () => {
       leaveAnnualWaitingMonths: 6,
       leaveCasualPerYear: 7,
       leaveCasualMaxPerRequest: 2,
+      leaveCarryOverEnabled: false,
+      leaveCarryOverMaxDays: 5,
     });
   });
 

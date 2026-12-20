@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -17,12 +19,15 @@ import type { JwtPayload } from '../auth/strategies/jwt.strategy.js';
 import { Role } from '../common/enums/role.enum.js';
 import { PageQueryDto } from '../common/pagination/page-query.dto.js';
 import { ParseObjectIdPipe } from '../common/pipes/parse-object-id.pipe.js';
+import { cairoDay } from '../common/utils/cairo-time.js';
 import { CreateLeaveDto } from './dto/create-leave.dto.js';
+import { SetLeaveAllowanceDto } from './dto/set-leave-allowance.dto.js';
 import { LeaveBalanceQueryDto } from './dto/leave-balance-query.dto.js';
 import { ListLeavesQueryDto } from './dto/list-leaves-query.dto.js';
 import { DecideLeaveDto } from './dto/decide-leave.dto.js';
 import { RequestCancellationDto } from './dto/request-cancellation.dto.js';
 import { LeaveApprovalsService } from './leave-approvals.service.js';
+import { LeaveBalanceService } from './leave-balance.service.js';
 import { LeaveCancellationsService } from './leave-cancellations.service.js';
 import { LeaveService } from './leave.service.js';
 
@@ -35,6 +40,7 @@ export class LeaveController {
     private readonly leave: LeaveService,
     private readonly approvals: LeaveApprovalsService,
     private readonly cancellations: LeaveCancellationsService,
+    private readonly balances: LeaveBalanceService,
   ) {}
 
   @Post()
@@ -64,6 +70,57 @@ export class LeaveController {
     @Query() query: LeaveBalanceQueryDto,
   ) {
     return this.leave.getBalance(user.id, query.year);
+  }
+
+  @Get('allowances/:employeeId')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary:
+      "One employee's leave balance, with the allowance fixed on it, if any (admin)",
+  })
+  allowanceOf(
+    @Param('employeeId', ParseObjectIdPipe) employeeId: string,
+    @Query() query: LeaveBalanceQueryDto,
+  ) {
+    return this.balances.balanceOfEmployee(employeeId, query.year);
+  }
+
+  @Put('allowances/:employeeId')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary:
+      "Fix one employee's leave allowance for a year, replacing the computed number (admin)",
+  })
+  setAllowance(
+    @Param('employeeId', ParseObjectIdPipe) employeeId: string,
+    @Query() query: LeaveBalanceQueryDto,
+    @Body() dto: SetLeaveAllowanceDto,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.balances.setAllowance(
+      employeeId,
+      query.year ?? cairoDay().getUTCFullYear(),
+      dto,
+      actor,
+    );
+  }
+
+  @Delete('allowances/:employeeId')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary:
+      'Drop the allowance fixed on an employee so the computed number applies again (admin)',
+  })
+  clearAllowance(
+    @Param('employeeId', ParseObjectIdPipe) employeeId: string,
+    @Query() query: LeaveBalanceQueryDto,
+    @CurrentUser() actor: JwtPayload,
+  ) {
+    return this.balances.clearAllowance(
+      employeeId,
+      query.year ?? cairoDay().getUTCFullYear(),
+      actor,
+    );
   }
 
   @Get('approvers')

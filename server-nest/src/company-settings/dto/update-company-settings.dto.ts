@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -39,9 +40,7 @@ export class UpdateCompanySettingsDto {
   })
   @IsOptional()
   @IsString()
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @Matches(CURRENCY_PATTERN, {
     message: 'currency must be a three-letter code like EGP',
   })
@@ -238,4 +237,25 @@ export class UpdateCompanySettingsDto {
   @Min(0)
   @Max(MAX_LEAVE_DAYS)
   leaveCasualMaxPerRequest?: number;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Whether days left at the end of a year move into the next',
+  })
+  @IsOptional()
+  @IsBoolean()
+  leaveCarryOverEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    example: 5,
+    minimum: 0,
+    maximum: MAX_LEAVE_DAYS,
+    description: 'The most days a year may carry into the next',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(MAX_LEAVE_DAYS)
+  leaveCarryOverMaxDays?: number;
 }

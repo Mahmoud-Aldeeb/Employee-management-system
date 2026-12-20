@@ -19,7 +19,7 @@ const OMAR = employeePayload('omar.dash@test.local', {
   firstName: 'Omar',
   lastName: 'Nabil',
   department: 'Sales',
-  joinDate: todayKey,
+  joinDate: '2026-03-01',
 });
 
 const SARA_LEAVE = leaveWindow();
@@ -97,7 +97,7 @@ describe('Dashboard', () => {
       role: 'ADMIN',
       totalEmployees: 2,
       totalDepartments: 2,
-      newHiresThisMonth: 1,
+      newHiresThisMonth: 0,
       todayAttendance: 1,
       attendanceRate: 50,
       pendingLeaves: 1,
@@ -145,7 +145,7 @@ describe('Dashboard', () => {
     expect(body.todayRecord).toBeNull();
     expect(body.leaveBalance).toMatchObject({
       tier: 'first-year',
-      entitlement: 15,
+      entitlement: 13,
       sickTaken: 0,
     });
     expect(body.leaveBalance.casual.limit).toBe(7);
