@@ -40,6 +40,10 @@ export interface CompanySettingsValues {
   leaveCasualPerYear: number;
   /** Casual leave days one request may cover. */
   leaveCasualMaxPerRequest: number;
+  /** Whether days left at the end of a year move into the next one. */
+  leaveCarryOverEnabled: boolean;
+  /** The most days a year may carry, when carrying is on. */
+  leaveCarryOverMaxDays: number;
 }
 
 export const SETTINGS_FIELDS = [
@@ -62,6 +66,8 @@ export const SETTINGS_FIELDS = [
   'leaveAnnualWaitingMonths',
   'leaveCasualPerYear',
   'leaveCasualMaxPerRequest',
+  'leaveCarryOverEnabled',
+  'leaveCarryOverMaxDays',
 ] as const;
 
 /**
@@ -77,7 +83,8 @@ export const SETTINGS_FIELDS = [
  * The leave values are the Egyptian statutory ones the app hardcoded before
  * they became settings: 15 days in the first year, 21 after it, 30 after ten
  * years, six months of service before annual leave, and 7 casual days a year
- * with at most 2 in one request.
+ * with at most 2 in one request. Nothing carries over until someone asks for
+ * it, because carrying days is the company's choice, not the law's.
  */
 export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   companyName: 'My Company',
@@ -99,4 +106,6 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettingsValues = {
   leaveAnnualWaitingMonths: 6,
   leaveCasualPerYear: 7,
   leaveCasualMaxPerRequest: 2,
+  leaveCarryOverEnabled: false,
+  leaveCarryOverMaxDays: 5,
 };

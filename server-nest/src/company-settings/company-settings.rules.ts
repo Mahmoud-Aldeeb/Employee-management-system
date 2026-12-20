@@ -58,9 +58,8 @@ export function findDepartment(
   const wanted = tidy(name).toLowerCase();
 
   return (
-    departments.find(
-      (department) => department.toLowerCase() === wanted,
-    ) ?? null
+    departments.find((department) => department.toLowerCase() === wanted) ??
+    null
   );
 }
 
@@ -83,9 +82,7 @@ function isPayDays(value: number) {
 }
 
 function isLeaveDays(value: number) {
-  return (
-    Number.isInteger(value) && value >= 0 && value <= MAX_LEAVE_DAYS
-  );
+  return Number.isInteger(value) && value >= 0 && value <= MAX_LEAVE_DAYS;
 }
 
 /** Trims what the admin typed. Call it only after `settingsProblem` passes. */
@@ -112,6 +109,8 @@ export function normalizeSettings(
     leaveAnnualWaitingMonths: input.leaveAnnualWaitingMonths,
     leaveCasualPerYear: input.leaveCasualPerYear,
     leaveCasualMaxPerRequest: input.leaveCasualMaxPerRequest,
+    leaveCarryOverEnabled: input.leaveCarryOverEnabled,
+    leaveCarryOverMaxDays: input.leaveCarryOverMaxDays,
   };
 }
 
@@ -228,7 +227,13 @@ export function settingsProblem(input: CompanySettingsValues): string | null {
     return `The casual leave per request must be a whole number of days between 0 and ${MAX_LEAVE_DAYS}`;
   }
   if (input.leaveCasualMaxPerRequest > input.leaveCasualPerYear) {
-    return 'One casual request cannot be longer than the whole year\'s allowance';
+    return "One casual request cannot be longer than the whole year's allowance";
+  }
+  if (typeof input.leaveCarryOverEnabled !== 'boolean') {
+    return 'Choose whether unused leave carries into the next year';
+  }
+  if (!isLeaveDays(input.leaveCarryOverMaxDays)) {
+    return `The days carried into the next year must be a whole number between 0 and ${MAX_LEAVE_DAYS}`;
   }
 
   return null;
@@ -280,8 +285,7 @@ export function withDefaults(
     latenessPayDays:
       values?.latenessPayDays ?? DEFAULT_COMPANY_SETTINGS.latenessPayDays,
     payrollMonthBasis:
-      values?.payrollMonthBasis ??
-      DEFAULT_COMPANY_SETTINGS.payrollMonthBasis,
+      values?.payrollMonthBasis ?? DEFAULT_COMPANY_SETTINGS.payrollMonthBasis,
     payrollDaysPerMonth:
       values?.payrollDaysPerMonth ??
       DEFAULT_COMPANY_SETTINGS.payrollDaysPerMonth,
@@ -300,10 +304,15 @@ export function withDefaults(
       values?.leaveAnnualWaitingMonths ??
       DEFAULT_COMPANY_SETTINGS.leaveAnnualWaitingMonths,
     leaveCasualPerYear:
-      values?.leaveCasualPerYear ??
-      DEFAULT_COMPANY_SETTINGS.leaveCasualPerYear,
+      values?.leaveCasualPerYear ?? DEFAULT_COMPANY_SETTINGS.leaveCasualPerYear,
     leaveCasualMaxPerRequest:
       values?.leaveCasualMaxPerRequest ??
       DEFAULT_COMPANY_SETTINGS.leaveCasualMaxPerRequest,
+    leaveCarryOverEnabled:
+      values?.leaveCarryOverEnabled ??
+      DEFAULT_COMPANY_SETTINGS.leaveCarryOverEnabled,
+    leaveCarryOverMaxDays:
+      values?.leaveCarryOverMaxDays ??
+      DEFAULT_COMPANY_SETTINGS.leaveCarryOverMaxDays,
   };
 }
