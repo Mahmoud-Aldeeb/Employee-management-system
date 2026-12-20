@@ -2,8 +2,6 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import mongoose, { type HydratedDocument } from 'mongoose';
 import { AuditAction, type AuditChange } from '../audit.types.js';
 
-export const AUDIT_RETENTION_SECONDS = 180 * 24 * 60 * 60;
-
 export type AuditLogDocument = HydratedDocument<AuditLog>;
 
 @Schema({ timestamps: { createdAt: true, updatedAt: false } })
@@ -30,8 +28,4 @@ export class AuditLog {
 }
 
 export const AuditLogSchema = SchemaFactory.createForClass(AuditLog);
-AuditLogSchema.index(
-  { createdAt: 1 },
-  { expireAfterSeconds: AUDIT_RETENTION_SECONDS },
-);
 AuditLogSchema.index({ createdAt: -1 });
