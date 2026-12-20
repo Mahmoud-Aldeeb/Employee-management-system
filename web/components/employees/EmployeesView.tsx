@@ -26,6 +26,7 @@ import { fetchAllPages } from '@/lib/fetch-all-pages';
 import type { Employee } from '@/types';
 import EmployeeCard from './EmployeeCard';
 import EmployeeDocuments from './EmployeeDocuments';
+import EmployeeLeaveAllowance from './EmployeeLeaveAllowance';
 import EmployeeForm from './EmployeeForm';
 
 /**
@@ -52,6 +53,7 @@ export default function EmployeesView() {
   const [editing, setEditing] = useState<Employee | null>(null);
   const [creating, setCreating] = useState(false);
   const [documentsFor, setDocumentsFor] = useState<Employee | null>(null);
+  const [leaveFor, setLeaveFor] = useState<Employee | null>(null);
   const [exporting, setExporting] = useState(false);
 
   const { data: session } = useSession();
@@ -214,6 +216,7 @@ export default function EmployeesView() {
                   onDelete={handleDelete}
                   onResendInvite={handleResendInvite}
                   onDocuments={setDocumentsFor}
+                  onLeave={setLeaveFor}
                 />
               ))
             )}
@@ -263,6 +266,24 @@ export default function EmployeesView() {
             employeeId={documentsFor.id ?? documentsFor._id}
             canManage={!documentsFor.isDeleted}
           />
+        )}
+      </Modal>
+
+      <Modal
+        open={leaveFor !== null}
+        onClose={() => setLeaveFor(null)}
+        title={t('employees.leaveTitle')}
+        subtitle={
+          leaveFor
+            ? t('employees.leaveSubtitle', {
+                name: `${leaveFor.firstName} ${leaveFor.lastName}`,
+              })
+            : undefined
+        }
+        maxWidth="max-w-xl"
+      >
+        {leaveFor && (
+          <EmployeeLeaveAllowance employeeId={leaveFor.id ?? leaveFor._id} />
         )}
       </Modal>
 

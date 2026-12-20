@@ -1,6 +1,6 @@
 'use client';
 
-import { FileTextIcon, MailIcon, PencilIcon, Trash2Icon } from 'lucide-react';
+import { CalendarDaysIcon, FileTextIcon, MailIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useT } from '@/components/i18n/LocaleProvider';
 import type { Employee } from '@/types';
 
@@ -10,6 +10,7 @@ interface EmployeeCardProps {
   onDelete: (employee: Employee) => void;
   onResendInvite: (employee: Employee) => void;
   onDocuments?: (employee: Employee) => void;
+  onLeave?: (employee: Employee) => void;
 }
 
 export default function EmployeeCard({
@@ -18,6 +19,7 @@ export default function EmployeeCard({
   onDelete,
   onResendInvite,
   onDocuments,
+  onLeave,
 }: EmployeeCardProps) {
   const t = useT();
   const fullName = `${employee.firstName} ${employee.lastName}`;
@@ -76,6 +78,16 @@ export default function EmployeeCard({
                 className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-amber-200 hover:text-amber-600"
               >
                 <MailIcon className="size-4" />
+              </button>
+            )}
+            {onLeave && (
+              <button
+                type="button"
+                onClick={() => onLeave(employee)}
+                aria-label={t('employees.leaveFor', { name: fullName })}
+                className="flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:border-indigo-200 hover:text-indigo-600"
+              >
+                <CalendarDaysIcon className="size-4" />
               </button>
             )}
             {onDocuments && (
