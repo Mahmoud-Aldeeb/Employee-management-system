@@ -86,6 +86,15 @@ export default function LeaveBalanceCard({ balance, upcoming, className }: Leave
 
       <p className="mt-3 text-xs text-slate-400">{t('balance.casualNote')}</p>
 
+      {balance.allowance && (
+        <p className="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
+          {t('balance.allowanceSet', {
+            reason: balance.allowance.reason,
+            name: balance.allowance.setBy,
+          })}
+        </p>
+      )}
+
       {!balance.annualAvailable && (
         <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">
           {t('balance.annualFrom', {
