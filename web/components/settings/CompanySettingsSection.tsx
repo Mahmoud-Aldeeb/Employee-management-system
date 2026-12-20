@@ -93,6 +93,8 @@ const schemaFor = (t: Translator) =>
       .max(24, t('company.error.waitingMonths')),
     leaveCasualPerYear: leaveDays(t),
     leaveCasualMaxPerRequest: leaveDays(t),
+    leaveCarryOverEnabled: z.boolean(),
+    leaveCarryOverMaxDays: leaveDays(t),
   });
 
 type FormValues = z.infer<ReturnType<typeof schemaFor>>;
@@ -118,6 +120,8 @@ function toValues(settings: CompanySettings): FormValues {
     leaveAnnualWaitingMonths: settings.leaveAnnualWaitingMonths,
     leaveCasualPerYear: settings.leaveCasualPerYear,
     leaveCasualMaxPerRequest: settings.leaveCasualMaxPerRequest,
+    leaveCarryOverEnabled: settings.leaveCarryOverEnabled,
+    leaveCarryOverMaxDays: settings.leaveCarryOverMaxDays,
   };
 }
 
@@ -242,6 +246,8 @@ export default function CompanySettingsSection() {
         leaveAnnualWaitingMonths: values.leaveAnnualWaitingMonths,
         leaveCasualPerYear: values.leaveCasualPerYear,
         leaveCasualMaxPerRequest: values.leaveCasualMaxPerRequest,
+        leaveCarryOverEnabled: values.leaveCarryOverEnabled,
+        leaveCarryOverMaxDays: values.leaveCarryOverMaxDays,
       });
       toast.success(t('company.saved'));
     } catch (submitError) {
@@ -554,6 +560,36 @@ export default function CompanySettingsSection() {
                   max={60}
                   step={1}
                   {...register('leaveCasualMaxPerRequest', { valueAsNumber: true })}
+                />
+              </Field>
+              <label className="flex items-start gap-3 sm:col-span-2">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 p-0"
+                  {...register('leaveCarryOverEnabled')}
+                />
+                <span>
+                  <span className="font-medium text-slate-800">
+                    {t('company.leaveCarryOver')}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-slate-500">
+                    {t('company.leaveCarryOverHint')}
+                  </span>
+                </span>
+              </label>
+              <Field
+                label={t('company.leaveCarryOverMax')}
+                htmlFor="leaveCarryOverMaxDays"
+                error={errors.leaveCarryOverMaxDays?.message}
+              >
+                <input
+                  id="leaveCarryOverMaxDays"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={60}
+                  step={1}
+                  {...register('leaveCarryOverMaxDays', { valueAsNumber: true })}
                 />
               </Field>
             </div>
